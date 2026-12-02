@@ -7,11 +7,13 @@ ai_review_ci_local_delegation := "global-justfile"
 ai_review_ci_default_branch := "main"
 
 [doc("Show available commands.")]
+[private]
 default:
     @just --list
 
 [doc("Start a new diagram, or open an existing TikZ file.")]
 [no-cd]
+[private]
 run file="": build
     bun run "{{justfile_directory()}}/standalone/server.ts" "{{file}}"
 
@@ -21,22 +23,27 @@ install:
     bun install
 
 [doc("Build the standalone browser page.")]
+[private]
 build: install
     bun run build
 
 [doc("Build a Linux desktop package with an application entry and icon.")]
+[private]
 package:
     bun run package
 
 [doc("Run the stories of the desktop package: the built application in WebKitGTK, by WebDriver.")]
+[private]
 test-desktop: package
     bun run test:desktop
 
 [doc("Sync the desktop app and menu entry for this user.")]
+[private]
 install-desktop: package
     bash scripts/install-desktop.sh
 
 [doc("Write the release assets of HEAD, qualified by a green Development diagnostics run.")]
+[private]
 release-assets run: test-desktop
     bash scripts/release-assets.sh "{{run}}"
 
@@ -45,18 +52,22 @@ build-desktop-assets: build
     bun build --compile standalone/server.ts --outfile "src-tauri/binaries/workbench-host-${TAURI_ENV_TARGET_TRIPLE}"
 
 [doc("Commit gate: the syntax check of staged files, through the global QC justfile.")]
+[private]
 test-commit:
     @just -f ~/ai-review-ci/justfiles/bun.just -d . test-commit
 
 [doc("Push gate: the syntax check of outgoing commits.")]
+[private]
 test-push:
     @just -f ~/ai-review-ci/justfiles/bun.just -d . test-push
 
 [doc("CI gate: the commit check, the whole suite under coverage, and the lint and debt checks.")]
+[private]
 test-ci:
     @just -f ~/ai-review-ci/justfiles/bun.just -d . test-ci
 
 [doc("Scheduled whole-tree audit.")]
+[private]
 ambient:
     @just -f ~/ai-review-ci/justfiles/bun.just -d . ambient
 
@@ -84,21 +95,30 @@ _ci-environment:
     kpsewhich standalone.cls tikz.sty tikz-cd.sty amsmath.sty amssymb.sty import.sty graphicx.sty >/dev/null
 
 [doc("Rebuild the pinned TikZ Editor assets.")]
+[private]
 update-tikz-editor-vendor:
     bun run scripts/update-tikz-editor-vendor.mjs
 
 [doc("Materialize the tikz-editor fork for editing in .cache/tikz-editor.")]
+[private]
 tikz-editor-checkout:
     bun run scripts/tikz-editor-dev.mjs checkout
 
 [doc("Rebuild the editor assets on every save in the fork checkout.")]
+[private]
 tikz-editor-watch:
     bun run scripts/tikz-editor-dev.mjs watch
 
 [doc("Typecheck the fork checkout and its embed, then write its changes to ZETTLR.patch.")]
+[private]
 tikz-editor-patch:
     bun run scripts/tikz-editor-dev.mjs patch
 
 [doc("Rebuild the pinned Quiver assets.")]
+[private]
 update-quiver-vendor:
     bun run scripts/update-quiver-vendor.mjs
+
+[doc("Run one test file or an exact case in that file.")]
+test-file file case="":
+    @ai-test-focus --runner mocha --require tsx --file {{quote(file)}} {{if case == "" { "" } else { "--case " + quote(case) }}}
