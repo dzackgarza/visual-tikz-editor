@@ -8711,7 +8711,7 @@ index cf4cf2cf..e35aad8e 100644
 +}
 +.cornerButtonActive { border-color: var(--accent); background: var(--accent); color: #fff; }
 diff --git a/packages/app/src/ui/canvas-panel/CanvasPanel.tsx b/packages/app/src/ui/canvas-panel/CanvasPanel.tsx
-index 4e22ccfa..42c7aeed 100644
+index 4e22ccfa..574631b3 100644
 --- a/packages/app/src/ui/canvas-panel/CanvasPanel.tsx
 +++ b/packages/app/src/ui/canvas-panel/CanvasPanel.tsx
 @@ -1,9 +1,19 @@
@@ -8884,12 +8884,14 @@ index 4e22ccfa..42c7aeed 100644
  }
  
  type SnapDebugOverlayDragState =
-@@ -210,10 +259,38 @@ type SnapDebugOverlayDragState =
+@@ -210,10 +259,40 @@ type SnapDebugOverlayDragState =
  
  const RULER_SIZE = 24;
  const MIN_SCALE = 0.05;
 +// Simplify and Simplify again double the tolerance from where they start up to this many times it.
 +const SIMPLIFY_MAX_ESCALATION = 32;
++// A zero tolerance would never double; Simplify starts from the smallest tolerance the options hold.
++const SIMPLIFY_MIN_TOLERANCE_UNITS = 0.01;
 +// Chromium's double-click interval: two taps closer than this are one double tap.
 +const DOUBLE_TAP_WINDOW_MS = 500;
 +// How far apart the two taps of a double tap may land: Android's ViewConfiguration.DOUBLE_TAP_SLOP,
@@ -8923,7 +8925,7 @@ index 4e22ccfa..42c7aeed 100644
  const LEFT_RULER_DRAG_SOURCE_WIDTH_PX = 12;
  const RESIZE_NOOP_REASON = "Resize would not change node constraints.";
  const CANVAS_DRAG_CURSOR_LOCK_CLASS = "is-dragging-canvas-cursor-lock";
-@@ -668,6 +745,15 @@ function resolveFallbackTextLayoutKind(text: string, hasFixedWidth: boolean | un
+@@ -668,6 +747,15 @@ function resolveFallbackTextLayoutKind(text: string, hasFixedWidth: boolean | un
    return "single-line";
  }
  
@@ -8939,7 +8941,7 @@ index 4e22ccfa..42c7aeed 100644
  function expandSvgViewBox(
    viewBox: SvgViewBox,
    viewportSize: { width: number; height: number },
-@@ -757,10 +843,60 @@ function computeAutoScaleForImportedTikz(
+@@ -757,10 +845,62 @@ function computeAutoScaleForImportedTikz(
    return formatScopeScale(clampedScale);
  }
  
@@ -8970,9 +8972,11 @@ index 4e22ccfa..42c7aeed 100644
 +/**
 + * The first tolerance from `fromUnits`, doubling, whose refit has fewer than `segments` segments, so repeated
 + * passes converge as Inkscape's repeated Simplify does; null when none up to the escalation limit does.
++ * The draw-time simplification may be off, which is a tolerance of zero; the pass starts at the smallest one.
 + */
 +function simplerRefit(offer: FreehandResultOffer, fromUnits: number, segments: number): { interpretation: FreehandInterpretation; toleranceUnits: number } | null {
-+  for (let toleranceUnits = fromUnits; toleranceUnits <= fromUnits * SIMPLIFY_MAX_ESCALATION; toleranceUnits *= 2) {
++  const startUnits = Math.max(fromUnits, SIMPLIFY_MIN_TOLERANCE_UNITS);
++  for (let toleranceUnits = startUnits; toleranceUnits <= startUnits * SIMPLIFY_MAX_ESCALATION; toleranceUnits *= 2) {
 +    const interpretation = refitRefinement(offer, toleranceUnits, offer.smoothing);
 +    if (!interpretation) continue;
 +    const count = fittedSegments(interpretation.source);
@@ -9002,7 +9006,7 @@ index 4e22ccfa..42c7aeed 100644
  }) {
    const platform = getActiveEditorPlatform();
    const [prefersNonBlinkingTextInsertionIndicator, setPrefersNonBlinkingTextInsertionIndicator] = useState(false);
-@@ -774,6 +910,8 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -774,6 +914,8 @@ export const CanvasPanel = memo(function CanvasPanel({
      snapshot,
      toolMode,
      selectedElementIds,
@@ -9011,7 +9015,7 @@ index 4e22ccfa..42c7aeed 100644
      focusedScopeId,
      hoveredElementId,
      activeCanvasDragKind,
-@@ -791,8 +929,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -791,8 +933,6 @@ export const CanvasPanel = memo(function CanvasPanel({
      zoomScaleRequestValue,
      showGrid,
      showTransparencyGrid,
@@ -9020,7 +9024,7 @@ index 4e22ccfa..42c7aeed 100644
      bucketFillColor,
      selectedAddShape,
      selectedAddMatrixRows,
-@@ -814,6 +950,8 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -814,6 +954,8 @@ export const CanvasPanel = memo(function CanvasPanel({
      snapshot: s.snapshot,
      toolMode: s.toolMode,
      selectedElementIds: s.selectedElementIds,
@@ -9029,7 +9033,7 @@ index 4e22ccfa..42c7aeed 100644
      focusedScopeId: s.focusedScopeId,
      hoveredElementId: s.hoveredElementId,
      activeCanvasDragKind: s.activeCanvasDragKind,
-@@ -831,8 +969,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -831,8 +973,6 @@ export const CanvasPanel = memo(function CanvasPanel({
      zoomScaleRequestValue: s.zoomScaleRequestValue,
      showGrid: s.showGrid,
      showTransparencyGrid: s.showTransparencyGrid,
@@ -9038,7 +9042,7 @@ index 4e22ccfa..42c7aeed 100644
      bucketFillColor: s.bucketFillColor,
      selectedAddShape: s.selectedAddShape,
      selectedAddMatrixRows: s.selectedAddMatrixRows,
-@@ -845,8 +981,10 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -845,8 +985,10 @@ export const CanvasPanel = memo(function CanvasPanel({
      showDevPanel: s.showDevPanel,
      dispatch: s.dispatch
    })));
@@ -9050,7 +9054,7 @@ index 4e22ccfa..42c7aeed 100644
      handleSizePx: s.settings.canvas.handleSizePx,
      zoomSpeed: s.settings.canvas.zoomSpeed,
      snapHapticsEnabled: s.settings.canvas.snapHapticsEnabled,
-@@ -889,41 +1027,206 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -889,41 +1031,206 @@ export const CanvasPanel = memo(function CanvasPanel({
    const [guidePreview, setGuidePreview] = useState<GuidePreview | null>(null);
    const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
    const svgResult = useMemo(() => {
@@ -9266,7 +9270,7 @@ index 4e22ccfa..42c7aeed 100644
    const [pendingNodePositionTargetPick, setPendingNodePositionTargetPick] = useState<{ nodeSourceId: string } | null>(null);
    const suppressNodeAnchorClickRef = useRef(false);
    const [pendingNodePositionAnchorHoverSourceId, setPendingNodePositionAnchorHoverSourceId] = useState<string | null>(null);
-@@ -933,26 +1236,13 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -933,26 +1240,13 @@ export const CanvasPanel = memo(function CanvasPanel({
    const contextMenus = useCanvasContextMenuState();
    const { contextMenuState, setContextMenuState, contextMenuContextRef, contextMenuHandleIdOverride } = contextMenus;
    const [equationModalTarget, setEquationModalTarget] = useState<EquationNodeTarget | null>(null);
@@ -9294,7 +9298,7 @@ index 4e22ccfa..42c7aeed 100644
    const bucketPreviewSessionRef = useRef<BucketPreviewSession | null>(null);
  
    useEffect(() => {
-@@ -1002,10 +1292,23 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1002,10 +1296,23 @@ export const CanvasPanel = memo(function CanvasPanel({
      canvasTextEditStateRef.current = canvasTextEditState;
    }, [canvasTextEditState]);
  
@@ -9318,7 +9322,7 @@ index 4e22ccfa..42c7aeed 100644
      for (const effect of reduced.effects) {
        if (effect.type !== "apply_source_patch") {
          continue;
-@@ -1046,22 +1349,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1046,22 +1353,6 @@ export const CanvasPanel = memo(function CanvasPanel({
      };
    }, [activeCanvasTextEditSourceId, dispatch]);
  
@@ -9341,7 +9345,7 @@ index 4e22ccfa..42c7aeed 100644
    const canvasCommandStateRef = useRef<{
      source: string;
      selectedElementIds: ReadonlySet<string>;
-@@ -1099,7 +1386,7 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1099,7 +1390,7 @@ export const CanvasPanel = memo(function CanvasPanel({
        type: "APPLY_EDIT_ACTION",
        action: result.action
      });
@@ -9350,7 +9354,7 @@ index 4e22ccfa..42c7aeed 100644
    }, [contextMenuContextRef, dispatch]);
    const handlePositionNodeRelativeToCommand = useCallback(() => {
      const state = canvasCommandStateRef.current;
-@@ -1132,9 +1419,12 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1132,9 +1423,12 @@ export const CanvasPanel = memo(function CanvasPanel({
      onAddNodeAdornment: handleAddNodeAdornmentCommand,
      onPositionNodeRelativeTo: handlePositionNodeRelativeToCommand,
      onConvertNodePositionToAbsolute: handleConvertNodePositionToAbsoluteCommand,
@@ -9363,7 +9367,7 @@ index 4e22ccfa..42c7aeed 100644
  
    const dispatchCanvasTransform = useCallback(
      (transform: CanvasTransform) => {
-@@ -1156,16 +1446,28 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1156,16 +1450,28 @@ export const CanvasPanel = memo(function CanvasPanel({
    const interactionSvgRef = useRef<SVGSVGElement | null>(null);
    const dragRef = useRef<DragState | null>(null);
    const suppressNextBackgroundClickRef = useRef(false);
@@ -9394,7 +9398,7 @@ index 4e22ccfa..42c7aeed 100644
    const guideDragRef = useRef<GuideDragState | null>(null);
    const snapDebugDragRef = useRef<SnapDebugOverlayDragState | null>(null);
    const textEngineRef = useRef<NodeTextEngine | null>(null);
-@@ -1235,6 +1537,24 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1235,6 +1541,24 @@ export const CanvasPanel = memo(function CanvasPanel({
        return { element, transform };
      });
    }, [pathAttachedNodePreview, snapshot.source]);
@@ -9419,7 +9423,7 @@ index 4e22ccfa..42c7aeed 100644
    const pendingTouchViewportRef = useRef<PendingTouchViewport | null>(null);
  
    // Cache viewport boundary once on drag-start, clear on drag-end (avoids getBoundingClientRect per frame)
-@@ -1265,10 +1585,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1265,10 +1589,6 @@ export const CanvasPanel = memo(function CanvasPanel({
      [setActiveCanvasDragKind]
    );
  
@@ -9430,7 +9434,7 @@ index 4e22ccfa..42c7aeed 100644
    useLayoutEffect(() => {
      const nextContextKey = canvasFigureContextKey(activeDocumentId, activeFigureId);
      if (previousCanvasContextKeyRef.current === nextContextKey) {
-@@ -1298,9 +1614,8 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1298,9 +1618,8 @@ export const CanvasPanel = memo(function CanvasPanel({
      setPendingBezier(null);
      setMarqueeDraft(null);
      setMagnifierState(null);
@@ -9441,7 +9445,7 @@ index 4e22ccfa..42c7aeed 100644
      setToolCursorWorld(null);
      setNodeAnchorOverlay(null);
      setSnapLines([]);
-@@ -1318,13 +1633,10 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1318,13 +1637,10 @@ export const CanvasPanel = memo(function CanvasPanel({
      closeTextEditingSession,
      dispatch,
      setContextMenuState,
@@ -9457,7 +9461,7 @@ index 4e22ccfa..42c7aeed 100644
    const logSnapDebug = useCallback(
      (input: SnapDebugLogInput) => {
        if (!showDevPanel) {
-@@ -1509,55 +1821,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1509,55 +1825,6 @@ export const CanvasPanel = memo(function CanvasPanel({
      );
    }, [showDevPanel, viewportSize.height, viewportSize.width]);
  
@@ -9513,7 +9517,7 @@ index 4e22ccfa..42c7aeed 100644
    const pendingNodePositionTargetAnchors = useMemo(
      () =>
        collectRelativePositionTargetAnchors({
-@@ -1751,21 +2014,12 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1751,21 +2018,12 @@ export const CanvasPanel = memo(function CanvasPanel({
      snapshot
    ]);
  
@@ -9536,7 +9540,7 @@ index 4e22ccfa..42c7aeed 100644
        if (event.key !== "Escape" && !isUndo) {
          return;
        }
-@@ -1777,16 +2031,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1777,16 +2035,6 @@ export const CanvasPanel = memo(function CanvasPanel({
      return () => { window.removeEventListener("keydown", handleKeyDown, true); };
    }, [clearPendingNodePositionTargetPick, pendingNodePositionTargetPick]);
  
@@ -9553,7 +9557,7 @@ index 4e22ccfa..42c7aeed 100644
    const {
      nodeAnchorTargets,
      matrixCellAnchorHints,
-@@ -1810,19 +2054,42 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1810,19 +2058,42 @@ export const CanvasPanel = memo(function CanvasPanel({
    } = useCanvasSelectionDerivedState({
      snapshot,
      selectedElementIds,
@@ -9598,7 +9602,7 @@ index 4e22ccfa..42c7aeed 100644
    sourceBoundsSvgRef.current = sourceBoundsSvg;
    liveResizeFramesRef.current = resizeFramesBySource;
  
-@@ -1838,16 +2105,22 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1838,16 +2109,22 @@ export const CanvasPanel = memo(function CanvasPanel({
      onTopRulerPointerDown,
      onLeftRulerPointerDown
    } = useCanvasGuidesAndRulers({
@@ -9622,7 +9626,7 @@ index 4e22ccfa..42c7aeed 100644
      svgResultRef,
      canvasTransformRef,
      guideDragRef,
-@@ -1857,44 +2130,52 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1857,44 +2134,52 @@ export const CanvasPanel = memo(function CanvasPanel({
  
    const { toolPreview } = useCanvasDerivedState({
      svgResult,
@@ -9685,7 +9689,7 @@ index 4e22ccfa..42c7aeed 100644
      MIN_SCALE,
      MAX_SCALE
    });
-@@ -1921,15 +2202,19 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1921,15 +2206,19 @@ export const CanvasPanel = memo(function CanvasPanel({
    );
  
    const applyActionWithFeedback = useCallback(
@@ -9714,7 +9718,7 @@ index 4e22ccfa..42c7aeed 100644
          evaluateOptions: { sourceFingerprint, textEngine: textEngineRef.current },
          parseOptions: { ...editParseOptions, propertyWriteMode: "drag-frame", sourceFingerprint }
        });
-@@ -1940,13 +2225,15 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1940,13 +2229,15 @@ export const CanvasPanel = memo(function CanvasPanel({
            setWarning(`${result.reason} (${skippedCount} handle${skippedCount === 1 ? "" : "s"} skipped)`);
          }
  
@@ -9731,7 +9735,7 @@ index 4e22ccfa..42c7aeed 100644
              precomputedResult: result
            });
          }
-@@ -1975,19 +2262,341 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -1975,19 +2266,341 @@ export const CanvasPanel = memo(function CanvasPanel({
      },
      [activeDocumentId, dispatch, editParseOptions, source, sourceRevision, snapshot.editHandles]
    );
@@ -10075,7 +10079,7 @@ index 4e22ccfa..42c7aeed 100644
    const commitPathToolSegment = useCallback((segment: PathToolGestureSegment) => {
      setPathDraft((previousDraft) => {
        if (!previousDraft) {
-@@ -2000,6 +2609,20 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -2000,6 +2613,20 @@ export const CanvasPanel = memo(function CanvasPanel({
    }, []);
  
    const undoTransientCanvasStep = useCallback(() => {
@@ -10096,7 +10100,7 @@ index 4e22ccfa..42c7aeed 100644
      const draft = pathDraftRef.current;
      if (draft) {
        const nextDraft = draft.segments.length > 0 ? undoLastPathToolSegment(draft) : null;
-@@ -2055,69 +2678,274 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -2055,69 +2682,274 @@ export const CanvasPanel = memo(function CanvasPanel({
      toolDraft
    ]);
  
@@ -10407,7 +10411,7 @@ index 4e22ccfa..42c7aeed 100644
  
    const finalizePathDraft = useCallback(
      (closed: boolean) => {
-@@ -2132,7 +2960,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -2132,7 +2964,6 @@ export const CanvasPanel = memo(function CanvasPanel({
        if (!draft || !pathToolHasDrawableSegments(draft)) {
          setPathDraft(null);
          setToolCursorWorld(null);
@@ -10415,7 +10419,7 @@ index 4e22ccfa..42c7aeed 100644
          return;
        }
  
-@@ -2141,7 +2968,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -2141,7 +2972,6 @@ export const CanvasPanel = memo(function CanvasPanel({
          if (!segSource) {
            setPathDraft(null);
            setToolCursorWorld(null);
@@ -10423,7 +10427,7 @@ index 4e22ccfa..42c7aeed 100644
            return;
          }
          const ok = applyActionWithFeedback({
-@@ -2158,7 +2984,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -2158,7 +2988,6 @@ export const CanvasPanel = memo(function CanvasPanel({
          if (!snippet) {
            setPathDraft(null);
            setToolCursorWorld(null);
@@ -10431,7 +10435,7 @@ index 4e22ccfa..42c7aeed 100644
            return;
          }
          const ok = applyActionWithFeedback({
-@@ -2173,11 +2998,40 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -2173,11 +3002,40 @@ export const CanvasPanel = memo(function CanvasPanel({
  
        setPathDraft(null);
        setToolCursorWorld(null);
@@ -10474,7 +10478,7 @@ index 4e22ccfa..42c7aeed 100644
    
  
    const resolveEditableTextTarget = useCallback(
-@@ -2717,9 +3571,10 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -2717,9 +3575,10 @@ export const CanvasPanel = memo(function CanvasPanel({
      return () => { textarea.removeEventListener("beforeinput", handleBeforeInput); };
    }, [dispatchTextEditBeforeInputIntent, textEditingSession]);
  
@@ -10486,7 +10490,7 @@ index 4e22ccfa..42c7aeed 100644
        return;
      }
      if (document.activeElement !== textarea) {
-@@ -2730,16 +3585,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -2730,16 +3589,6 @@ export const CanvasPanel = memo(function CanvasPanel({
      if (textarea.selectionStart !== start || textarea.selectionEnd !== end) {
        textarea.setSelectionRange(start, end);
      }
@@ -10503,7 +10507,7 @@ index 4e22ccfa..42c7aeed 100644
    }, [textEditingSession, textEditPopupHeight]);
  
    useEffect(() => {
-@@ -3010,7 +3855,9 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3010,7 +3859,9 @@ export const CanvasPanel = memo(function CanvasPanel({
      [handleNodePositionTargetPick, suppressNextBackgroundClickRef]
    );
  
@@ -10514,7 +10518,7 @@ index 4e22ccfa..42c7aeed 100644
      svgResult,
      toolMode,
      selectedElementIds,
-@@ -3049,12 +3896,15 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3049,12 +3900,15 @@ export const CanvasPanel = memo(function CanvasPanel({
          setWarning(`${resolution.result.reason} (${skippedCount} handle${skippedCount === 1 ? "" : "s"} skipped)`);
        }
  
@@ -10531,7 +10535,7 @@ index 4e22ccfa..42c7aeed 100644
      },
      setSnapLines,
      logSnapDebug,
-@@ -3064,9 +3914,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3064,9 +3918,6 @@ export const CanvasPanel = memo(function CanvasPanel({
      viewportWorldBounds,
      setDragState,
      resolveEditableTextTarget,
@@ -10541,7 +10545,7 @@ index 4e22ccfa..42c7aeed 100644
      scopeOverlay,
      focusedScopeId,
      applyActionWithFeedback,
-@@ -3077,6 +3924,7 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3077,6 +3928,7 @@ export const CanvasPanel = memo(function CanvasPanel({
  
    const {
      onHandlePointerDown,
@@ -10549,7 +10553,7 @@ index 4e22ccfa..42c7aeed 100644
      onResizeHandlePointerDown,
      onRotateHandlePointerDown
    } = useCanvasHandleInteractions({
-@@ -3147,7 +3995,10 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3147,7 +3999,10 @@ export const CanvasPanel = memo(function CanvasPanel({
          startWorld: world,
          currentWorld: world,
          additive: additiveSelection,
@@ -10561,7 +10565,7 @@ index 4e22ccfa..42c7aeed 100644
        };
        setDragState(nextMarquee);
        setMarqueeDraft(nextMarquee);
-@@ -3165,13 +4016,15 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3165,13 +4020,15 @@ export const CanvasPanel = memo(function CanvasPanel({
        dispatch,
        focusedScopeId,
        logSnapDebug,
@@ -10578,7 +10582,7 @@ index 4e22ccfa..42c7aeed 100644
      ]
    );
  
-@@ -3192,6 +4045,64 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3192,6 +4049,64 @@ export const CanvasPanel = memo(function CanvasPanel({
      dispatch
    });
  
@@ -10643,7 +10647,7 @@ index 4e22ccfa..42c7aeed 100644
    const { onElementContextMenu, onCanvasContextMenu } = useCanvasSelectionInteractions({
      openCanvasContextMenuAt,
      closeTextEditingSession,
-@@ -3218,14 +4129,24 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3218,14 +4133,24 @@ export const CanvasPanel = memo(function CanvasPanel({
      viewportRef,
      toolMode,
      closeTextEditingSession,
@@ -10668,7 +10672,7 @@ index 4e22ccfa..42c7aeed 100644
      snapshot,
      source,
      setWarning,
-@@ -3248,6 +4169,10 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3248,6 +4173,10 @@ export const CanvasPanel = memo(function CanvasPanel({
      setFreehandDraft,
      setMagnifierState,
      setDragCursorLock,
@@ -10679,7 +10683,7 @@ index 4e22ccfa..42c7aeed 100644
      pathDraftRef,
      finalizePathDraft,
      queueSelectionForAddedElement,
-@@ -3267,17 +4192,379 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3267,17 +4196,379 @@ export const CanvasPanel = memo(function CanvasPanel({
      magnifierState
    });
  
@@ -11061,7 +11065,7 @@ index 4e22ccfa..42c7aeed 100644
  
    const {
      onViewportKeyDown,
-@@ -3306,6 +4593,7 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3306,6 +4597,7 @@ export const CanvasPanel = memo(function CanvasPanel({
      closeTextEditingSession,
      setMarqueeDraft,
      selectedElementIds,
@@ -11069,7 +11073,7 @@ index 4e22ccfa..42c7aeed 100644
      applyActionWithFeedback,
      snapshot,
      source,
-@@ -3330,22 +4618,21 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3330,22 +4622,21 @@ export const CanvasPanel = memo(function CanvasPanel({
      setViewportSize,
      canvasTransform,
      canvasTransformRef,
@@ -11094,7 +11098,7 @@ index 4e22ccfa..42c7aeed 100644
    });
  
    useCanvasGuideEffects({
-@@ -3449,33 +4736,13 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3449,33 +4740,13 @@ export const CanvasPanel = memo(function CanvasPanel({
      snapshot
    });
  
@@ -11129,7 +11133,7 @@ index 4e22ccfa..42c7aeed 100644
        setToolCursorWorld(null);
        setSnapLines([]);
        if (
-@@ -3490,7 +4757,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3490,7 +4761,6 @@ export const CanvasPanel = memo(function CanvasPanel({
      }
  
      if (toolMode !== "addPath") {
@@ -11137,7 +11141,7 @@ index 4e22ccfa..42c7aeed 100644
        setPathSegmentDraft(null);
        if (dragRef.current?.kind === "tool-path-segment") {
          setDragState(null);
-@@ -3505,7 +4771,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3505,7 +4775,6 @@ export const CanvasPanel = memo(function CanvasPanel({
      }
  
      if (toolMode !== "addBezier") {
@@ -11145,7 +11149,7 @@ index 4e22ccfa..42c7aeed 100644
        setBezierBendDraft(null);
        if (dragRef.current?.kind === "tool-bezier-bend") {
          setDragState(null);
-@@ -3517,7 +4782,7 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3517,7 +4786,7 @@ export const CanvasPanel = memo(function CanvasPanel({
        setDragState(null);
        setMarqueeDraft(null);
      }
@@ -11154,7 +11158,7 @@ index 4e22ccfa..42c7aeed 100644
  
    useCanvasTextEditingEffects({
      toolMode,
-@@ -3528,12 +4793,12 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3528,12 +4797,12 @@ export const CanvasPanel = memo(function CanvasPanel({
      resolveEditableTextTargetById,
      resolveRenderedMathTextElement,
      viewportRef,
@@ -11169,7 +11173,7 @@ index 4e22ccfa..42c7aeed 100644
      canvasTransform,
      svgResult
    });
-@@ -3543,7 +4808,13 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3543,7 +4812,13 @@ export const CanvasPanel = memo(function CanvasPanel({
      if (!pending) {
        return;
      }
@@ -11184,7 +11188,7 @@ index 4e22ccfa..42c7aeed 100644
        return;
      }
  
-@@ -3577,12 +4848,15 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3577,12 +4852,15 @@ export const CanvasPanel = memo(function CanvasPanel({
          );
  
      dispatch({ type: "SELECT", id: selectedId, additive: false });
@@ -11202,7 +11206,7 @@ index 4e22ccfa..42c7aeed 100644
      logSnapDebug,
      queueSelectionForAddedElement,
      snapshotSource: snapshot.source,
-@@ -3627,7 +4901,7 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3627,7 +4905,7 @@ export const CanvasPanel = memo(function CanvasPanel({
      creationFillColor,
      creationStrokeColor,
      dispatch,
@@ -11211,7 +11215,7 @@ index 4e22ccfa..42c7aeed 100644
      dragRef,
      finalizeFreehandDraft,
      interactionSvgRef,
-@@ -3648,7 +4922,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3648,7 +4926,6 @@ export const CanvasPanel = memo(function CanvasPanel({
      setNodeAnchorOverlay,
      setPathAttachedNodePreview,
      setPathSegmentDraft,
@@ -11219,7 +11223,7 @@ index 4e22ccfa..42c7aeed 100644
      setSnapLines,
      setToolCursorWorld,
      setToolDraft,
-@@ -3706,15 +4979,15 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3706,15 +4983,15 @@ export const CanvasPanel = memo(function CanvasPanel({
  
    const handleHalfSize = (handleSizePx / 2) / Math.max(canvasTransform.scale, 1e-3);
    const handleStrokeWidth = 1.2 / Math.max(canvasTransform.scale, 1e-3);
@@ -11243,7 +11247,7 @@ index 4e22ccfa..42c7aeed 100644
    const snapCrossSize = 3 / Math.max(canvasTransform.scale, 1e-3);
    const snapSourceNames = useMemo(() => {
      const names = new Map<string, string>();
-@@ -3819,6 +5092,7 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3819,6 +5096,7 @@ export const CanvasPanel = memo(function CanvasPanel({
          includeEditEquationForSingleNode: contextMenuState?.includeEditEquationForSingleNode ?? false,
          nodePositioningAction: contextMenuState?.nodePositioningAction ?? null,
          includePathSubmenuForSingleSelection: contextMenuState?.includePathSubmenuForSingleSelection ?? false,
@@ -11251,7 +11255,7 @@ index 4e22ccfa..42c7aeed 100644
          includeFlattenForeach: contextMenuState?.includeFlattenForeach ?? false,
          includeMatrixMultiInsertRowAbove: contextMenuState?.includeMatrixMultiInsertRowAbove ?? false,
          includeMatrixMultiInsertRowBelow: contextMenuState?.includeMatrixMultiInsertRowBelow ?? false,
-@@ -3831,6 +5105,7 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3831,6 +5109,7 @@ export const CanvasPanel = memo(function CanvasPanel({
        contextMenuState?.includeEditEquationForSingleNode,
        contextMenuState?.nodePositioningAction,
        contextMenuState?.includePathSubmenuForSingleSelection,
@@ -11259,7 +11263,7 @@ index 4e22ccfa..42c7aeed 100644
        contextMenuState?.includeFlattenForeach,
        contextMenuState?.includeMatrixMultiInsertRowAbove,
        contextMenuState?.includeMatrixMultiInsertRowBelow,
-@@ -3841,9 +5116,295 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3841,9 +5120,295 @@ export const CanvasPanel = memo(function CanvasPanel({
      ]
    );
  
@@ -11555,7 +11559,7 @@ index 4e22ccfa..42c7aeed 100644
          prefersNonBlinkingTextInsertionIndicator={prefersNonBlinkingTextInsertionIndicator}
          showRulers={showRulers}
          viewportSize={viewportSize}
-@@ -3863,7 +5424,27 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3863,7 +5428,27 @@ export const CanvasPanel = memo(function CanvasPanel({
          onViewportDragOver={onViewportDragOver}
          onViewportDrop={onViewportDrop}
          onBackgroundClick={handleBackgroundClick}
@@ -11584,7 +11588,7 @@ index 4e22ccfa..42c7aeed 100644
          onViewportPointerUp={onViewportPointerUp}
          svgResult={svgResult}
          noActiveFigure={snapshot.figures.length > 0 && snapshot.activeFigureId == null}
-@@ -3880,12 +5461,14 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3880,12 +5465,14 @@ export const CanvasPanel = memo(function CanvasPanel({
          repeatPreviewModel={repeatPreviewModel}
          interactionSvgRef={interactionSvgRef}
          onInteractionPointerDown={onInteractionPointerDown}
@@ -11600,7 +11604,7 @@ index 4e22ccfa..42c7aeed 100644
          gridMinorStrokeWidth={gridMinorStrokeWidth}
          gridMajorStrokeWidth={gridMajorStrokeWidth}
          gridAxisStrokeWidth={gridAxisStrokeWidth}
-@@ -3903,16 +5486,33 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3903,16 +5490,33 @@ export const CanvasPanel = memo(function CanvasPanel({
          handleStrokeWidth={handleStrokeWidth}
          previewArrowPoints={previewArrowPoints}
          hitRegions={hitRegions}
@@ -11637,7 +11641,7 @@ index 4e22ccfa..42c7aeed 100644
          selectionBoxes={selectionBoxes}
          adornmentHighlightBoxes={adornmentHighlightBoxes}
          selectedAdornmentConnectors={selectedAdornmentConnectors}
-@@ -3920,7 +5520,8 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3920,7 +5524,8 @@ export const CanvasPanel = memo(function CanvasPanel({
          textSelectionOverlay={textSelectionOverlay}
          selectionDragStrokeWidth={selectionDragStrokeWidth}
          matrixSelectionSourceIds={matrixSelectionSourceIds}
@@ -11647,7 +11651,7 @@ index 4e22ccfa..42c7aeed 100644
          curveControlStrokeWidth={curveControlStrokeWidth}
          nodeAnchorOverlay={pendingNodePositionAnchorOverlay ?? nodeAnchorOverlay}
          onNodeAnchorPointerDown={pendingNodePositionTargetPick ? handleNodeAnchorPointerDown : undefined}
-@@ -3932,10 +5533,30 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3932,10 +5537,30 @@ export const CanvasPanel = memo(function CanvasPanel({
          }
          nodePositionTargetTooltip={nodePositionTargetTooltip}
          handleHalfSize={handleHalfSize}
@@ -11682,7 +11686,7 @@ index 4e22ccfa..42c7aeed 100644
          platform={platform}
          contextMenuState={contextMenuState}
          commandRuntimeBindings={commandRuntime.bindings}
-@@ -3947,7 +5568,7 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3947,7 +5572,7 @@ export const CanvasPanel = memo(function CanvasPanel({
          }}
          dragTooltip={dragTooltip}
          dragTooltipBoundary={dragTooltipBoundaryRef.current}
@@ -11691,7 +11695,7 @@ index 4e22ccfa..42c7aeed 100644
          copyWarningToClipboard={copyWarningToClipboard}
          onWarningBarKeyDown={onWarningBarKeyDown}
          textEditingSession={textEditingSession}
-@@ -3965,7 +5586,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3965,7 +5590,6 @@ export const CanvasPanel = memo(function CanvasPanel({
          onTextEditTextareaPaste={handleTextEditTextareaPaste}
          onTextEditTextareaDrop={handleTextEditTextareaDrop}
          onTextEditTextareaKeyDown={handleTextEditTextareaKeyDown}
@@ -11699,7 +11703,7 @@ index 4e22ccfa..42c7aeed 100644
          showDevPanel={false}
          snapDebugRect={snapDebugRect}
          onSnapDebugMovePointerDown={onSnapDebugMovePointerDown}
-@@ -3974,6 +5594,26 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3974,6 +5598,26 @@ export const CanvasPanel = memo(function CanvasPanel({
          magnifierState={magnifierState}
          RULER_SIZE={RULER_SIZE}
        />

@@ -11225,9 +11225,6 @@ describe("standalone workbench host boundary", function () {
       const viewport = frame.locator('[data-canvas-viewport="true"]');
       const restore = frame.getByRole("button", { name: "Restore Original Stroke", exact: true });
       const currentSource = async () => (await editorDebug(page)).source;
-      // This story measures the fitter on every recorded sample, so the draw-time simplification is off
-      // and each trace is written as the pen recorded it (#27).
-      await setPenSimplification(frame, input, "0");
       // The whole width goes to the canvas.
       await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
       // The corpus measures the fitter on the drawn samples, so no snap moves a stroke's ends.
@@ -11276,6 +11273,9 @@ describe("standalone workbench host boundary", function () {
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual([]);
         await chooseTool(frame, input, "Pen");
         await expect(toolbarItem(frame, "Pen")).toHaveAttribute("aria-pressed", "true");
+        // This story measures the fitter on every recorded sample, so the draw-time simplification is off
+        // and each trace is written as the pen recorded it (#27).
+        await setPenSimplification(frame, input, "0");
         // Screen pixels per point of the figure, from the canvas's own drawing surface.
         const pixelsPerPoint = await viewport.evaluate(
           (element) => element.querySelector<SVGSVGElement>("svg[viewBox]")!.getScreenCTM()!.a,
@@ -11359,6 +11359,8 @@ describe("standalone workbench host boundary", function () {
         );
         assert.doesNotMatch(drawing, / controls /, trace.name);
         // Simplify refits the stroke (FR-027); the accepted curve stays within the trace's error of the samples.
+        // The command starts from the Simplification option, so restore its default after drawing the trace raw.
+        await setPenSimplification(frame, input, "0.25");
         const curve = frame.locator(`svg [data-source-id="${ink[0].sourceIds[0]}"]`).first();
         await simplifyStroke(frame, input, curve);
         const accepted = await canvasSnapshot();
