@@ -11208,6 +11208,9 @@ describe("standalone workbench host boundary", function () {
       const viewport = frame.locator('[data-canvas-viewport="true"]');
       const restore = frame.getByRole("button", { name: "Restore Original Stroke", exact: true });
       const currentSource = async () => (await editorDebug(page)).source;
+      // This story measures the fitter on every recorded sample, so the draw-time simplification is off
+      // and each trace is written as the pen recorded it (#27).
+      await setPenSimplification(frame, input, "0");
       // The whole width goes to the canvas.
       await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
       // The corpus measures the fitter on the drawn samples, so no snap moves a stroke's ends.
@@ -12625,6 +12628,9 @@ describe("standalone workbench host boundary", function () {
       };
       await author(`${first}\n${second}`);
       await tap(frame.getByRole("button", { name: "Figure 1", exact: true }));
+      // This story compares the drawn stroke with an identical drawing in a later figure, so the stroke
+      // is written as the pen recorded it rather than simplified as it is drawn (#27).
+      await setPenSimplification(frame, input, "0");
       await draw();
       const fittedSource = await currentSource();
       await tap(restore);
@@ -12718,6 +12724,9 @@ describe("standalone workbench host boundary", function () {
       await author(circleFigure);
       // New strokes take #112233 at half opacity, from the Pen's first preset.
       await chooseTool(frame, input, "Pen");
+      // This story follows the ink's colour and opacity through Restore and Simplify, so the stroke is
+      // written as the pen recorded it rather than simplified as it is drawn (#27).
+      await setPenSimplification(frame, input, "0");
       const colour = drawingToolbar(frame).getByRole("button", { name: /^Colour 1: / });
       await tap(colour);
       const popup = frame.getByRole("dialog", { name: "Colour options" });
