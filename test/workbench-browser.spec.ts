@@ -5630,6 +5630,80 @@ describe("standalone workbench host boundary", function () {
   for (const tablet of TABLET_VIEWPORTS) {
     story(
       { viewport: tablet },
+      `Simplification in cm and Keep original stroke in the Pen's Active Tool Menu apply to each stroke as it is drawn, in ${tablet.name}`,
+      async function () {
+        await editorReady(page);
+        const frame = editorFrame(page);
+        const input = await TabletInput.attach(page);
+        const pen = toolbarItem(frame, "Pen");
+        const menu = activeToolMenu(frame);
+        const tap = async (locator: Locator) => input.touch([await stableCenter(locator)]);
+        await chooseTool(frame, input, "Lasso");
+        await expect(pen, "The Pen was already active").toHaveAttribute("aria-pressed", "false");
+        await tap(pen);
+        await expect(pen).toHaveAttribute("aria-pressed", "true");
+        await tap(pen);
+        await expect(menu).toBeVisible();
+        const simplification = menu.getByRole("slider", { name: "Simplification", exact: true });
+        const keepOriginal = menu.getByRole("checkbox", { name: "Keep original stroke", exact: true });
+        await expect(simplification, "The Pen has no Simplification option").toBeVisible();
+        await expect(keepOriginal, "The Pen has no Keep original stroke option").toBeVisible();
+        await expect(keepOriginal, "Original strokes are not kept by default").toBeChecked();
+        await simplification.fill("0.5");
+        await expect(menu.getByText("0.50 cm", { exact: true })).toBeVisible();
+        await tap(pen);
+        await expect(menu).toHaveCount(0);
+        // The next stroke changes only the simplification, so the point counts compare like with like.
+        const setSimplification = async (value: string) => {
+          await tap(pen);
+          await expect(menu).toBeVisible();
+          await menu.getByRole("slider", { name: "Simplification", exact: true }).fill(value);
+          await tap(pen);
+          await expect(menu).toHaveCount(0);
+        };
+
+        const area = await canvasFreeArea(frame);
+        const statements = async () =>
+          Array.from((await editorDebug(page)).source.matchAll(/^[ \t]*\\draw.*$/gm), (match) => match[0].trim());
+        const draw = async (fy: number, baseline: number) => {
+          const y = area.top + fy * (area.bottom - area.top);
+          const points = Array.from({ length: 41 }, (_, i) => ({
+            x: area.left + 0.2 * (area.right - area.left) + i * 0.015 * (area.right - area.left),
+            y: y + (i % 2 === 0 ? -8 : 8),
+          }));
+          await input.penStroke(points);
+          await expect.poll(async () => (await statements()).length, { message: "The stroke added no draw statement" }).toBe(baseline + 1);
+          return (await statements()).find((statement) => !baselineStatements.includes(statement))!;
+        };
+        let baselineStatements = await statements();
+        const simple = await draw(0.25, baselineStatements.length);
+        const simplePoints = drawCoordinates(simple).length;
+        await setSimplification("0");
+        baselineStatements = await statements();
+        const unsimplified = await draw(0.6, baselineStatements.length);
+        const unsimplifiedPoints = drawCoordinates(unsimplified).length;
+        assert.ok(
+          simplePoints < unsimplifiedPoints,
+          `Simplification did not reduce the stroke: ${simplePoints} against ${unsimplifiedPoints} points`,
+        );
+        const records = async () => ((await editorDebug(page)).source.match(/% workbench-ink:/g) ?? []).length;
+        assert.equal(await records(), 2, "The kept strokes lost their original records");
+
+        await tap(pen);
+        await expect(menu).toBeVisible();
+        await keepOriginal.uncheck();
+        await tap(pen);
+        await expect(menu).toHaveCount(0);
+        baselineStatements = await statements();
+        await draw(0.8, baselineStatements.length);
+        assert.equal(await records(), 2, "The new stroke kept an original after Keep original stroke was cleared");
+      },
+    );
+  }
+
+  for (const tablet of TABLET_VIEWPORTS) {
+    story(
+      { viewport: tablet },
       `a Pen stroke writes its preset's xcolor expression, as a shape does, in ${tablet.name}`,
       async function () {
         await editorReady(page);
