@@ -184,6 +184,44 @@ describe("standalone workbench host boundary", function () {
     await expect(menu).toHaveCount(0);
   }
 
+  /** The options that the dock specification names for each drawing tool (#27). */
+  async function expectToolOptions(
+    menu: Locator,
+    name: "Lasso" | "Pen" | "Eraser" | "Shapes" | "Text",
+  ): Promise<void> {
+    // A visual choice shows its picture above its name; the name is the last line.
+    const labels = async (locator: Locator) =>
+      locator.evaluateAll((nodes) =>
+        nodes.map((node) => (node as HTMLElement).innerText.split("\n").at(-1)!.trim()),
+      );
+    if (name === "Lasso") {
+      assert.deepEqual(
+        await labels(menu.getByRole("listbox", { name: "Selection shape", exact: true }).getByRole("option")),
+        ["Freehand", "Ellipse", "Rectangle"],
+        "The Lasso's options are not Freehand, Ellipse, and Rectangle",
+      );
+    } else if (name === "Pen") {
+      await expect(menu.getByRole("slider", { name: "Width", exact: true }), "The Pen has no width").toBeVisible();
+      await expect(menu.getByRole("slider", { name: "Opacity", exact: true }), "The Pen has no opacity").toBeVisible();
+    } else if (name === "Eraser") {
+      assert.deepEqual(
+        await labels(menu.getByRole("listbox", { name: "Erase", exact: true }).getByRole("option")),
+        ["Partial", "Whole stroke"],
+        "The Eraser's options are not Partial and Whole stroke",
+      );
+      await expect(menu.getByRole("slider", { name: "Size", exact: true }), "The Eraser has no size").toBeVisible();
+    } else if (name === "Shapes") {
+      await expect(menu.getByRole("group", { name: "Lines and arrows", exact: true })).toBeVisible();
+      await expect(menu.getByRole("option", { name: "Line", exact: true })).toBeVisible();
+    } else {
+      assert.deepEqual(
+        await labels(menu.getByRole("option")),
+        ["Text", "Equation"],
+        "The Text tool's options are not Text and Equation",
+      );
+    }
+  }
+
   /** The curve refinement that Simplify opens on the selected curve (FR-027). */
   const curveRefinement = (frame: FrameLocator) => frame.getByRole("dialog", { name: "Curve refinement" });
 
@@ -8672,6 +8710,73 @@ describe("standalone workbench host boundary", function () {
         await expect(snap).toHaveAttribute("aria-expanded", "false");
         await expect(color).toHaveAttribute("aria-expanded", "true");
         await expect(options).toHaveCount(1);
+      },
+    );
+  }
+
+  for (const name of ["Lasso", "Pen", "Eraser", "Shapes", "Text"] as const) {
+    for (const tablet of TABLET_VIEWPORTS) {
+      story(
+        { viewport: tablet },
+        `the first press of ${name} activates it with no popover, the second opens its options, and the third closes them, in ${tablet.name}`,
+        async function () {
+          await editorReady(page);
+          const frame = editorFrame(page);
+          const input = await TabletInput.attach(page);
+          const menu = activeToolMenu(frame);
+          const tool = toolbarItem(frame, name);
+          await chooseTool(frame, input, name === "Lasso" ? "Pen" : "Lasso");
+          await expect(tool, `${name} was already active`).toHaveAttribute("aria-pressed", "false");
+          const tooltip = frame.getByRole("tooltip");
+          const hoverTool = async () => {
+            const box = (await tool.boundingBox())!;
+            await input.penHover({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+          };
+          if (name === "Eraser") {
+            await hoverTool();
+            await expect(tooltip, "The Eraser's tooltip does not name Partial").toHaveText("Eraser: Partial");
+            await input.penHover({ x: 2, y: 2 });
+          }
+          await input.touch([await stableCenter(tool)]);
+          await expect(tool, `The first press of ${name} did not activate it`).toHaveAttribute("aria-pressed", "true");
+          await expect(menu, `The first press of ${name} opened a popover`).toHaveCount(0);
+          await input.touch([await stableCenter(tool)]);
+          await expect(menu, `The second press of ${name} opened no options`).toBeVisible();
+          await expectToolOptions(menu, name);
+          if (name === "Eraser") {
+            await input.touch([await stableCenter(menu.getByRole("option", { name: "Whole stroke", exact: true }))]);
+          }
+          await input.touch([await stableCenter(tool)]);
+          await expect(menu, `The third press of ${name} did not close its options`).toHaveCount(0);
+          if (name === "Eraser") {
+            await hoverTool();
+            await expect(tooltip, "The Eraser's tooltip does not name Whole stroke").toHaveText("Eraser: Whole stroke");
+            await input.penHover({ x: 2, y: 2 });
+          }
+          await input.longPress(await stableCenter(tool));
+          await expect(menu, `A long press on ${name} opened no options`).toBeVisible();
+          await expectToolOptions(menu, name);
+        },
+      );
+    }
+  }
+
+  for (const tablet of TABLET_VIEWPORTS) {
+    story(
+      { viewport: tablet },
+      `a long press opens the options of a tool that is not active, in ${tablet.name}`,
+      async function () {
+        await editorReady(page);
+        const frame = editorFrame(page);
+        const input = await TabletInput.attach(page);
+        await chooseTool(frame, input, "Lasso");
+        const text = toolbarItem(frame, "Text");
+        await expect(text).toHaveAttribute("aria-pressed", "false");
+        await input.longPress(await stableCenter(text));
+        await expect(text, "A long press did not activate the tool").toHaveAttribute("aria-pressed", "true");
+        const menu = activeToolMenu(frame);
+        await expect(menu, "A long press on an inactive tool opened no options").toBeVisible();
+        await expectToolOptions(menu, "Text");
       },
     );
   }
