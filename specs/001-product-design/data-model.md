@@ -48,8 +48,8 @@ Undo and Redo replace the source in every view. The canvas and Quiver keep no hi
 
 | Tool | Options |
 | --- | --- |
-| Lasso | the selection shape: Freehand, Rectangle, or Oval (FR-012a) |
-| Pen | width, line style, smoothing, opacity |
+| Lasso | the selection shape: Freehand, Ellipse, or Rectangle (FR-012a) |
+| Pen | width, line style, smoothing, simplification in cm, opacity, keep original stroke |
 | Eraser | Partial or Whole stroke, size |
 | Shapes and constructions | the shape or construction variant; numeric entry of a circle or arc |
 | Text and Equation | Text or Equation |

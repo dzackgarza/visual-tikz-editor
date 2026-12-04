@@ -32,7 +32,7 @@ The editor has these surfaces. Each control appears on exactly one of them.
 | --- | --- | --- |
 | Document bar (top) | Leading: document title with its save state; a tap on the title opens the document commands (New, Open, Save, Save As). Centre: Undo, Redo. Trailing: View, Code, Layers, Properties, Share and Export, More (⋯) | GoodNotes navigation bar (left, middle, right sections; Share and Export and More at the right; Undo and Redo in the bar); HIG The menu bar (File menu contents, recorded in docs/prior-art/shell.md); the 2026-10-16 mockups |
 | Drawing toolbar (movable, docks to a screen edge) | Lasso first, then Pen, Eraser, Shapes and constructions, Text and Equation, Fill; then the active tool's colour presets and a + slot | GoodNotes toolbar (Lasso first and fixed; tools; floating menus dock to any edge); GoodNotes colour presets per tool |
-| Active tool menu (beside the toolbar) | The options of the active tool: width, style, smoothing, the construction variant | GoodNotes Active Tool Menu |
+| Active tool menu (beside the toolbar) | The options of the active tool: the Pen's width, line style, smoothing, simplification, opacity and keep original stroke, the Lasso's selection shape, the Eraser's mode and size, the construction variant, or the text kind | GoodNotes Active Tool Menu |
 | Object menu (above the selection) | Only the commands that apply to the selection | GoodNotes Universal Object Menu; HIG context menus |
 | Canvas controls (canvas corners) | Zoom readout with zoom in and out; Snap with its rules | 2026-10-16 mockups; Inkscape status-bar zoom field; Ipe Snap toolbar |
 | Status line (under the canvas) | The pointer position in figure coordinates | Inkscape status bar (cursor coordinates); Ipe mouse coordinates at the bottom right |
@@ -43,7 +43,7 @@ The editor has these surfaces. Each control appears on exactly one of them.
 
 ### Session 2026-11-13
 
-- Q: Is the Lasso the only selection tool? → A: There is one selection tool. Its Active Tool Menu offers the selection shapes Freehand, Rectangle, and Oval. A tap selects one object, a drag from empty canvas draws the shape, and a drag on the selection moves it.
+- Q: Is the Lasso the only selection tool? → A: There is one selection tool. Its Active Tool Menu offers the selection shapes Freehand, Ellipse, and Rectangle. A tap selects one object, a drag from empty canvas draws the shape, and a drag on the selection moves it.
 - Q: Does the editor show the same document bar inside Zettlr or Math Notes? → A: No application embeds the editor. It is standalone and XDG-compliant.
 - Q: Which history does Undo act on? → A: All views show the same document, so there is one document history; a history per view is incoherent.
 - Q: Does the editor have a status line, and what does it show? → A: A status line shows the pointer position in figure coordinates only.
@@ -260,7 +260,7 @@ reference, and holds the pen over a lattice point and reads the status line.
 - **FR-011**: Layers, Properties, and Settings MUST NOT appear on the drawing toolbar.
 - **FR-012**: Undo and Redo MUST appear only in the document bar and as keyboard shortcuts.
 - **FR-012b**: Undo and Redo MUST act on the one history of the document, whichever view made the edit and whichever view has the focus; after Undo, every view MUST show the restored source (user decision, 2026-11-13; Emacs buffer undo, Inkscape document undo).
-- **FR-012a**: The Lasso MUST be the one selection tool. A tap MUST select the object under it; a drag from empty canvas MUST draw the selection shape that the Active Tool Menu sets: Freehand (the default), Rectangle, or Oval; a drag on the selection MUST move it (user decision, 2026-11-13).
+- **FR-012a**: The Lasso MUST be the one selection tool. A tap MUST select the object under it; a drag from empty canvas MUST draw the selection shape that the Active Tool Menu sets: Freehand (the default), Ellipse, or Rectangle; a drag on the selection MUST move it (user decision, 2026-11-13).
 
 **Views and document kinds** (prior art: Quiver fork boundary; Inkscape XML Editor)
 
@@ -277,7 +277,7 @@ reference, and holds the pen over a lattice point and reads the status line.
 - **FR-022**: A second tap on the active preset MUST open its colour options: the palette, a colour wheel, a hex code, opacity (opacity from COMPLAINTS.md, the colour item), and the exact `xcolor` expression, which keeps an authored colour such as `red!50!blue` editable (Principle I); editing, adding, removing, and reordering presets happen there.
 - **FR-023**: Snap MUST be a canvas control that turns snapping off and on and opens its rules: lattice, objects, alignment, angle.
 - **FR-024**: Before a point is placed, a marker MUST show the snap target.
-- **FR-025**: Tool options (width, style, smoothing) MUST live in the Active Tool Menu and apply to strokes as they are drawn.
+- **FR-025**: Tool options MUST live in the Active Tool Menu and apply to strokes as they are drawn: the Pen's width, line style, smoothing, simplification in cm, opacity, and keep original stroke; the Lasso's selection shape; and the Eraser's Partial or Whole stroke mode and size. Tool options are preferences: they survive reopen and never enter the source (data model, Tool `options[tool]`).
 - **FR-026**: A stroke held still at its end MUST become a line, rectangle, circle, or ellipse; Undo MUST return the stroke.
 - **FR-027**: Simplify and Restore Original Stroke MUST be object-menu commands on a selected curve.
 
