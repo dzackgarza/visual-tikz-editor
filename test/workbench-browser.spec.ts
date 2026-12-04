@@ -6877,7 +6877,7 @@ describe("standalone workbench host boundary", function () {
   for (const tablet of TABLET_VIEWPORTS) {
     story(
       { viewport: tablet },
-      `the Lasso selects by tap, by Freehand, Rectangle, and Oval drag, and moves by a drag on the selection, in ${tablet.name}`,
+      `the Lasso selects by tap, by Freehand, Rectangle, and Ellipse drag, and moves by a drag on the selection, in ${tablet.name}`,
       async function () {
         await author(String.raw`\begin{tikzpicture}
 \draw (0,0) -- (10,0);
@@ -6917,7 +6917,7 @@ describe("standalone workbench host boundary", function () {
               y: from.y + ((to.y - from.y) * i) / 7,
             })),
           );
-        const chooseShape = async (shape: "Rectangle" | "Oval") => {
+        const chooseShape = async (shape: "Rectangle" | "Ellipse") => {
           await input.touch([await stableCenter(lasso)]);
           await input.touch([
             await stableCenter(activeToolMenu(frame).getByRole("option", { name: shape, exact: true })),
@@ -6932,11 +6932,11 @@ describe("standalone workbench host boundary", function () {
         await expect
           .poll(selection, { message: "The Rectangle drag did not select the right circle" })
           .toEqual(["path:3"]);
-        await chooseShape("Oval");
-        // The oval inscribed in this drag's box holds the left circle.
+        await chooseShape("Ellipse");
+        // The ellipse inscribed in this drag's box holds the left circle.
         await drag(at(0.4, 2.4), at(3.6, 5.6));
         await expect
-          .poll(selection, { message: "The Oval drag did not select the left circle" })
+          .poll(selection, { message: "The Ellipse drag did not select the left circle" })
           .toEqual(["path:2"]);
         // A drag on the selection moves it: here by 2 along x.
         const grip = await strokePoint(page, frame.locator('svg [data-source-id="path:2"]').first(), 0.25);
