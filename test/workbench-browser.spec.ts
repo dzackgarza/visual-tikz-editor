@@ -203,6 +203,9 @@ describe("standalone workbench host boundary", function () {
     } else if (name === "Pen") {
       await expect(menu.getByRole("slider", { name: "Width", exact: true }), "The Pen has no width").toBeVisible();
       await expect(menu.getByRole("slider", { name: "Opacity", exact: true }), "The Pen has no opacity").toBeVisible();
+      await expect(menu.getByRole("slider", { name: "Smoothing", exact: true }), "The Pen has no smoothing").toBeVisible();
+      await expect(menu.getByRole("slider", { name: "Simplification", exact: true }), "The Pen has no simplification").toBeVisible();
+      await expect(menu.getByRole("checkbox", { name: "Keep original stroke", exact: true }), "The Pen has no Keep original stroke").toBeVisible();
     } else if (name === "Eraser") {
       assert.deepEqual(
         await labels(menu.getByRole("listbox", { name: "Erase", exact: true }).getByRole("option")),
@@ -292,6 +295,20 @@ describe("standalone workbench host boundary", function () {
     await expect(toggle).toHaveAttribute("aria-pressed", String(on));
     await input.touch([await stableCenter(trigger)]);
     await expect(popup).toHaveCount(0);
+  }
+
+  /** Sets the Pen's draw-time simplification in its options (0 keeps the stroke as recorded). */
+  async function setPenSimplification(frame: FrameLocator, input: TabletInput, value: string): Promise<void> {
+    await chooseTool(frame, input, "Pen");
+    const pen = toolbarItem(frame, "Pen");
+    const menu = activeToolMenu(frame);
+    await input.touch([await stableCenter(pen)]);
+    await expect(menu).toBeVisible();
+    const slider = menu.getByRole("slider", { name: "Simplification", exact: true });
+    await slider.fill(value);
+    await expect(slider).toHaveValue(value);
+    await input.touch([await stableCenter(pen)]);
+    await expect(menu).toHaveCount(0);
   }
 
   /**
