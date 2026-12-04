@@ -5721,6 +5721,95 @@ describe("standalone workbench host boundary", function () {
   for (const tablet of TABLET_VIEWPORTS) {
     story(
       { viewport: tablet },
+      `the Pen's Simplification and Keep original stroke survive a restart and apply to the next stroke, in ${tablet.name}`,
+      async function () {
+        await editorReady(page);
+        let frame = editorFrame(page);
+        let input = await TabletInput.attach(page);
+        let menu = activeToolMenu(frame);
+        const tap = async (target: Locator) => input.touch([await stableCenter(target)]);
+        const simplification = () => menu.getByRole("slider", { name: "Simplification", exact: true });
+        const keepOriginal = () => menu.getByRole("checkbox", { name: "Keep original stroke", exact: true });
+        const statements = async () =>
+          Array.from((await editorDebug(page)).source.matchAll(/^[ \t]*\\draw.*$/gm), (match) => match[0].trim());
+        const markerCount = async () => ((await editorDebug(page)).source.match(/% workbench-ink:/g) ?? []).length;
+        const strokePoints = (area: { left: number; top: number; right: number; bottom: number }) =>
+          Array.from({ length: 41 }, (_, i) => ({
+            x: area.left + 0.2 * (area.right - area.left) + i * 0.015 * (area.right - area.left),
+            y: area.top + 0.4 * (area.bottom - area.top) + (i % 2 === 0 ? -8 : 8),
+          }));
+
+        // An unsimplified stroke gives the point count that the persisted simplification must reduce.
+        await chooseTool(frame, input, "Pen");
+        await tap(toolbarItem(frame, "Pen"));
+        await expect(menu).toBeVisible();
+        await simplification().fill("0");
+        await tap(toolbarItem(frame, "Pen"));
+        await expect(menu).toHaveCount(0);
+        const unsimplifiedPoints = strokePoints(await canvasFreeArea(frame));
+        await input.penStroke(unsimplifiedPoints);
+        await expect.poll(async () => (await statements()).length, { message: "The baseline stroke added no draw statement" }).toBe(1);
+        const unsimplifiedDrawn = drawCoordinates((await statements())[0]).length;
+        assert.ok(unsimplifiedDrawn > 2, `The baseline stroke is already simplified: ${unsimplifiedDrawn} points`);
+
+        // The Pen keeps these nondefault options for the next session.
+        await tap(toolbarItem(frame, "Pen"));
+        await expect(menu).toBeVisible();
+        await simplification().fill("2");
+        await keepOriginal().uncheck();
+        await expect(simplification(), "The Simplification did not take its nondefault value").toHaveValue("2");
+        await expect(keepOriginal(), "Keep original stroke did not clear").not.toBeChecked();
+        await tap(toolbarItem(frame, "Pen"));
+        await expect(menu).toHaveCount(0);
+
+        // A restart re-reads the preferences, not the open page's store.
+        const configHome = workbench.configHome;
+        await workbench.stop();
+        workbench = await startWorkbench(process.env, configHome);
+        url = workbench.url;
+        await page.goto(url);
+        await editorReady(page);
+        frame = editorFrame(page);
+        input = await TabletInput.attach(page);
+        menu = activeToolMenu(frame);
+
+        await chooseTool(frame, input, "Pen");
+        await tap(toolbarItem(frame, "Pen"));
+        await expect(menu, "The Pen's options did not open after the restart").toBeVisible();
+        await expect(
+          menu.getByRole("slider", { name: "Simplification", exact: true }),
+          "The Pen's Simplification did not survive the restart",
+        ).toHaveValue("2");
+        await expect(
+          menu.getByRole("checkbox", { name: "Keep original stroke", exact: true }),
+          "Keep original stroke did not survive the restart",
+        ).not.toBeChecked();
+        await tap(toolbarItem(frame, "Pen"));
+        await expect(menu).toHaveCount(0);
+
+        // The persisted Simplification reduces the next stroke; the cleared Keep original writes no record.
+        const markersBefore = await markerCount();
+        const drawsBefore = (await statements()).length;
+        const points = strokePoints(await canvasFreeArea(frame));
+        await input.penStroke(points);
+        await expect.poll(async () => (await statements()).length, { message: "The stroke added no draw statement" }).toBe(drawsBefore + 1);
+        const drawn = drawCoordinates((await statements()).at(-1)!).length;
+        assert.ok(
+          drawn < unsimplifiedDrawn,
+          `The persisted Simplification did not reduce the next stroke: ${drawn} points against ${unsimplifiedDrawn} unsimplified`,
+        );
+        assert.equal(
+          await markerCount(),
+          markersBefore,
+          "The next stroke kept an original after Keep original stroke was cleared before the restart",
+        );
+      },
+    );
+  }
+
+  for (const tablet of TABLET_VIEWPORTS) {
+    story(
+      { viewport: tablet },
       `a Pen stroke writes its preset's xcolor expression, as a shape does, in ${tablet.name}`,
       async function () {
         await editorReady(page);
