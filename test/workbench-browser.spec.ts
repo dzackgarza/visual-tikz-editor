@@ -214,7 +214,12 @@ describe("standalone workbench host boundary", function () {
       );
       await expect(menu.getByRole("slider", { name: "Size", exact: true }), "The Eraser has no size").toBeVisible();
     } else if (name === "Shapes") {
-      await expect(menu.getByRole("group", { name: "Lines and arrows", exact: true })).toBeVisible();
+      for (const family of ["Lines and arrows", "Curves", "Circles and arcs", "Shapes", "Diagrams"]) {
+        await expect(
+          menu.getByRole("group", { name: family, exact: true }),
+          `The construction picker has no ${family} family`,
+        ).toBeVisible();
+      }
       await expect(menu.getByRole("option", { name: "Line", exact: true })).toBeVisible();
     } else {
       assert.deepEqual(

@@ -92,7 +92,7 @@ Every control of the dock compared with the conventions above.
 4. **One press rule for every tool.** The first press activates the tool with its last options. A press on the active tool opens its options popover, as in Apple Markup; a press on its button while the popover is open closes it.
 5. **Tool options.**
    - Lasso: Freehand, Ellipse, Rectangle.
-   - Pen: line width and opacity.
+   - Pen: line width and line style, opacity, smoothing and simplification in cm, and Keep original stroke (#57).
    - Eraser: Partial and Whole stroke, and the size.
    - Geometry: the construction picker.
    - Text: Text and Equation.
