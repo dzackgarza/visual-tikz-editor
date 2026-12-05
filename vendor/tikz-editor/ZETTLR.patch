@@ -58,7 +58,7 @@ index 4b04e6f0..ba4064f3 100644
    }
    const matrixSourceIds = new Set(elements.map((element) => element.matrixCell?.matrixSourceId).filter((id): id is string => Boolean(id)));
 diff --git a/apps/landing/src/App.tsx b/apps/landing/src/App.tsx
-index ac3169df..741ce334 100644
+index ac3169df..e3bf2423 100644
 --- a/apps/landing/src/App.tsx
 +++ b/apps/landing/src/App.tsx
 @@ -137,6 +137,12 @@ const TOOL_COPY: Record<ToolPreviewMode, { name?: string; description: ReactNode

@@ -37,7 +37,7 @@ Order: Lasso, Pen, Eraser, Shapes, Text, Fill, a separator, the active tool's pr
 | Preset *n* | "Colour *n*: *value*" | a swatch | Sets the tool's colour and the selection's colour | Opens or closes the colour options |
 | + | "Add colour" | `RiAddLine` | Opens the colour options for a new preset | — |
 
-The toolbar moves by its grip only and docks to any screen edge (FR-010).
+A hold on any tool opens its Active Tool Menu, activating the tool first when it is not active (FR-009). The toolbar moves by its grip only and docks to any screen edge (FR-010).
 
 ## Active Tool Menu
 

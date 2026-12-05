@@ -255,7 +255,7 @@ reference, and holds the pen over a lattice point and reads the status line.
 
 - **FR-007**: The drawing toolbar MUST hold Lasso first, then the drawing tools, then the active tool's colour presets with a + slot, and nothing else.
 - **FR-008**: Each toolbar item MUST be a recognizable symbol with a 44 × 44 pt hit region; the lasso symbol MUST be a freeform loop, as Lucide `lasso` in the Lucide icon theme of Xournal++.
-- **FR-009**: A second tap on the active tool MUST open its Active Tool Menu; a further tap MUST close it.
+- **FR-009**: A second tap on the active tool MUST open its Active Tool Menu; a further tap MUST close it; a hold on any tool MUST open its Active Tool Menu, activating the tool first when it is not active.
 - **FR-010**: The toolbar MUST move only by its grip and MUST dock to any screen edge.
 - **FR-011**: Layers, Properties, and Settings MUST NOT appear on the drawing toolbar.
 - **FR-012**: Undo and Redo MUST appear only in the document bar and as keyboard shortcuts.
