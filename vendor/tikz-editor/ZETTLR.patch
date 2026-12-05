@@ -69,7 +69,7 @@ index ac3169df..741ce334 100644
 +    description: "Draw a loop around objects to select them."
 +  },
 +  erase: {
-+    description: "Erase every stroke you sweep across."
++    description: "Erase strokes."
 +  },
    magnify: {
      description: <>A virtual magnifying glass to look at details in the figure, similar to <a href='https://www.texstudio.org/'>TeXstudio</a>.</>
