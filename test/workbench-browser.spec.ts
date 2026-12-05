@@ -5624,6 +5624,10 @@ describe("standalone workbench host boundary", function () {
         await menu.getByRole("listbox", { name: "Line style" }).getByRole("option", { name: "Dashed", exact: true }).click();
         await menu.getByRole("slider", { name: "Opacity", exact: true }).fill("0.5");
         await menu.getByRole("slider", { name: "Smoothing", exact: true }).fill("1");
+        await expect(
+          menu.getByText("1.00 cm", { exact: true }),
+          "Smoothing is not stated in physical units",
+        ).toBeVisible();
         await input.touch([await stableCenter(pen)]);
         await expect(menu).toHaveCount(0);
 
