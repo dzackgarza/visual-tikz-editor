@@ -7597,7 +7597,7 @@ index a3293df2..56abead2 100644
 +    <label className={css.menuField}>Smoothing
 +      <input type="range" aria-label="Smoothing" min={0} max={1} step={0.05} value={penSmoothing}
 +        onChange={(event) => { updateToolbarSettings({ penSmoothing: Number(event.currentTarget.value) }); }} />
-+      <output>{penSmoothing.toFixed(2)} cm</output>
++      <output>{penSmoothing.toFixed(2)}</output>
 +    </label>
 +    <label className={css.menuField}>Simplification
 +      <input type="range" aria-label="Simplification" min={0} max={2} step={0.05} value={simplification}

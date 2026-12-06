@@ -5630,9 +5630,13 @@ describe("standalone workbench host boundary", function () {
         await menu.getByRole("slider", { name: "Opacity", exact: true }).fill("0.5");
         await menu.getByRole("slider", { name: "Smoothing", exact: true }).fill("1");
         await expect(
-          menu.getByText("1.00 cm", { exact: true }),
-          "Smoothing is not stated in physical units",
+          menu.getByText("1.00", { exact: true }),
+          "Smoothing is not shown as a fraction from 0 to 1",
         ).toBeVisible();
+        await expect(
+          menu.getByText("1.00 cm", { exact: true }),
+          "Smoothing is wrongly stated in centimetres; it is a fraction from 0 to 1",
+        ).toHaveCount(0);
         await input.touch([await stableCenter(pen)]);
         await expect(menu).toHaveCount(0);
 
