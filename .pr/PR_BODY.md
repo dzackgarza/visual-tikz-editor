@@ -29,13 +29,13 @@ Commands run on this branch:
 
 - `bun run typecheck` — passes.
 - `bun run build` — passes.
-- `npx mocha --no-config --no-package --require tsx --timeout 240000 test/workbench-browser.spec.ts --grep "..."` — 20 passing:
-  - three-press sequence for Lasso, Pen, Eraser, Shapes, Text in portrait and landscape;
+- `npx mocha --no-config --no-package --require tsx --timeout 240000 test/workbench-browser.spec.ts --grep "..."` — 22 passing:
+  - three-press sequence for every dock tool — Lasso, Pen, Eraser, Shapes, Text, and Fill — in portrait and landscape;
   - long press on an inactive tool;
   - eraser Whole stroke vs Partial story in both viewports;
   - the Eraser Active Tool Menu's Whole stroke + size sweep;
   - Pen Simplification and Keep original stroke affect the next stroke and survive a restart.
 - `npx mocha ... test/tikz-editor-vendor.spec.ts` — passes.
-- Every dock/tool story: `--grep "dock|toolbar|Active Tool Menu|Eraser|Lasso|eraser|tool button"` — 40 passing, 0 failing.
+- Every dock/tool story: `--grep "dock|toolbar|Active Tool Menu|Eraser|Lasso|eraser|tool button"` — 42 passing, 0 failing.
 - `bun run test:logic` (the fork's logic suite) — 2900 passing, 2 skipped (208 test files).
 

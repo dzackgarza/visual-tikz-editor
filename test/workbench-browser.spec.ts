@@ -184,10 +184,10 @@ describe("standalone workbench host boundary", function () {
     await expect(menu).toHaveCount(0);
   }
 
-  /** The options that the dock specification names for each drawing tool (#27). */
+  /** The options that the dock specification names for each drawing tool (#27); Fill's are its colour options (FR-022). */
   async function expectToolOptions(
     menu: Locator,
-    name: "Lasso" | "Pen" | "Eraser" | "Shapes" | "Text",
+    name: "Lasso" | "Pen" | "Eraser" | "Shapes" | "Text" | "Fill",
   ): Promise<void> {
     // A visual choice shows its picture above its name; the name is the last line.
     const labels = async (locator: Locator) =>
@@ -221,6 +221,16 @@ describe("standalone workbench host boundary", function () {
         ).toBeVisible();
       }
       await expect(menu.getByRole("option", { name: "Line", exact: true })).toBeVisible();
+    } else if (name === "Fill") {
+      // Fill's options are the active preset's colour options (FR-022).
+      await expect(
+        menu.getByRole("group", { name: "Colour 1", exact: true }),
+        "The Fill tool has no colour options",
+      ).toBeVisible();
+      await expect(
+        menu.getByRole("textbox", { name: "Exact xcolor", exact: true }),
+        "The Fill tool's colour options have no exact xcolor field",
+      ).toBeVisible();
     } else {
       assert.deepEqual(
         await labels(menu.getByRole("option")),
@@ -8907,7 +8917,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const name of ["Lasso", "Pen", "Eraser", "Shapes", "Text"] as const) {
+  for (const name of ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill"] as const) {
     for (const tablet of TABLET_VIEWPORTS) {
       story(
         { viewport: tablet },

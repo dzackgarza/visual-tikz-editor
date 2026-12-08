@@ -101,12 +101,13 @@ repository setting changed by an admin or a pull request opened by hand.
   accessible by integration`. The token cannot change the setting.
 - `bun run typecheck` — passes.
 - `bun run build` — passes (`✓ built in 4.58s`).
-- The targeted acceptance run (the six patterns above) — **20 passing (2m),
-  exit 0**, including the train of first/second/third presses for Lasso, Pen,
-  Eraser, Shapes and Text in both viewports, the long press on an inactive tool,
-  the Whole-vs-Partial eraser story, the eraser size sweep, and the Pen options
-  surviving a restart.
-- The full dock/tool grep above — **40 passing (6m), exit 0**.
+- The targeted acceptance run (the six patterns above) — **22 passing (2m),
+  exit 0**, including the train of first/second/third presses for every dock
+  tool (Lasso, Pen, Eraser, Shapes, Text, and Fill) in both viewports, the long
+  press on an inactive tool, the Whole-vs-Partial eraser story, the eraser size
+  sweep, and the Pen options surviving a restart. The Fill story was added in
+  this session so the press-rule evidence covers every tool in the dock.
+- The full dock/tool grep above — **42 passing (6m), exit 0**.
 - `bun run test:logic` (the fork's logic suite) — **2900 passing, 2 skipped**
   (208 test files passed, 2 skipped).
 - `git ls-remote origin refs/heads/itree/27` and `git rev-parse HEAD` both read
