@@ -67,6 +67,24 @@ and paste `.pr/PR_BODY.md`.
   The fifth, `keeps each representative trace as drawn, and simplifies and restores it within its error`,
   fails only at the known pre-existing #68/T098 fitter error (`rectangle: … 4.5647 exceeds 2`), which is on `main` too.
 
+## Every dock and tool story, 2026-12-08 (third session)
+
+`npx mocha --no-config --no-package --require tsx --timeout 240000 test/workbench-browser.spec.ts --grep "dock|toolbar|Active Tool Menu|Eraser|Lasso|eraser|tool button"`:
+
+- **40 passing, 0 failing (5 m).** This is every story in the browser suite whose
+  title touches the dock, the toolbar, an Active Tool Menu, the Lasso, or the
+  Eraser, in portrait and landscape, including:
+  - the three-press sequence, the long press, the closing rules, and the pen
+    paths through the menus;
+  - the Lasso's Freehand, Rectangle, and Ellipse stories;
+  - the Pen's width, line style, opacity, smoothing, Simplification (cm), and
+    Keep original stroke stories, plus the known-good "states the pen's options
+    … without pixels" pair;
+  - the Eraser's Whole-stroke size sweep and the Whole-vs-Partial story;
+  - the Shapes numeric circle/arc entry, the toolbar contents, and the dock move.
+
+`gh pr create` and the REST `POST .../pulls` still return the 403 recorded above.
+
 The branch is clean and `origin/itree/27` matches its head. The only unmet goal
 condition is the open pull request, which this token cannot create. It needs the
 repository setting changed by an admin or a pull request opened by hand.
