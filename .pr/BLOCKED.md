@@ -47,6 +47,7 @@ and paste `.pr/PR_BODY.md`.
 - `npx mocha --no-config --no-package --require tsx --timeout 240000 test/workbench-browser.spec.ts`
   with `--grep "the first press of|a long press opens the options|Whole stroke the eraser removes|the Eraser's Active Tool Menu|Simplification in cm and Keep original|the Pen's Simplification and Keep original"` — 20 passing in 2 minutes: the three-press sequence for Lasso, Pen, Eraser, Shapes and Text in portrait and landscape; the long press on an inactive tool; the Whole-stroke and Partial eraser behaviour; the eraser size; and the Pen options surviving a restart.
 - `npx mocha --no-config --no-package --require tsx --timeout 240000 test/tikz-editor-vendor.spec.ts` — 1 passing.
+- `bun run test:logic` (the fork's logic suite) — 2900 passing, 2 skipped.
 
 The branch is clean and `origin/itree/27` matches its head. The only unmet goal
 condition is the open pull request, which this token cannot create.
