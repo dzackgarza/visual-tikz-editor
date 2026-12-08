@@ -134,6 +134,27 @@ repository setting changed by an admin or a pull request opened by hand.
 - `git ls-remote origin refs/heads/itree/27` and `git rev-parse HEAD` both read
   `988e73f6995ad28f531f6c20f3fcc3836def48f2`; the working tree is clean.
 
+## Verification re-run on 2026-12-08 (fifth session, head `3ede003`)
+
+- `gh pr create ...` and `gh api -X POST .../pulls` — both still return
+  `GitHub Actions is not permitted to create or approve pull requests`. No open
+  pull request exists for `itree/27` (`gh pr list --head itree/27 --state all`
+  is `[]`). The token's repository permissions are `admin:false,
+  maintain:false, pull:false, push:false, triage:false`, and the actions
+  workflow-permissions endpoint is `403 Resource not accessible by
+  integration`.
+- `bun run typecheck` — passes.
+- `bun run build` — passes (`✓ built in 3.77s`).
+- The targeted acceptance run (six patterns, both viewports) — **25 passing
+  (2m), exit 0**: first/second/third press for Lasso, Pen, Eraser, Shapes,
+  Text, and Fill; the long press on an inactive tool; the Whole-vs-Partial
+  eraser story; the eraser size sweep; the eraser tooltip naming Partial and
+  Whole stroke; the Pen options applying as drawn and surviving a restart.
+- Every dock/tool story (`--grep "dock|toolbar|Active Tool Menu|Eraser|Lasso|eraser|tool button"`) — **40 passing (5m), exit 0**.
+- Working tree clean; `git rev-parse HEAD` and
+  `git ls-remote origin refs/heads/itree/27` both read
+  `3ede003169e214bff8234415043537f0834ae157`.
+
 The implementation and its evidence are complete on `itree/27`. Opening the
 pull request remains a manual step: enable **Settings → Actions → General →
 Workflow permissions → Allow GitHub Actions to create and approve pull requests**,
