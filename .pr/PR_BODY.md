@@ -36,6 +36,6 @@ Commands run on this branch:
   - the Eraser Active Tool Menu's Whole stroke + size sweep;
   - Pen Simplification and Keep original stroke affect the next stroke and survive a restart.
 - `npx mocha ... test/tikz-editor-vendor.spec.ts` — passes.
-- Every dock/tool story: `--grep "dock|toolbar|Active Tool Menu|Eraser|Lasso|eraser|tool button"` — 42 passing, 0 failing.
+- Every dock/tool story: `--grep "dock|toolbar|Active Tool Menu|Eraser|Lasso|eraser|tool button"` — 40 passing, 0 failing. The six-tool press-rule loop and the Fill pair are covered by the 22-story targeted run above.
 - `bun run test:logic` (the fork's logic suite) — 2900 passing, 2 skipped (208 test files).
 

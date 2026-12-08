@@ -107,7 +107,9 @@ repository setting changed by an admin or a pull request opened by hand.
   press on an inactive tool, the Whole-vs-Partial eraser story, the eraser size
   sweep, and the Pen options surviving a restart. The Fill story was added in
   this session so the press-rule evidence covers every tool in the dock.
-- The full dock/tool grep above — **42 passing (6m), exit 0**.
+- The full dock/tool grep above — **40 passing (6m), exit 0**. (The
+  `dock|toolbar|…` pattern does not match the "first press of Fill" title, so
+  the added Fill pair is counted in the 22-story targeted run, not here.)
 - `bun run test:logic` (the fork's logic suite) — **2900 passing, 2 skipped**
   (208 test files passed, 2 skipped).
 - `git ls-remote origin refs/heads/itree/27` and `git rev-parse HEAD` both read
