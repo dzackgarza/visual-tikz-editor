@@ -29,13 +29,14 @@ Commands run on this branch:
 
 - `bun run typecheck` — passes.
 - `bun run build` — passes.
-- `npx mocha --no-config --no-package --require tsx --timeout 240000 test/workbench-browser.spec.ts --grep "..."` — 22 passing:
+- `npx mocha --no-config --no-package --require tsx --timeout 240000 test/workbench-browser.spec.ts --grep "the first press of|a long press opens the options|with Whole stroke the eraser removes|the Eraser's Active Tool Menu chooses|survive a restart|line style, opacity, and smoothing|Simplification in cm and Keep original stroke"` — 25 passing:
   - three-press sequence for every dock tool — Lasso, Pen, Eraser, Shapes, Text, and Fill — in portrait and landscape;
   - long press on an inactive tool;
   - eraser Whole stroke vs Partial story in both viewports;
+  - the Eraser's tooltip naming Partial and then Whole stroke;
   - the Eraser Active Tool Menu's Whole stroke + size sweep;
-  - Pen Simplification and Keep original stroke affect the next stroke and survive a restart.
-- `npx mocha ... test/tikz-editor-vendor.spec.ts` — passes.
-- Every dock/tool story: `--grep "dock|toolbar|Active Tool Menu|Eraser|Lasso|eraser|tool button"` — 40 passing, 0 failing. The six-tool press-rule loop and the Fill pair are covered by the 22-story targeted run above.
+  - Pen width, line style, opacity, smoothing, Simplification (cm), and Keep original stroke applying to the next stroke, and surviving a restart.
+- `npx mocha ... test/tikz-editor-vendor.spec.ts` — 1 passing.
+- Every dock/tool story: `--grep "dock|toolbar|Active Tool Menu|Eraser|Lasso|eraser|tool button"` — 40 passing, 0 failing. The six-tool press-rule loop and the Fill pair are covered by the 25-story targeted run above.
 - `bun run test:logic` (the fork's logic suite) — 2900 passing, 2 skipped (208 test files).
 
