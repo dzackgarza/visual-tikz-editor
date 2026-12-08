@@ -36,3 +36,5 @@ Commands run on this branch:
   - the Eraser Active Tool Menu's Whole stroke + size sweep;
   - Pen Simplification and Keep original stroke affect the next stroke and survive a restart.
 - `npx mocha ... test/tikz-editor-vendor.spec.ts` — passes.
+- `bun run test:logic` (the fork's logic suite) — 2900 passing, 2 skipped (208 test files).
+

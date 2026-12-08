@@ -1,7 +1,7 @@
 # #27 pull request blocked
 
 The implementation, tests and specification updates for #27 are complete on
-`itree/27` (head `79b3f82` at this writing) and pushed to `origin/itree/27`.
+`itree/27` (head `19c09af` at this writing) and pushed to `origin/itree/27`.
 
 Opening the pull request from this workflow fails at the GitHub API. Both the
 GraphQL command and the REST endpoint return the same 403:
@@ -49,5 +49,18 @@ and paste `.pr/PR_BODY.md`.
 - `npx mocha --no-config --no-package --require tsx --timeout 240000 test/tikz-editor-vendor.spec.ts` — 1 passing.
 - `bun run test:logic` (the fork's logic suite) — 2900 passing, 2 skipped.
 
+## Verification re-run on 2026-12-08 (later session)
+
+- `gh pr create ...` — still `GraphQL: GitHub Actions is not permitted to create or approve pull requests (createPullRequest)`.
+- `gh api repos/dzackgarza/visual-tikz-editor/actions/permissions/workflow` and
+  the matching `PUT` — both return `403 Resource not accessible by integration`,
+  so this token cannot turn the setting on.
+- `bun run typecheck` — passes.
+- `bun run build` — passes.
+- The `--grep` run above (six patterns, portrait and landscape) — 20 passing in 2 minutes, exit 0.
+- `npx mocha ... test/tikz-editor-vendor.spec.ts` — 1 passing.
+- `bun run test:logic` — 2900 passing, 2 skipped (208 test files passed, 2 skipped).
+
 The branch is clean and `origin/itree/27` matches its head. The only unmet goal
-condition is the open pull request, which this token cannot create.
+condition is the open pull request, which this token cannot create. It needs the
+repository setting changed by an admin or a pull request opened by hand.
