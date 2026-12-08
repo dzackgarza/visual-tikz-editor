@@ -1,7 +1,7 @@
 # #27 pull request blocked
 
 The implementation, tests and specification updates for #27 are complete on
-`itree/27` at `208abdd` and pushed to `origin/itree/27`.
+`itree/27` (head `79b3f82` at this writing) and pushed to `origin/itree/27`.
 
 Opening the pull request from this workflow fails at the GitHub API. Both the
 GraphQL command and the REST endpoint return the same 403:
@@ -41,8 +41,11 @@ and paste `.pr/PR_BODY.md`.
 
 ## Verification on this run
 
+- `gh pr create ...` and `gh api -X POST .../pulls` — both still return the 403 above.
 - `bun run typecheck` — passes.
 - `bun run build` — passes.
 - `npx mocha --no-config --no-package --require tsx --timeout 240000 test/workbench-browser.spec.ts --grep "the first press of (Lasso|Pen|Eraser|Shapes|Text) activates it with no popover"` — 10 passing.
-- `... --grep "a long press opens the options of a tool that is not active|with Whole stroke the eraser removes the entire stroke it touches"` — 4 passing.
-- `... --grep "the Eraser's Active Tool Menu chooses Whole stroke and a size|Simplification in cm and Keep original stroke in the Pen's Active Tool Menu apply|survive a restart and apply to the next stroke"` — 6 passing.
+- `... --grep "a long press opens the options of a tool that is not active|with Whole stroke the eraser removes the entire stroke it touches|the Eraser's Active Tool Menu chooses Whole stroke and a size|Simplification in cm and Keep original stroke in the Pen's Active Tool Menu apply|survive a restart and apply to the next stroke"` — 10 passing.
+
+The branch is clean and `origin/itree/27` matches its head. The only unmet goal
+condition is the open pull request, which this token cannot create.
