@@ -88,3 +88,31 @@ and paste `.pr/PR_BODY.md`.
 The branch is clean and `origin/itree/27` matches its head. The only unmet goal
 condition is the open pull request, which this token cannot create. It needs the
 repository setting changed by an admin or a pull request opened by hand.
+
+## Verification re-run on 2026-12-08 (fourth session, head `988e73f`)
+
+- `gh pr create --repo dzackgarza/visual-tikz-editor --base main --head itree/27
+  --title "Dock tools: one press rule and tool options (#27)"
+  --body-file .pr/PR_BODY.md` — still
+  `GraphQL: GitHub Actions is not permitted to create or approve pull requests (createPullRequest)`.
+  `gh pr list --repo dzackgarza/visual-tikz-editor --head itree/27 --state all`
+  is `[]`, and `gh api` reports the token as `admin:false, maintain:false,
+  push:false` and the workflow-permissions endpoint as `403 Resource not
+  accessible by integration`. The token cannot change the setting.
+- `bun run typecheck` — passes.
+- `bun run build` — passes (`✓ built in 4.58s`).
+- The targeted acceptance run (the six patterns above) — **20 passing (2m),
+  exit 0**, including the train of first/second/third presses for Lasso, Pen,
+  Eraser, Shapes and Text in both viewports, the long press on an inactive tool,
+  the Whole-vs-Partial eraser story, the eraser size sweep, and the Pen options
+  surviving a restart.
+- The full dock/tool grep above — **40 passing (6m), exit 0**.
+- `bun run test:logic` (the fork's logic suite) — **2900 passing, 2 skipped**
+  (208 test files passed, 2 skipped).
+- `git ls-remote origin refs/heads/itree/27` and `git rev-parse HEAD` both read
+  `988e73f6995ad28f531f6c20f3fcc3836def48f2`; the working tree is clean.
+
+The implementation and its evidence are complete on `itree/27`. Opening the
+pull request remains a manual step: enable **Settings → Actions → General →
+Workflow permissions → Allow GitHub Actions to create and approve pull requests**,
+then run the command above, or open the compare page and paste `.pr/PR_BODY.md`.
