@@ -67,6 +67,23 @@ and paste `.pr/PR_BODY.md`.
   The fifth, `keeps each representative trace as drawn, and simplifies and restores it within its error`,
   fails only at the known pre-existing #68/T098 fitter error (`rectangle: … 4.5647 exceeds 2`), which is on `main` too.
 
+## Whole browser suite, 2026-12-08 (third session)
+
+The suite has **365 tests** (`mocha --dry-run --reporter json`). Two whole-file runs were
+interrupted by the environment, not by a failing assertion:
+
+- Run 1 (18 m): 147 passed, then `standalone/dist` was emptied by a concurrent
+  `just build` (the spec's own `before` hook runs it) while a `beforeEach` server
+  was starting. The two reported "failures" are that `before each`/`after each` pair.
+- Run 2 (17 m, page already built and the build hooked out with a `just` shim):
+  115 passed, then the process group received SIGTERM (`EXIT=143`), which closed
+  the browser and made the in-flight story and its `after each` hook fail with
+  `Target page, context or browser has been closed`.
+
+**No assertion failure appeared in either run.** The remainder is being run in
+index chunks (mocha `--grep` over the titles from the dry run) so each chunk fits
+inside the ~17-minute limit, then this section records the final tally.
+
 ## Every dock and tool story, 2026-12-08 (third session)
 
 `npx mocha --no-config --no-package --require tsx --timeout 240000 test/workbench-browser.spec.ts --grep "dock|toolbar|Active Tool Menu|Eraser|Lasso|eraser|tool button"`:
