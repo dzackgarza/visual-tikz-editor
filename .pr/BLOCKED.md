@@ -185,3 +185,39 @@ the pull request from the runner:
 The status is unchanged: the implementation and its evidence are complete on
 `itree/27`; only the pull request object is missing, and creating it requires
 the repository setting to be enabled by an admin or a human to open it.
+
+## Seventh session: 2026-12-08 (head `b7e674e`)
+
+No implementation change. Fresh verification on this head, and a re-probe of the
+only missing goal condition:
+
+- `gh pr create --repo dzackgarza/visual-tikz-editor --base main --head itree/27
+  --title "Dock tools: one press rule and tool options (#27)" --body-file .pr/PR_BODY.md`
+  — still `GraphQL: GitHub Actions is not permitted to create or approve pull
+  requests (createPullRequest)`. `gh pr list --state all --head itree/27` is `[]`;
+  `gh api repos/dzackgarza/visual-tikz-editor` reports `admin:false, maintain:false,
+  pull:false, push:false, triage:false`, and the repository's workflow-permissions
+  endpoint is `403 Resource not accessible by integration`. There is no other token
+  in this environment (`env` holds only the Actions `GH_TOKEN`), so this workflow
+  cannot create the pull request.
+- `bun run typecheck` — passes (`vue-tsc --noEmit`, exit 0).
+- `bun run build` — passes (`✓ built in 2.50s`, exit 0).
+- `npx mocha --no-config --no-package --require tsx --timeout 240000
+  test/workbench-browser.spec.ts --grep "the first press of|a long press opens the
+  options|Whole stroke the eraser removes|the Eraser's Active Tool Menu|Simplification
+  in cm and Keep original|the Pen's Simplification and Keep original"` — **22
+  passing (2m), exit 0**: first/second/third press for Lasso, Pen, Eraser, Shapes,
+  Text, and Fill; the long press on an inactive tool; the Whole-vs-Partial eraser
+  story; the eraser size; the Pen options applying as drawn and surviving a restart.
+- Every dock/tool story (`--grep "dock|toolbar|Active Tool Menu|Eraser|Lasso|eraser|tool
+  button"`) — **40 passing (4m), exit 0**.
+- `npx mocha ... test/tikz-editor-vendor.spec.ts` — 1 passing.
+- `git status --porcelain` is empty; `git rev-parse HEAD` and
+  `git ls-remote origin refs/heads/itree/27` both read
+  `b7e674e35559be9cb9559766093f5fc770bf3bb9`; `origin/main` (`ef70efa`) is an
+  ancestor and the branch is 0 commits behind it.
+
+**Unblock:** enable Settings → Actions → General → Workflow permissions →
+*Allow GitHub Actions to create and approve pull requests*, then run the command
+above (or open the compare page and paste `.pr/PR_BODY.md`). No implementation
+work remains.
