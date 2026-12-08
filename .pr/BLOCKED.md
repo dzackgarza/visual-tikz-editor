@@ -60,6 +60,12 @@ and paste `.pr/PR_BODY.md`.
 - The `--grep` run above (six patterns, portrait and landscape) — 20 passing in 2 minutes, exit 0.
 - `npx mocha ... test/tikz-editor-vendor.spec.ts` — 1 passing.
 - `bun run test:logic` — 2900 passing, 2 skipped (208 test files passed, 2 skipped).
+- The four existing stories that this change rewrites or seeds with `setPenSimplification` also pass:
+  `the Lasso selects by tap, by Freehand, Rectangle, and Ellipse drag …` (portrait and landscape),
+  `simplifies the newly drawn stroke instead of identical drawing text in a later figure`, and
+  `refits translucent ink from the canvas with its colour and opacity before and after reopening` — 4 passing.
+  The fifth, `keeps each representative trace as drawn, and simplifies and restores it within its error`,
+  fails only at the known pre-existing #68/T098 fitter error (`rectangle: … 4.5647 exceeds 2`), which is on `main` too.
 
 The branch is clean and `origin/itree/27` matches its head. The only unmet goal
 condition is the open pull request, which this token cannot create. It needs the
