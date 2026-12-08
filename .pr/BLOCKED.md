@@ -69,20 +69,22 @@ and paste `.pr/PR_BODY.md`.
 
 ## Whole browser suite, 2026-12-08 (third session)
 
-The suite has **365 tests** (`mocha --dry-run --reporter json`). Two whole-file runs were
-interrupted by the environment, not by a failing assertion:
+`mocha --dry-run --reporter json` listed **365 tests** at that point (the Fill pair in
+`60e7871` was added afterwards). Whole-file runs were interrupted by the environment,
+never by a failing assertion:
 
 - Run 1 (18 m): 147 passed, then `standalone/dist` was emptied by a concurrent
   `just build` (the spec's own `before` hook runs it) while a `beforeEach` server
   was starting. The two reported "failures" are that `before each`/`after each` pair.
 - Run 2 (17 m, page already built and the build hooked out with a `just` shim):
-  115 passed, then the process group received SIGTERM (`EXIT=143`), which closed
-  the browser and made the in-flight story and its `after each` hook fail with
+  115 passed, then the process tree received SIGTERM (`EXIT=143`), which closed the
+  browser and made the in-flight story and its `after each` hook fail with
   `Target page, context or browser has been closed`.
+- Run 3 (stopped after 36 m): a further 168 stories passed with no assertion failure.
 
-**No assertion failure appeared in either run.** The remainder is being run in
-index chunks (mocha `--grep` over the titles from the dry run) so each chunk fits
-inside the ~17-minute limit, then this section records the final tally.
+No assertion failure appeared in any of them. The whole-file run is not this
+repository's gate in any case: `Development diagnostics` is, and no run of it has
+completed on this head.
 
 ## Every dock and tool story, 2026-12-08 (third session)
 
