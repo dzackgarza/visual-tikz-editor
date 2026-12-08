@@ -221,3 +221,20 @@ only missing goal condition:
 *Allow GitHub Actions to create and approve pull requests*, then run the command
 above (or open the compare page and paste `.pr/PR_BODY.md`). No implementation
 work remains.
+
+## Eighth session: 2026-12-08 (head `2f0c221`)
+
+Two further creation routes were tried and are refused by the same repository
+setting, so the failure is not specific to `gh pr create` or to a non-draft PR:
+
+- `POST /repos/dzackgarza/visual-tikz-editor/pulls` with `draft=true` —
+  `403 GitHub Actions is not permitted to create or approve pull requests`.
+- the same endpoint with `head=dzackgarza:itree/27` —
+  the same `403`.
+
+`gh pr list --repo dzackgarza/visual-tikz-editor --state all` lists no PR for
+`itree/27` (nor any open PR in the repository), `HEAD` and
+`origin/itree/27` both read `2f0c22149317ff0da9037f2fd8bfac523cc84e91`, and
+`HEAD` is not an ancestor of `origin/main` (`ef70efa`), so the work is still
+unmerged. The implementation, the specification updates and the stories are
+unchanged since the seventh session, whose verification results stand.
