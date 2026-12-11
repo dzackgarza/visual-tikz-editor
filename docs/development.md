@@ -114,3 +114,39 @@ Publish them with the run in the notes:
 ```sh
 gh release create workbench-<short sha> --target <sha> --title "Standalone workbench <short sha>" --notes-file notes.md .cache/release/<sha>/assets/*
 ```
+
+### TikZ renderer contract
+
+The production renderer uses the user's Pandoc filter and standalone template.
+An explicit filter directory is authoritative; otherwise the filter is read
+from the user's Pandoc data tree. The filter must declare protocol 3, either as
+the current Lua constant or the legacy comment header used by older compatible
+trees. The current filter uses Pandoc's Lua modules directly and does not
+require a separate utilities file. The standalone template and its sibling
+styles still come from the authoring tree, even with an explicit filter
+directory. Snippets use that template; a complete LaTeX document in the legacy
+inline renderer owns its preamble. The absence of an on-disk source document is
+represented by an empty path and resolves figure inputs against the working
+directory. Raw environments go through Pandoc's raw LaTeX handling; TikZ
+fences use its code block handling.
+
+The service walks the template's local include and package graph under the
+authoring tree, not the system TeX distribution. Its cache fingerprint hashes
+sorted tree-relative paths and contents on every render so edits, moves, and
+deletions in transitive styles cannot leave a stale preview. The same graph
+supplies completion names, declarations, paths, and recoverable argument
+counts; an unknown arity has no fabricated argument scaffold. Quiver receives
+only the safe one-line subset of macros it can represent. LaTeX compilation
+remains the authority for complex definitions. The preview reports the
+document-class font size used for ordinary labels (10 pt by default).
+
+Tool probes use the caller's environment. A successful probe is cached by tool
+and PATH; missing tools can be installed during the session and are probed
+again. ENOENT means absent; other probe failures leave tool availability
+unknown and are not presented as a list of missing tools. A terminated
+process carries its signal rather than treating partial stderr as a figure
+diagnostic. Compiler diagnostics identify a one-based figure-body line and
+carry its source and error message. A successful render must contain inline
+SVG. The viewer file path hashes the rendered SVG bytes, so even an explicit
+refresh that discovers a change outside the local dependency graph gives
+Viewer.js a new image path.
