@@ -31,6 +31,7 @@ build: install
 [private]
 package:
     bun run package
+    @just -f ~/ai-review-ci/justfiles/rust.just -d . _rust-sweep
 
 [doc("Run the stories of the desktop package: the built application in WebKitGTK, by WebDriver.")]
 [private]
