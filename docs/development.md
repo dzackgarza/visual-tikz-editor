@@ -46,6 +46,8 @@ gh run list --workflow development.yml --branch main --limit 1
 
 Each push starts a run on a runner queue that other repositories share. Commit as you work and push when the work is complete.
 
+The bounds of these commands, the timing records and what is still missing from the focused loop are in [`specs/000-feedback-loop/spec.md`](../specs/000-feedback-loop/spec.md).
+
 A failed story keeps its Playwright trace as `test-results/workbench/failed-<time>-<story>.zip`, beside the screenshot of every story. The run retains `test-results/` as its `test-results-<run>-<attempt>` artifact, so a story that fails only on the runner is read from its trace:
 
 ```sh

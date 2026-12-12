@@ -233,6 +233,9 @@ Requirement: [docs/development.md](../../docs/development.md), Writing a browser
 - The commit hooks run the syntax checks. The Development diagnostics workflow
   (`.github/workflows/development.yml`) is the qualification record of a revision. Each green
   head that changes the product gets a release.
+- The feedback-loop specification, [`specs/000-feedback-loop/spec.md`](../../specs/000-feedback-loop/spec.md),
+  records the focused commands, the hooks and CI, their bounds and their timing records.
+  Requirement: the shared constitution defaults (`dzackgarza/ai`, `spec-kit/workflows/README.md`).
 
 ## Governance
 
@@ -245,4 +248,4 @@ repository or an issue, or a repository fact. Versions follow semantic versionin
 removed or redefined principle, MINOR for a new principle or section, PATCH for wording. Each
 specification and plan MUST record its compliance with the version in force.
 
-**Version**: 3.1.2 | **Ratified**: 2026-11-13 (principles I–VIII accepted by the user) | **Last Amended**: 2026-11-20
+**Version**: 3.1.3 | **Ratified**: 2026-11-13 (principles I–VIII accepted by the user) | **Last Amended**: 2026-12-12
