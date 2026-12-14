@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { projectQuiverMacros } from "../src/quiver-macros";
-import { tikzTemplateQuiverMacros } from "../src/tikz-render";
+import { tikzTemplateQuiverMacros } from "@dzack/tikz-render/tikz-render";
 
 describe("Quiver macro projection", function () {
   let root: string;

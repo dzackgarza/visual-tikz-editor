@@ -116,25 +116,10 @@
 </template>
 
 <script setup lang="ts">
-/**
- * @ignore
- * BEGIN HEADER
- *
- * Contains:        TikZ workbench shell
- * CVM-Role:        View
- * License:         GNU GPL v3
- *
- * Description:     One surface for TikZ authoring whose preview/editor
- *                  modes are registered providers. The shell owns only mode
- *                  selection, status, refresh dispatch and fullscreen geometry;
- *                  each provider owns its rendering and source synchronization.
- *
- * END HEADER
- */
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { TikzWorkbenchHost, TikzWorkbenchTheme } from "../host";
-import type { TikzLivePreviewTarget } from "../live-preview";
+import type { TikzLivePreviewTarget } from "@dzack/tikz-render/live-preview";
 import { defaultTikzPreviewMode, type TikzPreviewModeId } from "../preview-modes";
 import type { Panel } from "../../vendor/tikz-editor/embed/src/commands";
 import { TIKZ_PREVIEW_PROVIDERS, type TikzPreviewProvider } from "./providers";
@@ -192,8 +177,6 @@ const providerBusy = ref<Record<TikzPreviewModeId, boolean>>({
   visual: false,
 });
 const copyError = ref("");
-// Rendered output is a view of the source, not its editor. Retain the last
-// editor as the read target so Save/Copy includes its unpublished changes.
 const sourceEditor = ref<TikzPreviewModeId>(requestedMode.value);
 type EditorHandle = {
   currentSource?: (signal: AbortSignal) => Promise<string>;
@@ -240,7 +223,6 @@ const activeProvider = computed(() => {
   }
   return provider;
 });
-// The shell shows a mode only for a source of its kind, so this is the mode's own failure on that source.
 const unavailableMessage = computed(() => activeProvider.value.sourceError(props.target) ?? "");
 
 watch(
@@ -470,7 +452,6 @@ onBeforeUnmount(() => {
   box-shadow: 0 2px 8px color-mix(in srgb, black 16%, transparent);
 }
 
-/* Retained iframe layouts must keep nonzero dimensions while another view is active. */
 .tikz-live-preview-retained {
   position: absolute;
   inset: 0;

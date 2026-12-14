@@ -17,27 +17,10 @@
 </template>
 
 <script setup lang="ts">
-/**
- * @ignore
- * BEGIN HEADER
- *
- * Contains:        TikzQuiverPreview
- * CVM-Role:        View
- * License:         GNU GPL v3
- *
- * Description:     Reusable local host for the forked/vendored Quiver editor.
- *                  The RHS preview pane owns presentation mode and fullscreen
- *                  geometry; this component owns only the live document ↔
- *                  Quiver source bridge, macro projection and theme forwarding.
- *                  Embedded and fullscreen states therefore use the same iframe
- *                  and Quiver history rather than competing editor instances.
- *
- * END HEADER
- */
 
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { requestEditorSource, type TikzWorkbenchHost, type TikzWorkbenchTheme } from "../host";
-import type { TikzLivePreviewTarget } from "../live-preview";
+import type { TikzLivePreviewTarget } from "@dzack/tikz-render/live-preview";
 import {
   quiverReplacement,
   quiverSessionForBlock,
@@ -66,7 +49,6 @@ interface QuiverHostMessage {
   sessionId?: string | null;
   revision?: number;
   source?: string;
-  // The Quiver history event of a change; the changes of one event are one step of the document history.
   step?: number;
   message?: string;
   diagnostics?: QuiverDiagnostic[];
@@ -155,10 +137,6 @@ watch(
       sendFullLoad();
       return;
     }
-
-    // Range movement without byte changes can happen when the document changes
-    // before this block. Keep the current Quiver history but refresh its source
-    // authority coordinates.
     session.value = { ...active, source: next };
     if (!sameSource) {
       diagnostics.value = [];
@@ -225,21 +203,16 @@ async function currentSource(signal: AbortSignal): Promise<string> {
   if (session.value.id !== active.id || session.value.revision !== active.revision) {
     throw new Error("The source changed while reading Quiver");
   }
-  // Quiver posts its last edit as a `change` before it replies, so the document already holds it.
   if (source !== quiverSourceForSession(session.value.source)) {
     throw new Error("Quiver and the document disagree about the diagram");
   }
   return session.value.source.source;
 }
-// Keyboard focus goes back to Quiver after a window over it closes (FR-062).
 function focus(): void {
   if (frame.value) {
     focusFrame(frame.value);
   }
 }
-// A menu of the shell opened or closed: while one is open, the next press in Quiver closes it.
-// A step of a pinch on a touchpad over Quiver zooms its grid by the step's ratio. Quiver zooms
-// about the centre of its view, as for its own wheel with Shift.
 function onTouchpadPinch(event: Event): void {
   const step = touchpadPinchOver(event, frame.value);
   if (hostReady.value && step !== null) {

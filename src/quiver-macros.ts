@@ -1,36 +1,12 @@
-/**
- * @ignore
- * BEGIN HEADER
- *
- * Contains:        Quiver macro projection
- * CVM-Role:        Utility Function
- * License:         GNU GPL v3
- *
- * Description:     Projects the central ~/.pandoc MathJax derivative plus
- *                  the KaTeX-compatible subset of the actual TikZ template
- *                  graph into the vendored Quiver renderer. The template
- *                  graph has final precedence, matching TeX's include order;
- *                  the workbench owns no independent macro semantics.
- *
- * END HEADER
- */
 
-import type { MathJaxMacro } from "./mathjax-config";
-import { tikzTemplateQuiverMacros } from "./tikz-render";
+import type { MathJaxMacro } from "@dzack/tikz-render/mathjax-config";
+import { tikzTemplateQuiverMacros } from "@dzack/tikz-render/tikz-render";
 
 export interface QuiverMacroProjection {
-  /** KaTeX macro map. Keys include the leading backslash. */
-  macros: Record<string, string>;
-  /** User macros whose semantics cannot be represented faithfully in KaTeX. */
-  unsupported: string[];
+    macros: Record<string, string>;
+    unsupported: string[];
 }
 
-/**
- * Start from the generated MathJax projection, then apply compatible definitions
- * from the actual TikZ template graph. dzg-tikz loads later TeX tiers specifically
- * to override MathJax-safe fallbacks, so reversing this precedence would make
- * Quiver disagree with the compiler.
- */
 export function projectQuiverMacros(
   mathJaxMacros: Record<string, MathJaxMacro>,
   tikzTemplatePath: string,

@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { tikzEditorReplacement, tikzEditorSessionForBlock } from "../src/editor-bridge";
-import type { TikzLivePreviewTarget } from "../src/live-preview";
+import type { TikzLivePreviewTarget } from "@dzack/tikz-render/live-preview";
 import { contiguousSourceLineRanges } from "../src/source-block";
 
 describe("tikz-editor source bridge", function () {

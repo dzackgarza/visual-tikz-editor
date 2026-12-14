@@ -17,22 +17,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * @ignore
- * BEGIN HEADER
- *
- * Contains:        Vendored tikz-editor preview provider
- * CVM-Role:        View
- * License:         GNU GPL v3
- *
- * Description:     Hosts the pinned DominikPeters/tikz-editor fork in an
- *                  isolated iframe. The host document remains the source authority;
- *                  tikz-editor owns TikZ parsing, semantics, canvas editing,
- *                  edit capabilities and history. The bridge sends complete
- *                  source in both directions and rejects stale iframe writes.
- *
- * END HEADER
- */
 
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import type { HostCommand, Panel } from "../../vendor/tikz-editor/embed/src/commands";
@@ -54,7 +38,7 @@ import {
   type TikzWorkbenchHost,
   type TikzWorkbenchTheme,
 } from "../host";
-import type { TikzLivePreviewTarget } from "../live-preview";
+import type { TikzLivePreviewTarget } from "@dzack/tikz-render/live-preview";
 
 interface PreviewSession {
   id: string;
@@ -113,8 +97,6 @@ function snapshot(signal: AbortSignal) {
 async function currentSource(signal: AbortSignal): Promise<string> {
   const active = session.value;
   if (frame.value === null || !loaded.value) return active.source.source;
-  // The canvas posts each edit as a `change` before it replies, so after the reply the document
-  // holds every edit; the frame's source differs only during a gesture, which is not yet an edit.
   await requestEditorSource(
     frame.value,
     { sessionId: active.id, revision: active.revision },
@@ -129,8 +111,6 @@ async function currentSource(signal: AbortSignal): Promise<string> {
 function sameBlockIdentity(a: TikzEditorSourceSession, b: TikzEditorSourceSession): boolean {
   return a.kind === b.kind && a.blockFrom === b.blockFrom;
 }
-
-// A command without the identity that postToEditor adds; a load names its own revision.
 type EditorCommand = HostCommand extends infer C
   ? C extends HostCommand
     ? Omit<C, "sessionId" | "revision" | "requestId"> & Partial<Pick<C, "sessionId" | "revision">>
@@ -152,9 +132,6 @@ function postToEditor(message: EditorCommand): void {
     new URL(props.host.editorUrl, location.href).origin,
   );
 }
-
-// iPadOS reports the on-screen keyboard only to the top-level visual viewport,
-// so the editor frame learns how far the keyboard reaches up from its bottom edge.
 let keyboardBottom = 0;
 function reportKeyboard(always = false): void {
   const visual = window.visualViewport;
@@ -172,15 +149,11 @@ function reportKeyboard(always = false): void {
 function zoom(direction: "in" | "out" | "fit" | "selection" | "normal"): void {
   if (loaded.value) postToEditor({ action: "zoom", direction });
 }
-
-// The shell's Undo while a construction is in progress takes back its last placed point (FR-034).
 function undoConstruction(): void {
   if (loaded.value) {
     postToEditor({ action: "undo-construction" });
   }
 }
-
-// A step of a pinch on a touchpad over the canvas zooms the figure by its ratio, about the pointer.
 function onTouchpadPinch(event: Event): void {
   if (!loaded.value) {
     return;
@@ -190,18 +163,12 @@ function onTouchpadPinch(event: Event): void {
     postToEditor({ action: "zoom", factor: step.ratio, at: step.place });
   }
 }
-
-// One popover at a time across shell and canvas (FR-004): the shell's menu closes the canvas's.
 function dismissPopover(): void {
   if (loaded.value) postToEditor({ action: "dismiss-popover" });
 }
-
-// A menu of the shell opened or closed: while one is open, the next press in the canvas closes it.
 function hostPopover(open: boolean): void {
   if (loaded.value) postToEditor({ action: "host-popover", open });
 }
-
-// Keyboard focus goes back to the canvas after a window over it closes (FR-062).
 function focus(): void {
   if (frame.value) {
     focusFrame(frame.value);
@@ -211,7 +178,6 @@ function focus(): void {
 defineExpose({ snapshot, currentSource, zoom, undoConstruction, dismissPopover, hostPopover, focus });
 
 function sendFullLoad(): void {
-  // A load selects nothing, so the changes before it are spent.
   props.host.takeChangedRanges();
   if (!hostReady.value) {
     return;
@@ -236,8 +202,6 @@ function sendFullLoad(): void {
 watch(
   () => props.target,
   (target) => {
-    // Every change is taken, the canvas's own too, so the next replace-source names only its own.
-    // The ranges in the figure's source, clipped to it.
     const changed = props.host.takeChangedRanges()
       ?.filter((range) => range.to >= target.sourceFrom && range.from <= target.sourceTo)
       .map((range) => ({
@@ -255,9 +219,6 @@ watch(
       sendFullLoad();
       return;
     }
-
-    // Another view or the document history changed the source: the canvas shows it and
-    // keeps its viewport and tool.
     session.value = { ...active, source: next };
     if (sameSource) return;
     errorMessage.value = "";
@@ -296,7 +257,6 @@ function parseHostMessage(data: unknown): EditorNotification | null {
   return parsed.success ? parsed.data : null;
 }
 
-/** One `change` of the canvas; the changes of one canvas `step` are one step of the document history. */
 function applyEditorSource(source: string, revision: number, step: number): void {
   const active = session.value;
   if (revision !== active.revision) {
@@ -305,9 +265,6 @@ function applyEditorSource(source: string, revision: number, step: number): void
   if (source === active.source.source) {
     return;
   }
-
-  // The host document may have changed after tikz-editor began this edit. Never let
-  // a delayed iframe message overwrite newer authoritative source bytes.
   const current = props.host.readSource(active.source.sourceFrom, active.source.sourceTo);
   if (current !== active.source.source) {
     return;
@@ -378,7 +335,6 @@ function onMessage(event: MessageEvent): void {
         .catch((error) => props.host.reportError("Could not keep the canvas view", error));
       break;
     case "init":
-      // An editor built from another protocol would misread every command, so it gets none.
       if (message.version !== FRAME_PROTOCOL_VERSION) {
         errorMessage.value = `The editor speaks frame protocol ${message.version}; this shell speaks ${FRAME_PROTOCOL_VERSION}.`;
         break;
@@ -402,7 +358,6 @@ function onMessage(event: MessageEvent): void {
       break;
     }
     case "save": {
-      // Only `change` writes the source: each write is one step of the document history.
       if (message.revision !== session.value.revision) break;
       props.host.requestSave?.();
       break;

@@ -1,18 +1,3 @@
-/**
- * The standalone host for one diagram. It builds the workbench page with Vite,
- * then serves the page, pinned editor pages, document commands, optional TeX
- * compilation and the Quiver macro projection on 127.0.0.1.
- *
- * Usage: bun run standalone/server.ts [--macros <file>] [--resources <dir>] [file.tikz|file.tikzcd]
- *
- * A host application that keeps a diagram inside a larger document starts the
- * editor on a copy of that diagram. `--macros` names the MathJax macro file of
- * the document (a JSON `tex.macros` map) for Quiver. `--resources` names the
- * directory of the document: relative image and TeX input paths resolve there.
- *
- * A parent process that sets TIKZ_WORKBENCH_STOP_AT_STDIN_END=1 and holds the write end of
- * this process's standard input stops the host when it ends: the desktop shell does so.
- */
 
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -22,7 +7,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { editorStateSchema } from "../vendor/tikz-editor/embed/src/editor-state";
-import { parseMathJaxMacros } from "../src/mathjax-config";
+import { parseMathJaxMacros } from "@dzack/tikz-render/mathjax-config";
 import { projectQuiverMacros } from "../src/quiver-macros";
 import { reportPageErrors } from "./page-reporter";
 import { startFailurePage, type UnreadableFile } from "./start-failure";
@@ -31,7 +16,8 @@ import {
   resolveTikzDataDir,
   resolveTikzTemplatePath,
   type TikzRenderRequest,
-} from "../src/tikz-render";
+  type TikzRenderConfig,
+} from "@dzack/tikz-render/tikz-render";
 
 const USAGE =
   "Usage: bun run standalone/server.ts [--macros <file>] [--resources <dir>] [file.tikz|file.tikzcd]";
@@ -53,27 +39,17 @@ if (input !== undefined && input !== "" && !DIAGRAM_EXTENSIONS.has(path.extname(
 }
 
 let documentPath = input === undefined || input === "" ? null : await realpath(input);
-// A launch with no file opens an untitled tikzpicture, as Ipe and Xournal++ open an untitled document.
 let untitledSource = NEW_TIKZ;
 let untitledExtension: ".tikz" | ".tikzcd" = ".tikz";
 let documentId: string = randomUUID();
 let conflictSource: string | null = null;
 let conflictRevision: string | null = null;
-// The kernel closes the parent's end of the pipe when the parent ends for any cause, a signal
-// included, so the host cannot stay without its window. esbuild's watch mode ends the same way
-// ("watch mode will be terminated when esbuild's stdin is closed", https://esbuild.github.io/api/#watch),
-// and so does the external program of an Erlang port (https://www.erlang.org/doc/system/c_port.html).
 if (process.env.TIKZ_WORKBENCH_STOP_AT_STDIN_END === "1") {
   process.stdin.on("end", () => process.exit(0));
   process.stdin.resume();
 }
 const packageRoot = process.env.TIKZ_WORKBENCH_ASSETS ?? path.resolve(import.meta.dir, "..");
 const pageRoot = path.join(packageRoot, "standalone", "dist");
-/**
- * The text of a file that holds JSON. A person can edit these files and other builds write
- * them, so a text that is not JSON is an issue of the parse, not an exception
- * (Zod, "json(schema)": a JSON.parse failure becomes an issue; https://zod.dev/codecs).
- */
 const jsonText = z.string().transform((text, context) => {
   try {
     return JSON.parse(text) as z.core.util.JSONType;
@@ -84,11 +60,6 @@ const jsonText = z.string().transform((text, context) => {
   }
 });
 
-/**
- * Shows, in place of the workbench, the file that stops this start. The launcher opens its
- * window at the printed address as it does for the workbench, so the person reads the reason
- * in the window. The start goes no further: the host reads and writes no other file.
- */
 async function stopStart(unreadable: UnreadableFile): Promise<never> {
   console.error(`${new Date().toISOString()} file host: cannot read ${unreadable.file}\n${unreadable.reason}`);
   const page = startFailurePage(unreadable);
@@ -101,7 +72,6 @@ async function stopStart(unreadable: UnreadableFile): Promise<never> {
   return await new Promise<never>(() => {});
 }
 
-/** What `file` holds, or null when the file is absent. A file that does not hold `schema` stops the start. */
 async function readStartFile<T>(
   file: string,
   schema: z.ZodType<T, z.core.util.JSONType>,
@@ -140,7 +110,6 @@ let recoveryRecord: RecoveryRecord | null = await readStartFile(recoveryPath, Re
   holds: "The draft of the diagram that was open when the application last stopped.",
   withoutIt: "Without this file, the application opens no draft. The text of the draft stays in the file that you moved.",
 });
-// The view at which the canvas last showed each file, kept outside its source (FR-040, FR-063).
 const viewStatePath = path.join(stateHome, "visual-tikz-editor", "view-state.json");
 const ViewStates = z.record(z.string(), editorStateSchema);
 const viewStates: z.infer<typeof ViewStates> =
@@ -149,7 +118,6 @@ const viewStates: z.infer<typeof ViewStates> =
     withoutIt: "Without this file, each diagram opens in its default view.",
   })) ?? {};
 let viewStateWrite = Promise.resolve();
-/** The file whose view the canvas shows: its path, or the untitled document's identity. */
 const viewKey = (): string => documentPath ?? `untitled:${documentId}`;
 function persistViewStates(): Promise<void> {
   const snapshot = JSON.stringify(viewStates);
@@ -164,7 +132,6 @@ function persistViewStates(): Promise<void> {
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".svg"]);
 const EXPORT_FORMATS = new Set(["pdf", "svg", "png"]);
 const untitledPath = (): string => path.join(home, `Untitled${untitledExtension}`);
-/** The path from which relative image and TeX input paths of the diagram resolve. */
 function resourcePath(): string {
   const file = documentPath ?? untitledPath();
   return resourceRoot === null ? file : path.join(resourceRoot, path.basename(file));
@@ -206,14 +173,10 @@ if (!existsSync(path.join(pageRoot, "index.html"))) {
 function revisionOf(source: string): string {
   return `"${createHash("sha256").update(source).digest("hex")}"`;
 }
-
-// Each page frame reports its errors to the launch log (FR-066). The script goes first in
-// <head>, before any module script, as Vite's dev server injects its client into each page.
 const PAGE_REPORTER = `(${reportPageErrors})();`;
 const PAGE_REPORTER_TAG = '<script src="/api/page-reporter.js"></script>';
 const PageLogEntry = z.object({ level: z.enum(["error", "warn"]), frame: z.string(), message: z.string() });
 
-/** Serve `relative` from `root`; a path that resolves outside `root` is not found. */
 async function serveUnder(root: string, relative: string): Promise<Response> {
   const requested = path.resolve(root, `.${relative}`);
   if (!requested.startsWith(`${root}${path.sep}`))
@@ -292,7 +255,6 @@ async function selectFile(mode: "open" | "save"): Promise<string | null> {
     new Response(dialog.stdout).text(),
     new Response(dialog.stderr).text(),
   ]);
-  // Zenity exit 1 means Cancel, including when GTK also emits a warning.
   if (status === 1) return null;
   if (status !== 0) throw new Error(`File dialog failed: ${error.trim()}`);
   const selected = output.trim();
@@ -341,20 +303,23 @@ async function handleSaveAs(request: Request): Promise<Response> {
   return documentResponse(next);
 }
 
-async function handleRender(request: Request): Promise<Response> {
-  const body = (await request.json()) as TikzRenderRequest;
-  const config = {
+function tikzRenderConfig(): TikzRenderConfig {
+  return {
     tikzAssetDir: resolveTikzDataDir("", home),
     templatePath: resolveTikzTemplatePath(home),
     cacheDir: path.join(cacheHome, "visual-tikz-editor"),
     env: process.env,
+    timeoutMs: 30_000,
   };
-  // The page edits exactly one diagram: relative inputs resolve from its location.
-  return Response.json(await renderTikz({ ...body, docPath: resourcePath() }, config));
+}
+
+async function handleRender(request: Request): Promise<Response> {
+  const body = (await request.json()) as TikzRenderRequest;
+  const config = tikzRenderConfig();
+  return Response.json(await renderTikz({ ...body, docPath: resourcePath() }, config, "preview"));
 }
 
 const FIGURE = String.raw`\\begin\{(tikzpicture|tikzcd)\}[\s\S]*?\\end\{\1\}`;
-// A figure in display-math brackets, which Quiver's export puts around a tikzcd.
 const DISPLAYED_FIGURE_RE = new RegExp(String.raw`\\\[\s*${FIGURE}\s*\\\]`, "gu");
 
 function authoredFigures(source: string): string[] {
@@ -392,15 +357,10 @@ async function handleExport(request: Request): Promise<Response> {
   if (request.headers.get("x-document-id") !== documentId)
     return new Response("Document session changed", { status: 409 });
   const source = await request.text();
-  const config = {
-    tikzAssetDir: resolveTikzDataDir("", home),
-    templatePath: resolveTikzTemplatePath(home),
-    cacheDir: path.join(cacheHome, "visual-tikz-editor"),
-    env: process.env,
-  };
+  const config = tikzRenderConfig();
   const figures = authoredFigures(source);
   const renders = await Promise.all(figures.map(async (figure) => {
-    const result = await renderTikz({ kind: "raw", language: figure.startsWith("\\begin{tikzcd}") ? "tikzcd" : "tikz", source: figure, docPath: resourcePath() }, config);
+    const result = await renderTikz({ kind: "raw", language: figure.startsWith("\\begin{tikzcd}") ? "tikzcd" : "tikz", source: figure, docPath: resourcePath() }, config, "background");
     if (!result.ok) throw new Error(`Could not render export figure: ${JSON.stringify(result)}`);
     return result;
   }));
@@ -432,7 +392,6 @@ async function handleExport(request: Request): Promise<Response> {
 }
 
 async function handleQuiverMacros(): Promise<Response> {
-  // A figure that no host application launched has no document macro definitions.
   if (macrosPath === undefined) return Response.json({ macros: {}, unsupported: [] });
   const macros = parseMathJaxMacros(JSON.parse(await readFile(macrosPath, "utf8")));
   return Response.json(projectQuiverMacros(macros, resolveTikzTemplatePath(home)));
@@ -448,11 +407,7 @@ async function handleImage(relative: string): Promise<Response> {
 const server = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
-  // Bun's documented 10-second default is shorter than renderTikz's 30-second TeX limit.
-  // https://bun.com/docs/runtime/http/server#idleTimeout
   idleTimeout: 40,
-  // Handler failures reach the page as their message, not as Bun's development error page.
-  // https://bun.com/docs/runtime/http/error-handling
   error(error) {
     console.error(`${new Date().toISOString()} file host: ${error.stack ?? error.message}`);
     return new Response(error.message, { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } });

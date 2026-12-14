@@ -1,28 +1,12 @@
-/**
- * @ignore
- * BEGIN HEADER
- *
- * Contains:        TikZ live-preview scheduling proofs
- * CVM-Role:        TESTING
- * License:         GNU GPL v3
- *
- * Description:     Locks the CPU/feedback-loop contract independently of Vue:
- *                  trailing debounce, one in-flight render, newest queued
- *                  source only, last-good retention across compile failures,
- *                  stale-diagnostic suppression, and explicit cache-bypassing
- *                  force renders.
- *
- * END HEADER
- */
 
 import { strict as assert } from "assert";
 import {
   TikzLivePreviewController,
   type TikzLivePreviewState,
   type TikzLivePreviewTarget,
-} from "../src/live-preview";
+} from "@dzack/tikz-render/live-preview";
 import { contiguousSourceLineRanges } from "../src/source-block";
-import type { TikzRenderRequest, TikzRenderResult } from "../src/tikz-render";
+import type { TikzRenderRequest, TikzRenderResult } from "@dzack/tikz-render/tikz-render";
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>';
 
@@ -113,8 +97,8 @@ describe("TikZ live preview controller", function () {
     );
 
     controller.setTarget(target("AB"));
-    await sleep(12); // AB becomes queued behind A.
-    controller.setTarget(target("ABC")); // AB is immediately superseded.
+    await sleep(12);
+    controller.setTarget(target("ABC"));
     await sleep(12);
     assert.deepStrictEqual(
       requests.map((request) => request.source),

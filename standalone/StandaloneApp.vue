@@ -111,11 +111,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The standalone TikZ workbench for one diagram. The source pane and the
- * workbench edit the same text; the local server owns file operations and
- * serves the pinned editor pages.
- */
 
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { isTauri } from "@tauri-apps/api/core";
@@ -127,10 +122,10 @@ import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import type { ChangeSet } from "@codemirror/state";
 import { DocumentHistory } from "../src/document-history";
 import { editorStateSchema, type ChangedRange, type EditorState, type TikzWorkbenchHost, type TikzWorkbenchTheme } from "../src/host";
-import type { TikzLivePreviewTarget } from "../src/live-preview";
+import type { TikzLivePreviewTarget } from "@dzack/tikz-render/live-preview";
 import type { QuiverMacroProjection } from "../src/quiver-macros";
 import { contiguousSourceLineRanges, isTikzcdSource } from "../src/source-block";
-import type { TikzRenderResult } from "../src/tikz-render";
+import type { TikzRenderResult } from "@dzack/tikz-render/tikz-render";
 import { tikzEditorMode, type TikzPreviewModeId } from "../src/preview-modes";
 import { keepFocusAtButtonPress } from "../vendor/tikz-editor/embed/src/button-focus";
 import { focusFrame } from "../src/keyboard-focus";
@@ -161,15 +156,12 @@ function savePreference(key: string, value: string): Promise<void> {
   });
   return preferenceWrite;
 }
-// Each editor page starts from the saved preferences.
 function editorPageUrl(view: { view?: "settings" }): string {
   const url = new URL("/tikz-editor/index.html", window.location.href);
   url.hash = new URLSearchParams({ storage: JSON.stringify(preferences), ...view }).toString();
   return url.href;
 }
 const settingsUrl = ref<string | null>(null);
-// When Settings closes, keyboard focus returns to the element that opened it; a menu item
-// that is gone by then gives it to the view on screen (WAI-ARIA APG, Dialog (Modal) pattern).
 let settingsOpener: Element | null = null;
 const sourceEditor = ref<InstanceType<typeof SourceEditor> | null>(null);
 function openSettings(): void {
@@ -189,8 +181,6 @@ async function closeSettings(): Promise<void> {
   if (view === "code") sourceEditor.value?.focus();
   else if (view !== null) workbenches.get(view)?.focus();
 }
-// The view at which the canvas shows the open file, kept outside its source (FR-040).
-// Writes go one at a time, and each sends the newest view.
 let viewState: EditorState | undefined;
 let pendingView: { id: string; state: EditorState } | null = null;
 let viewWrite = Promise.resolve();
@@ -210,12 +200,9 @@ function saveViewState(state: EditorState): Promise<void> {
     });
     if (!response.ok) throw new Error(await response.text());
   });
-  // The caller reports a failed write; the next write still goes.
   viewWrite = write.catch(() => undefined);
   return write;
 }
-// The editor view is the editor of the document's kind: the canvas for a tikzpicture, Quiver for a tikzcd (FR-013).
-// The shell has no view for the editor of the other kind (FR-014).
 type ViewId = "code" | "preview" | "editor";
 type Side = "left" | "right";
 const editorMode = computed(() => (target.value === null ? "visual" : tikzEditorMode(target.value)));
@@ -229,9 +216,6 @@ const workbenchViews: readonly Exclude<ViewId, "code">[] = ["preview", "editor"]
 const placements = reactive<Record<Side, ViewId[]>>({ left: ["code"], right: ["preview", "editor"] });
 const active = reactive<Record<Side, ViewId | null>>({ left: null, right: "editor" });
 const visited = reactive(new Set<ViewId>());
-// The menus of the document bar: the title menu, Share and Export, and More (contracts/surfaces.md).
-// Each opens under its own button; a second tap on the button, a choice, a press elsewhere, and
-// Escape close it. One popover is open at a time across shell and canvas (FR-004).
 type BarMenu = "title" | "share" | "more";
 const openMenu = ref<BarMenu | null>(null);
 function toggleMenu(menu: BarMenu): void {
@@ -243,14 +227,11 @@ function closeMenuAtChoice(event: MouseEvent): void {
 function closeShellMenus(): void {
   openMenu.value = null;
 }
-// A press on another control of the shell closes the open menu, and the control still acts (FR-003).
 function closeShellMenusNotPressed(event: PointerEvent): void {
   if (openMenu.value === null) return;
   const pressed = event.target instanceof Element ? event.target.closest<HTMLElement>(".bar-menu") : null;
   if (pressed?.dataset.menu !== openMenu.value) openMenu.value = null;
 }
-// A press in a canvas frame does not reach the shell, so each frame learns when a menu of the shell opens or
-// closes: the frame reports the next press, and the canvas gives that press no other effect.
 watch(openMenu, (menu, before) => {
   if ((menu === null) === (before === null)) return;
   for (const editor of workbenches.values()) {
@@ -294,9 +275,6 @@ function toggleView(side: Side, view: ViewId): void {
   active[side] = active[side] === view ? null : view;
   visited.add(view);
 }
-
-// Code, Layers, and Properties: one panel open at a time (FR-060, data-model Panel). Layers and
-// Properties live in the canvas frame, which reports its own close through the `panel` event.
 const canvasPanel = ref<Panel>(null);
 async function toggleCanvasPanel(panel: Exclude<Panel, null>): Promise<void> {
   if (canvasPanel.value === panel) {
@@ -361,13 +339,10 @@ function resizeWithKeyboard(event: KeyboardEvent): void {
   event.preventDefault();
   splitPercent.value = Math.max(15, Math.min(85, splitPercent.value + (event.key === "ArrowLeft" ? -5 : 5)));
 }
-// The one source of every view and its one history (FR-012b); `source` mirrors it for the views.
 const documentHistory = new DocumentHistory("");
 const source = ref("");
 const canUndo = ref(false);
 const canRedo = ref(false);
-// The changes the canvas has not yet taken, as one change from the source it last took, and
-// whether Undo or Redo made any of them.
 let untakenChanges: ChangeSet | null = null;
 let untakenHistory = false;
 documentHistory.subscribe((change) => {
@@ -377,8 +352,6 @@ documentHistory.subscribe((change) => {
   canUndo.value = documentHistory.canUndo;
   canRedo.value = documentHistory.canRedo;
 });
-// Whether the canvas has a construction with a placed point. Undo then takes back that point and
-// leaves the document; it acts on the document's history when no construction is in progress (FR-034).
 const constructing = ref(false);
 function undoDocument(): void {
   if (constructing.value) workbenches.get("editor")?.undoConstruction();
@@ -403,8 +376,6 @@ let applyingDocument = false;
 let documentWrite = Promise.resolve();
 const loadError = ref("");
 const hostError = ref("");
-// Settings › Appearance (FR-062): the system appearance while Match System Appearance is on,
-// else the chosen one. The canvas editor's settings hold it.
 const SETTINGS_KEY = "tikz-editor:settings";
 const savedSettingsSchema = z.object({
   settings: z.object({ general: z.object({ colorScheme: z.enum(["system", "light", "dark"]) }) }),
@@ -423,13 +394,10 @@ const theme = computed<TikzWorkbenchTheme>(() => colorScheme.value === "system" 
 
 const dirty = computed(() => document.value !== null && (source.value !== savedSource.value ||
   document.value.recovery === "conflict" || (!document.value.saved && recoverySaved.value)));
-// A document with no file is "Unsaved Document", as Xournal++ names it (Control.cpp:1974-1975 at v1.3.8).
 const fileName = computed(() => {
   if (document.value === null) return "TikZ workbench";
   return document.value.saved ? document.value.path.split("/").pop() ?? "" : "Unsaved Document";
 });
-// "*ref.svg - Inkscape": the file name, a leading * while changes are unsaved, then the app name. A document
-// with no file is always unsaved and has no *, as in Xournal++. The desktop shell copies the title to the window.
 watch([fileName, dirty, document], () => {
   window.document.title = document.value === null
     ? "Visual TikZ Editor"
@@ -464,7 +432,6 @@ const target = computed<TikzLivePreviewTarget | null>(() => {
     authoredSource: text,
   };
 });
-// A source that changes its kind gets the editor of the new kind, which has no status yet and no panel.
 watch(editorMode, () => {
   editorStatuses.editor = "";
   canvasPanel.value = null;
@@ -600,7 +567,6 @@ function resolveUnsaved(choice: "save" | "discard" | "cancel"): void {
 }
 
 async function mayLeaveDocument(action: "closing" | "continuing"): Promise<boolean> {
-  // A menu item is gone once its menu closes, so the invoking control is read before the first wait.
   const opener = window.document.activeElement;
   const invoker = opener instanceof HTMLElement ? opener.closest(".bar-menu")?.querySelector<HTMLElement>(":scope > button") ?? opener : null;
   await documentWrite;
@@ -611,8 +577,6 @@ async function mayLeaveDocument(action: "closing" | "continuing"): Promise<boole
     unsavedPrompt.value = action;
     void nextTick(() => window.document.querySelector<HTMLButtonElement>(".unsaved-actions button:last-child")?.focus());
   });
-  // The APG dialog pattern returns focus to the invoking control unless it no longer exists. After a
-  // choice in a menu that is the menu's button, as the APG menu button example sets focus.
   invoker?.focus();
   if (choice === "cancel") return false;
   if (choice === "discard") return true;
@@ -713,7 +677,6 @@ function onKeydown(event: KeyboardEvent): void {
     }
     return;
   }
-  // The source editor answers its own Undo and Redo keys; the shell answers them elsewhere.
   if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "z" && !event.defaultPrevented &&
       !(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)) {
     event.preventDefault();
@@ -818,7 +781,6 @@ body,
   position: relative;
   z-index: 20;
   display: flex;
-  /* One row at every width and status line: a second row would move the canvas under the pen. */
   flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
@@ -830,7 +792,7 @@ body,
   box-shadow: 0 3px 12px color-mix(in srgb, var(--ink) 15%, transparent);
 }
 
-/* A menu of the document bar: its list opens under its own button. */
+
 .bar-menu {
   position: relative;
   display: flex;
@@ -861,7 +823,7 @@ body,
   box-shadow: 0 6px 18px color-mix(in srgb, var(--ink) 20%, transparent);
 }
 
-/* A menu at the trailing end of the bar keeps its list inside the window. */
+
 .bar-menu.trailing .bar-menu-items {
   right: 0;
   left: auto;
@@ -953,8 +915,7 @@ body,
   cursor: default;
 }
 
-/* The status line takes the width the buttons leave and at most two lines, which the row of buttons holds.
-   Its shrink factor makes it give up its whole width before the title gives up any. */
+
 .tikz-standalone-status,
 .tikz-view-status {
   display: -webkit-box;

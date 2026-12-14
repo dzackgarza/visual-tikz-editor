@@ -1,37 +1,3 @@
-/**
- * @ignore
- * BEGIN HEADER
- *
- * Contains:        TikZ render service red proofs (issue #14)
- * CVM-Role:        TESTING
- * License:         GNU GPL v3
- *
- * Description:     Locks the main-process TikZ render contract: tikzcd.lua
- *                  runs through real pandoc against an explicitly supplied
- *                  data tree and standalone template, producing inline
- *                  SVG with namespaced ids and a lightbox-servable SVG file;
- *                  a failing figure surfaces the filter's mapped bang-error
- *                  diagnostic; a machine without pdflatex/pdf2svg gets a
- *                  typed missing-tools result, never silence; a toolchain
- *                  probe that fails for a reason other than absence reports
- *                  the tool and the errno rather than posing as absence; one
- *                  probe of each tool serves all renders of a session, and
- *                  a tool installed during the session is found; a
- *                  render whose
- *                  pandoc process is killed reports the signal that killed it
- *                  rather than posing as a pandoc diagnostic; and the
- *                  request's docPath is the single representation of the
- *                  authoring document's location, empty when the buffer has
- *                  none.
- *
- *                  The compile proofs run the real toolchain when pdflatex
- *                  and pdf2svg exist; on a machine without them the same
- *                  cases must yield the typed missing-tools result — either
- *                  way every assertion is against the declared contract, no
- *                  silent skips.
- *
- * END HEADER
- */
 
 import { strict as assert } from "assert";
 import { ChildProcess, spawnSync } from "child_process";
@@ -43,24 +9,23 @@ import { tmpdir } from "os";
 import path from "path";
 import {
   latexBaseFontSizePt,
-  renderTikz,
+  renderTikz as sharedRenderTikz,
+  type TikzRenderRequest,
+  type TikzRenderConfig,
   resolveTikzDataDir,
   resolveTikzTemplatePath,
   type TikzRenderResult,
   tikzTemplateCommands,
   tikzTemplateCompletions,
   tikzTemplateDependencyHash,
-} from "../src/tikz-render";
+} from "@dzack/tikz-render/tikz-render";
+
+const renderTikz = (request: TikzRenderRequest, config: Omit<TikzRenderConfig, "timeoutMs">) =>
+  sharedRenderTikz(request, { ...config, timeoutMs: 30_000 }, "preview");
 
 const TIKZ_ASSET_DIR = path.join(__dirname, "fixtures", "tikz-data");
 const TIKZ_TEMPLATE = path.join(TIKZ_ASSET_DIR, "templates/standalone-tikz.tex");
 
-/**
- * The document location of a buffer that has never been written to disk. The
- * request models that fact with the empty path — the same value the editor
- * configuration holds in metadata.path — and the filter reads it as "no
- * document root", resolving \input against the working directory instead.
- */
 const NO_DOC_PATH = "";
 
 const TIKZCD_OK = "\\begin{tikzcd}\nA \\arrow[r] & B\n\\end{tikzcd}";
@@ -147,22 +112,16 @@ function toolPresent(tool: string): boolean {
 
 const toolchainPresent = toolPresent("pdflatex") && toolPresent("pdf2svg");
 
-/** The absolute path of a tool on the PATH of the test process. */
 function hostToolPath(tool: string): string {
   const found = spawnSync("which", [tool], { encoding: "utf8" });
   assert.strictEqual(found.status, 0, `${tool} is on the PATH of the test process`);
   return found.stdout.trim();
 }
 
-/**
- * A figure body no previous run can have compiled, so the filter's
- * content-addressed cache cannot short-circuit the render being observed.
- */
 function uncachedTikzcd(body: string): string {
   return `\\begin{tikzcd}\n% ${randomBytes(8).toString("hex")}\n${body}\n\\end{tikzcd}`;
 }
 
-/** The pids of pandoc processes currently running the vendored filter. */
 function filterProcessPids(): number[] {
   const found = spawnSync("pgrep", ["-f", "lua-filter.*tikzcd\\.lua"], { encoding: "utf8" });
   return found.stdout
@@ -171,15 +130,8 @@ function filterProcessPids(): number[] {
     .filter((pid) => Number.isInteger(pid) && pid > 0);
 }
 
-/** The message type that Node gives the listener of a diagnostics channel. */
 type ChannelMessage = Parameters<Parameters<typeof subscribe>[1]>[0];
 
-/**
- * Runs `work` and returns the argument list of each child process that this
- * process started in that time. Node publishes each started process on its
- * `child_process` diagnostics channel
- * (https://nodejs.org/api/diagnostics_channel.html#child-process).
- */
 async function startedProcesses(work: () => Promise<void>): Promise<string[][]> {
   const started: ChildProcess[] = [];
   const record = (message: ChannelMessage): void => {
@@ -196,7 +148,6 @@ async function startedProcesses(work: () => Promise<void>): Promise<string[][]> 
   return started.map((child) => child.spawnargs);
 }
 
-/** The filter's per-figure scratch directories, named /tmp/<prefix>-<hash>. */
 function filterScratchDirs(): string[] {
   return readdirSync(tmpdir()).filter((entry) => /^tikz(cd|full)-[0-9a-f]+$/.test(entry));
 }
@@ -241,10 +192,6 @@ describe("TikZ render service (issue #14)", function () {
 
   it("distinguishes a toolchain probe that failed from a tool that is absent", async function () {
     this.timeout(60000);
-    // A pandoc that is present on the requested PATH and cannot be executed.
-    // execvp fails with EACCES, which says nothing about whether pandoc is
-    // installed — telling this user to install it sends them after a problem
-    // they do not have, and the permission bit they do have stays invisible.
     const binDir = await mkdtemp(path.join(tmpdir(), "zettlr-tikz-noexec-"));
     try {
       await writeFile(path.join(binDir, "pandoc"), "#!/bin/sh\nexit 0\n", { mode: 0o644 });
@@ -300,8 +247,6 @@ describe("TikZ render service (issue #14)", function () {
     );
     if (result.ok) {
       assert.ok(result.html.includes("<svg"), "the result embeds inline SVG");
-      // The filter namespaces every id/use pair with a content-hash prefix so
-      // several figures can share one document.
       const idMatch = result.html.match(/id="([0-9a-f]{8})-/);
       assert.ok(idMatch !== null, "SVG element ids carry the content-hash namespace prefix");
       assert.ok(
@@ -371,8 +316,6 @@ describe("TikZ render service (issue #14)", function () {
     if (!toolchainPresent) {
       this.skip();
     }
-    // A PATH that no other case uses, so the first render here is the first
-    // render of its session.
     const sessionBin = await mkdtemp(path.join(tmpdir(), "zettlr-tikz-session-"));
     try {
       const config = {
@@ -613,11 +556,6 @@ describe("TikZ render service (issue #14)", function () {
     );
     const cachedSvg = path.join(cacheDir, generated[0]);
     const goodBytes = readFileSync(cachedSvg);
-
-    // The render service probes every tool with --version before invoking
-    // pandoc. This shim therefore looks available to the probe but fails when
-    // the filter asks it to convert a PDF, reproducing the precise post-TeX
-    // failure that used to overwrite/truncate svg_path in place.
     const failingBin = await mkdtemp(path.join(tmpdir(), "zettlr-tikz-bad-pdf2svg-"));
     try {
       const shim = path.join(failingBin, "pdf2svg");
@@ -726,11 +664,6 @@ describe("TikZ render service (issue #14)", function () {
 
   it("resolves the figure \\input against the document the request names", async function () {
     this.timeout(240000);
-    // One domain fact — where the authoring document lives — carried by one
-    // field, and the filter acts on it: two documents in different directories
-    // include the same file name and get their own figure. The requests are
-    // identical except for docPath, so anything but a faithfully forwarded
-    // path renders the same figure twice.
     const firstDir = await mkdtemp(path.join(tmpdir(), "zettlr-tikz-doc-"));
     const secondDir = await mkdtemp(path.join(tmpdir(), "zettlr-tikz-doc-"));
     const stamp = randomBytes(4).toString("hex");
@@ -767,8 +700,6 @@ describe("TikZ render service (issue #14)", function () {
       `the second document's include resolves, got ${JSON.stringify(fromSecond).slice(0, 400)}`,
     );
     if (fromFirst.ok && fromSecond.ok) {
-      // The filter namespaces every id in a figure with a hash of that
-      // figure's own content, so two different bodies cannot share a prefix.
       const firstPrefix = fromFirst.html.match(/id="([0-9a-f]{8})-/)?.[1];
       const secondPrefix = fromSecond.html.match(/id="([0-9a-f]{8})-/)?.[1];
       assert.ok(
@@ -934,8 +865,6 @@ describe("TikZ render service (issue #14)", function () {
 
     const scratchBefore = new Set(filterScratchDirs());
     const runningBefore = new Set(filterProcessPids());
-    // A real render of an uncached figure: pandoc runs the filter, which runs
-    // pdflatex, so the process is alive long enough to be signalled.
     const pending = renderTikz(
       {
         source: uncachedTikzcd("A \\arrow[r] & B"),
@@ -948,8 +877,6 @@ describe("TikZ render service (issue #14)", function () {
 
     let signalled = 0;
     for (let round = 0; round < 2000 && signalled === 0; round++) {
-      // Only the process this render started: an unrelated pandoc dying would
-      // prove nothing about this request's outcome.
       for (const pid of filterProcessPids().filter((pid) => !runningBefore.has(pid))) {
         process.kill(pid, "SIGTERM");
         signalled++;
@@ -964,9 +891,6 @@ describe("TikZ render service (issue #14)", function () {
     );
 
     const result = await pending;
-
-    // pdflatex outlives the pandoc process it was launched from; its scratch
-    // directory is normally removed by the filter, which never got to run.
     for (const entry of filterScratchDirs()) {
       if (!scratchBefore.has(entry)) {
         await rm(path.join(tmpdir(), entry), { recursive: true, force: true });

@@ -43,32 +43,17 @@
 </template>
 
 <script setup lang="ts">
-/**
- * @ignore
- * BEGIN HEADER
- *
- * Contains:        Compiler-backed TikZ preview provider
- * CVM-Role:        View
- * License:         GNU GPL v3
- *
- * Description:     Owns the debounced Pandoc/TeX preview renderer. It implements the same provider
- *                  surface as Quiver and the visual editor: target in, status
- *                  out, optional refresh handle. The outer sidecar therefore
- *                  has no compiler-specific rendering branch.
- *
- * END HEADER
- */
 
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
-import { tikzCompilerLogHeadline } from "../compiler-log";
+import { tikzCompilerLogHeadline } from "@dzack/tikz-render/compiler-log";
 import type { TikzWorkbenchHost, TikzWorkbenchTheme } from "../host";
 import {
   TikzLivePreviewController,
   type TikzLivePreviewState,
   type TikzLivePreviewTarget,
   type TikzRenderFailure,
-} from "../live-preview";
-import type { TikzRenderRequest, TikzRenderResult } from "../tikz-render";
+} from "@dzack/tikz-render/live-preview";
+import type { TikzRenderRequest, TikzRenderResult } from "@dzack/tikz-render/tikz-render";
 import TikzFigureViewer from "./TikzFigureViewer.vue";
 
 const props = defineProps<{
@@ -173,11 +158,13 @@ function summarizeFailure(failure: TikzRenderFailure): string {
     case "missing-tools":
       return `TikZ tools not found: ${failure.missing.join(", ")}`;
     case "toolchain-probe-failed":
-      return `Could not check ${failure.tool}: ${failure.code}`;
+      return failure.code === undefined ? failure.cause : failure.cause + " (" + failure.code + ")";
     case "pandoc-error": {
       const headline = tikzCompilerLogHeadline(failure.log);
       return headline === null ? "Pandoc returned no diagnostic." : headline;
     }
+    case "render-timeout":
+      return `TikZ render timed out after ${failure.timeoutMs / 1000} seconds.`;
     case "render-terminated":
       return `TikZ render was terminated by ${failure.signal}.`;
     default: {
@@ -204,7 +191,7 @@ const failureDetails = computed(() => {
         .join("\n\n")
     );
   }
-  if (failure.kind === "pandoc-error" || failure.kind === "render-terminated") {
+  if (failure.kind === "pandoc-error" || failure.kind === "render-terminated" || failure.kind === "render-timeout") {
     return failure.log;
   }
   return "";
@@ -246,8 +233,6 @@ onBeforeUnmount(() => {
 }
 
 .tikz-compiler-preview-canvas.stale .tikz-compiler-preview-figure { opacity: 0.78; }
-
-// With a last good figure above it, the complete log takes at most half the height.
 .tikz-compiler-preview-canvas + .tikz-compiler-preview-error {
   flex: 0 1 auto;
   max-height: 50%;
