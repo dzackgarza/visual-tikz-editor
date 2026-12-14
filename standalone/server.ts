@@ -425,7 +425,10 @@ const server = Bun.serve({
       console.error(`${new Date().toISOString()} page ${level} ${frame}: ${message}`);
       return new Response(null, { status: 204 });
     }
-    if (pathname === "/api/export" && request.method === "POST") return await handleExport(request);
+    if (pathname === "/api/export" && request.method === "POST") {
+      server.timeout(request, 0);
+      return await handleExport(request);
+    }
     if (pathname === "/api/preferences" && request.method === "GET") return Response.json(preferences);
     if (pathname === "/api/preferences" && request.method === "PUT") {
       const entry = await request.json() as { key: string; value: string };
@@ -468,7 +471,10 @@ const server = Bun.serve({
     if (pathname === "/api/open" && request.method === "POST") return await handleOpen();
     if (pathname === "/api/save-as" && request.method === "POST")
       return await handleSaveAs(request);
-    if (pathname === "/api/render" && request.method === "POST") return await handleRender(request);
+    if (pathname === "/api/render" && request.method === "POST") {
+      server.timeout(request, 0);
+      return await handleRender(request);
+    }
     if (pathname === "/api/quiver-macros" && request.method === "GET")
       return await handleQuiverMacros();
     if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
