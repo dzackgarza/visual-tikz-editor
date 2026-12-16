@@ -1,0 +1,30 @@
+name: Verify itree 27 landing
+on:
+  push:
+    branches: [verify/27]
+jobs:
+  stories:
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [e10eea6b, 7e60cd1]
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      - run: sudo apt-get update && sudo apt-get install -y just
+      - run: CI=true just _ci-environment
+      - run: bun run build
+      - name: Logic suite
+        continue-on-error: true
+        run: bun run test:logic 2>&1 | tail -40
+      - name: Vendor and browser stories
+        continue-on-error: true
+        run: |
+          xvfb-run -a npx mocha --no-config --no-package --require tsx --timeout 240000 --reporter dot test/tikz-editor-vendor.spec.ts test/workbench-browser.spec.ts > stories.log 2>&1 || true
+          grep -E "passing|failing|pending" stories.log
+          awk '/failing/{f=1} f' stories.log | grep -E "^\s+[0-9]+\) " | head -200
