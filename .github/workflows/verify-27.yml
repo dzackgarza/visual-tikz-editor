@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [e10eea6b, 7e60cd1]
+        ref: [e10eea6bb148de16ea111da471d9939ddc4982a1, 7e60cd13ff76ae99e02dd69828d55154a47f5293]
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
