@@ -126,15 +126,23 @@ export class DesktopApp {
       }, "WebKitWebDriver did not start").toPass({ timeout: 10_000 });
       // The driver makes the session when the application has a window; with no window, this command gets no answer.
       const created = z
-        .object({ sessionId: z.string(), capabilities: z.object({ "webkit:processID": z.number() }) })
+        .object({ sessionId: z.string(), capabilities: z.record(z.string(), z.unknown()) })
         .parse(
           await call(origin, "POST", "/session", {
             capabilities: { alwaysMatch: { "webkitgtk:browserOptions": { binary: BINARY, args } } },
           }),
         );
+      let processId = created.capabilities["webkit:processID"];
+      if (typeof processId !== "number") {
+        await expect(async () => {
+          const found = execFileSync("pgrep", ["-f", BINARY], { encoding: "utf8" }).trim();
+          assert.match(found, /^\d+$/);
+          processId = Number(found);
+        }, "the shell process was not discoverable").toPass({ timeout: 15_000 });
+      }
       const app = new DesktopApp(
         stateDirectory,
-        created.capabilities["webkit:processID"],
+        processId as number,
         driver,
         origin,
         `/session/${created.sessionId}`,
