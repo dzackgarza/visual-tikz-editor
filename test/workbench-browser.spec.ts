@@ -41,31 +41,23 @@ import {
   waveAcross,
 } from "./tablet";
 
-/**
- * The canvas frame's session as its last `loaded` notification names it, its snapshot replies by request, and
- * how many reports that a shell menu opened or closed it has acknowledged.
- */
 type CanvasProtocol = {
   session: { sessionId: string; revision: number } | null;
   snapshots: Record<string, EditorSnapshotResult>;
   shellMenuReports: number;
 };
 
-/** The sensor channels of one pen event as the canvas frame received it. */
 type PenChannels = { time: number; pressure: number; tiltX: number; tiltY: number };
 
 declare global {
   interface Window {
     canvasProtocol: CanvasProtocol;
     receivedPen: PenChannels[];
-    /** Each state of the pen's mark and the count of drawn strokes, one entry for each change, in the canvas frame. */
     inkStates: { mark: boolean; strokes: number }[];
-    /** The time from each lift of the pen to the next frame, in ms, in the canvas frame. */
     liftTimes: number[];
   }
 }
 
-/** Records in the top page what the canvas frame tells the shell about its session and its snapshots. */
 function recordCanvasProtocol(): void {
   if (window !== window.top) {
     return;
@@ -74,7 +66,6 @@ function recordCanvasProtocol(): void {
   window.canvasProtocol = protocol;
   window.addEventListener("message", (event) => {
     const canvas = document.querySelector<HTMLIFrameElement>('iframe[title="TikZ visual editor"]');
-    // The canvas frame posts each notification as a JSON string (vendor/tikz-editor/embed/src/main.tsx).
     if (canvas === null || event.source !== canvas.contentWindow || typeof event.data !== "string") {
       return;
     }
@@ -91,7 +82,6 @@ function recordCanvasProtocol(): void {
   });
 }
 
-/** The fixture of the canvas stories: one authored circle, whose last authored line ends before the closing line. */
 const circleFigure = String.raw`\begin{tikzpicture}
 \draw[blue] (0,0) circle (1cm);
 \end{tikzpicture}`;
@@ -102,15 +92,12 @@ describe("standalone workbench host boundary", function () {
   let context: BrowserContext;
   let page: Page;
   let url: string;
-  /** The file that the story's editor opened at launch, when its setup names a document. */
   let documentPath: string | undefined;
 
   type StorySetup = {
     viewport?: { width: number; height: number };
     initialPage?: "blank";
-    /** The directory from which the document's relative image paths resolve. */
     resources?: string;
-    /** The source of a diagram file that the editor opens at launch. */
     document?: string;
   };
   const storySetups = new Map<string, StorySetup>();
@@ -119,48 +106,29 @@ describe("standalone workbench host boundary", function () {
     it(title, run);
   }
 
-  /** The drawing toolbar of the canvas frame. */
   const drawingToolbar = (frame: FrameLocator) => frame.locator("[data-diagram-tools]");
-  /** A control of the drawing toolbar, by its accessible name in contracts/surfaces.md. */
   const toolbarItem = (frame: FrameLocator, name: string) =>
     drawingToolbar(frame).getByRole("button", { name, exact: true });
-  /** The Active Tool Menu of the active tool (FR-009). */
   const activeToolMenu = (frame: FrameLocator) => frame.getByRole("dialog", { name: "Active Tool Menu" });
-  /** A control of the document bar, by its accessible name in contracts/surfaces.md. */
   const documentBarButton = (name: string) =>
     page.locator(".document-bar").getByRole("button", { name, exact: true });
-  /**
-   * A menu of the document bar: the title menu, Share and Export, or More. Its button and its list
-   * (contracts/surfaces.md, Document bar).
-   */
   const barMenu = (name: "title" | "share" | "more") => {
     const root = page.locator(`.document-bar [data-menu="${name}"]`);
     return { button: root.locator(":scope > button"), list: root.getByRole("menu") };
   };
-  /** A choice of an open menu of the document bar. */
   const barMenuItem = (name: string) =>
     page.locator(".document-bar").getByRole("menuitem", { name, exact: true });
-  /** Copies the document's TikZ from Share and Export. */
   const copyTikz = async () => {
     await barMenu("share").button.click();
     await barMenuItem("Copy TikZ").click();
   };
-  /** A history control of the document bar (FR-012). */
   const documentHistory = (name: "Undo" | "Redo") => documentBarButton(name);
-  /** A panel control of the document bar (contracts/surfaces.md, FR-060). */
   const documentPanelButton = (name: "Layers" | "Properties") => documentBarButton(name);
-  /** The Layers or the Properties panel of the canvas frame. */
   const sidePanel = (frame: FrameLocator, name: "Layers" | "Properties") =>
     frame.getByRole("complementary", { name, exact: true });
-  /** The Snap toggle at the canvas's lower leading corner (contracts/surfaces.md, Canvas controls). */
   const snapToggle = (frame: FrameLocator) => frame.getByRole("button", { name: "Snap", exact: true });
-  /** The zoom control at the canvas's lower trailing corner; T057 turns it into the readout "Zoom: n %". */
   const zoomControl = (frame: FrameLocator) => frame.getByRole("button", { name: "Zoom and display", exact: true });
 
-  /**
-   * Makes a tool the active tool by a tap, or by a click for "mouse". It taps only an inactive
-   * tool: a tap on the active tool opens its Active Tool Menu instead (FR-009).
-   */
   async function chooseTool(
     frame: FrameLocator,
     input: TabletInput | "mouse",
@@ -173,7 +141,6 @@ describe("standalone workbench host boundary", function () {
     await expect(tool).toHaveAttribute("aria-pressed", "true");
   }
 
-  /** Chooses one construction in the Shapes Active Tool Menu, which closes on the choice. */
   async function chooseShape(frame: FrameLocator, input: TabletInput, construction: string): Promise<void> {
     const shapes = toolbarItem(frame, "Shapes");
     const menu = activeToolMenu(frame);
@@ -184,13 +151,61 @@ describe("standalone workbench host boundary", function () {
     await expect(menu).toHaveCount(0);
   }
 
-  /** The curve refinement that Simplify opens on the selected curve (FR-027). */
+  async function expectToolOptions(
+    menu: Locator,
+    name: "Lasso" | "Pen" | "Eraser" | "Shapes" | "Text" | "Fill",
+  ): Promise<void> {
+    const labels = async (locator: Locator) =>
+      locator.evaluateAll((nodes) =>
+        nodes.map((node) => (node as HTMLElement).innerText.split("\n").at(-1)!.trim()),
+      );
+    if (name === "Lasso") {
+      assert.deepEqual(
+        await labels(menu.getByRole("listbox", { name: "Selection shape", exact: true }).getByRole("option")),
+        ["Freehand", "Ellipse", "Rectangle"],
+        "The Lasso's options are not Freehand, Ellipse, and Rectangle",
+      );
+    } else if (name === "Pen") {
+      await expect(menu.getByRole("slider", { name: "Width", exact: true }), "The Pen has no width").toBeVisible();
+      await expect(menu.getByRole("slider", { name: "Opacity", exact: true }), "The Pen has no opacity").toBeVisible();
+      await expect(menu.getByRole("slider", { name: "Smoothing", exact: true }), "The Pen has no smoothing").toBeVisible();
+      await expect(menu.getByRole("slider", { name: "Simplification", exact: true }), "The Pen has no simplification").toBeVisible();
+      await expect(menu.getByRole("checkbox", { name: "Keep original stroke", exact: true }), "The Pen has no Keep original stroke").toBeVisible();
+    } else if (name === "Eraser") {
+      assert.deepEqual(
+        await labels(menu.getByRole("listbox", { name: "Erase", exact: true }).getByRole("option")),
+        ["Partial", "Whole stroke"],
+        "The Eraser's options are not Partial and Whole stroke",
+      );
+      await expect(menu.getByRole("slider", { name: "Size", exact: true }), "The Eraser has no size").toBeVisible();
+    } else if (name === "Shapes") {
+      for (const family of ["Lines and arrows", "Curves", "Circles and arcs", "Shapes", "Diagrams"]) {
+        await expect(
+          menu.getByRole("group", { name: family, exact: true }),
+          `The construction picker has no ${family} family`,
+        ).toBeVisible();
+      }
+      await expect(menu.getByRole("option", { name: "Line", exact: true })).toBeVisible();
+    } else if (name === "Fill") {
+      await expect(
+        menu.getByRole("group", { name: "Colour 1", exact: true }),
+        "The Fill tool has no colour options",
+      ).toBeVisible();
+      await expect(
+        menu.getByRole("textbox", { name: "Exact xcolor", exact: true }),
+        "The Fill tool's colour options have no exact xcolor field",
+      ).toBeVisible();
+    } else {
+      assert.deepEqual(
+        await labels(menu.getByRole("option")),
+        ["Text", "Equation"],
+        "The Text tool's options are not Text and Equation",
+      );
+    }
+  }
+
   const curveRefinement = (frame: FrameLocator) => frame.getByRole("dialog", { name: "Curve refinement" });
 
-  /**
-   * Selects a stroke with the Lasso and opens Simplify from its object menu. A tap that lands on one of the
-   * stroke's points selects that point; Done leaves the point and keeps the curve selected.
-   */
   async function openSimplify(frame: FrameLocator, input: TabletInput, stroke: Locator): Promise<void> {
     await chooseTool(frame, input, "Lasso");
     await input.touch([await strokePoint(page, stroke, 0.3)]);
@@ -201,7 +216,6 @@ describe("standalone workbench host boundary", function () {
     await expect(curveRefinement(frame)).toBeVisible();
   }
 
-  /** Simplifies a stroke and accepts the first simpler pass. */
   async function simplifyStroke(frame: FrameLocator, input: TabletInput, stroke: Locator): Promise<void> {
     await openSimplify(frame, input, stroke);
     await input.touch([
@@ -210,22 +224,17 @@ describe("standalone workbench host boundary", function () {
     await expect(curveRefinement(frame)).toHaveCount(0);
   }
 
-  /** The last path the canvas draws: a new stroke's drawing, inside the scope that keeps its original. */
   const lastPath = (frame: FrameLocator) => frame.locator('svg [data-source-id^="path:"]').last();
 
-  /** A draw command's coordinates in centimetres; a pen stroke writes its ends in points (TeX's 72.27 pt to 2.54 cm). */
   const drawCoordinates = (draw: string): Point[] =>
     [...draw.matchAll(/\((-?[\d.]+)(pt)?,\s*(-?[\d.]+)(pt)?\)/g)].map((match) => ({
       x: Number(match[1]) / (match[2] ? 72.27 / 2.54 : 1),
       y: Number(match[3]) / (match[4] ? 72.27 / 2.54 : 1),
     }));
 
-  /** The frame that shows Settings over the whole window (FR-005). */
   const settingsFrame = () => page.frameLocator('iframe[title="Settings"]');
-  /** The Settings dialog in its frame. */
   const settingsDialog = () => settingsFrame().getByRole("dialog", { name: "Settings" });
 
-  /** Opens Settings from More, over the whole window (FR-005), and returns its dialog. */
   async function openSettings(): Promise<Locator> {
     await barMenu("more").button.click();
     await barMenuItem("Settings…").click();
@@ -236,7 +245,6 @@ describe("standalone workbench host boundary", function () {
 
   type SnapRule = "Lattice" | "Objects" | "Alignment" | "Angle";
 
-  /** Opens the snapping rules beside Snap, puts one rule in the wanted state, and closes them. */
   async function setSnapRule(
     frame: FrameLocator,
     input: TabletInput,
@@ -256,11 +264,19 @@ describe("standalone workbench host boundary", function () {
     await expect(popup).toHaveCount(0);
   }
 
-  /**
-   * Where content sits from the centre of the canvas, and its size. A file reopens at the scale
-   * and the figure point at the centre of the canvas that it was left with (FR-040), so this
-   * place is the same after a reopen although the panels around the canvas can differ.
-   */
+  async function setPenSimplification(frame: FrameLocator, input: TabletInput, value: string): Promise<void> {
+    await chooseTool(frame, input, "Pen");
+    const pen = toolbarItem(frame, "Pen");
+    const menu = activeToolMenu(frame);
+    await input.touch([await stableCenter(pen)]);
+    await expect(menu).toBeVisible();
+    const slider = menu.getByRole("slider", { name: "Simplification", exact: true });
+    await slider.fill(value);
+    await expect(slider).toHaveValue(value);
+    await input.touch([await stableCenter(pen)]);
+    await expect(menu).toHaveCount(0);
+  }
+
   async function placeOnCanvas(frame: FrameLocator, content: Locator): Promise<Record<"x" | "y" | "width" | "height", number>> {
     const canvas = await layoutBox(frame.locator('[data-canvas-viewport="true"]'));
     const box = await layoutBox(content);
@@ -272,18 +288,12 @@ describe("standalone workbench host boundary", function () {
     };
   }
 
-  /** The shell's current canvas session. */
   async function canvasSession(): Promise<{ sessionId: string; revision: number }> {
     const session = await page.evaluate(() => window.canvasProtocol.session);
     assert.ok(session !== null, "The canvas has not loaded a source");
     return session;
   }
 
-  /**
-   * Runs `change`, which opens or closes one shell menu, and waits until the canvas frame has the report of it.
-   * The shell reports the change by a message that the frame gets some milliseconds later. A person presses
-   * after that; a press that this driver sends at once overtakes the message.
-   */
   async function shellMenuChange(change: () => Promise<void>): Promise<void> {
     const reports = () => page.evaluate(() => window.canvasProtocol.shellMenuReports);
     const before = await reports();
@@ -293,7 +303,6 @@ describe("standalone workbench host boundary", function () {
       .toBeGreaterThan(before);
   }
 
-  /** Posts one frame-protocol command to the canvas from the shell's window. */
   async function postCanvasCommand(command: HostCommand): Promise<void> {
     await page.evaluate((command) => {
       document
@@ -302,7 +311,6 @@ describe("standalone workbench host boundary", function () {
     }, command);
   }
 
-  /** Requests a snapshot of the canvas's current source in the shell's session and returns its request id. */
   async function requestCanvasSnapshot(): Promise<string> {
     const { source } = await editorDebug(page);
     const requestId = randomUUID();
@@ -335,14 +343,9 @@ describe("standalone workbench host boundary", function () {
     throw new Error("Source changed during three consecutive snapshot requests");
   }
 
-  /**
-   * The document source that the shell has stored. The source pane is no witness for it:
-   * CodeMirror renders only the visible part of a long line such as a stroke record.
-   */
   const storedSource = async (): Promise<string> =>
     (await page.request.get(`${url}api/document`)).text();
 
-  /** The geometry attributes of each painted source element of an exported SVG, in document order. */
   async function paintedGeometry(svg: string): Promise<string[][]> {
     return page.evaluate(
       (markup) =>
@@ -361,11 +364,9 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  /** The drawing inside the first stroke record's scope. */
   const recordedDrawing = (source: string): string =>
     /\\begin\{scope\}\n([\s\S]*?)\n\\end\{scope\}/.exec(source)![1];
 
-  /** Fills the source pane, opening it for the fill when it is closed. */
   async function author(source: string): Promise<void> {
     await editorReady(page);
     const code = page.getByRole("button", { name: "Code: left sidebar", exact: true });
@@ -396,8 +397,6 @@ describe("standalone workbench host boundary", function () {
     workbench = await startWorkbench(process.env, undefined, setup?.resources, documentPath);
     url = workbench.url;
     const viewport = setup?.viewport;
-    // Each story keeps a video beside its screenshot, for the review of what the stories show
-    // (docs/development.md); https://playwright.dev/docs/videos.
     context = await browser.newContext({
       ...(viewport ? { viewport } : {}),
       recordVideo: { dir: "test-results/workbench/video" },
@@ -421,9 +420,6 @@ describe("standalone workbench host boundary", function () {
     const name = this.currentTest!.title.replace(/[^a-z0-9]+/gi, "-");
     try {
       await storyScreenshot(page, name);
-      // Only a failed story keeps its trace, as Playwright's retain-on-failure mode does
-      // (https://playwright.dev/docs/test-use-options#recording-options); the dated name
-      // keeps the trace of an intermittent failure when a later run of the story passes.
       await context.tracing.stop(
         this.currentTest!.state === "failed"
           ? { path: `test-results/workbench/failed-${Date.now()}-${name}.zip` }
@@ -491,7 +487,6 @@ describe("standalone workbench host boundary", function () {
       await page.goto(url);
       await editorReady(page);
       const bar = page.locator(".document-bar");
-      // The appearance is a setting, not a control of the document bar (FR-005).
       await expect(bar.getByRole("button", { name: /\b(theme|appearance|dark|light)\b/iu })).toHaveCount(0);
       const canvas = editorFrame(page).locator("html");
       const views = async (scheme: "light" | "dark") => {
@@ -503,14 +498,12 @@ describe("standalone workbench host boundary", function () {
       const match = settings.getByRole("checkbox", { name: "Match System Appearance" });
       const resetAppearance = settings.getByRole("button", { name: "Reset Appearance", exact: true });
 
-      // By default the editor follows the system.
       await views("dark");
       await page.emulateMedia({ colorScheme: "light" });
       await views("light");
       await page.emulateMedia({ colorScheme: "dark" });
       await views("dark");
 
-      // Settings holds Appearance, Canvas, Colours, and Keyboard shortcuts (FR-062).
       await openSettings();
       for (const category of ["Appearance", "Canvas", "Colors", "Keyboard shortcuts"]) {
         await expect(settings.getByRole("button", { name: category, exact: true })).toBeVisible();
@@ -523,7 +516,6 @@ describe("standalone workbench host boundary", function () {
       await settings.getByRole("radio", { name: "Light", exact: true }).check();
       await expect(resetAppearance).toBeVisible();
 
-      // A changed canvas setting shows its own reset, which restores that setting only.
       await settings.getByRole("button", { name: "Canvas", exact: true }).click();
       const gridSize = settings.getByRole("combobox", { name: "Grid Size" });
       const resetGrid = settings.getByRole("button", { name: "Reset Grid Size", exact: true });
@@ -537,13 +529,10 @@ describe("standalone workbench host boundary", function () {
       await settings.getByRole("button", { name: "Close settings", exact: true }).click();
       await expect(page.locator('iframe[title="Settings"]')).toHaveCount(0);
 
-      // Light holds under a dark system, in the shell, the code panel, and the canvas.
       await views("light");
       await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
       await expect(page.locator(".tikz-source-editor")).not.toHaveClass(/\bdark\b/u);
 
-      // The choice survives a restart; it lives in the config directory, and the figure's
-      // directory holds the figure alone.
       const configHome = workbench.configHome;
       await workbench.stop();
       workbench = await startWorkbench(process.env, configHome, undefined, documentPath);
@@ -556,7 +545,6 @@ describe("standalone workbench host boundary", function () {
         Object.keys(JSON.parse(await readFile(join(configHome, "visual-tikz-editor", "preferences.json"), "utf8"))).length > 0,
       );
 
-      // For a tikzcd document, Settings opens over Quiver and its appearance reaches Quiver.
       await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
       await pasteCode(page, String.raw`\begin{tikzcd}A \arrow[r] & B\end{tikzcd}`);
       const quiverFrame = page.locator('iframe[title="Quiver diagram editor"]');
@@ -619,7 +607,6 @@ describe("standalone workbench host boundary", function () {
       const undo = bar.getByRole("button", { name: "Undo", exact: true });
       const redo = bar.getByRole("button", { name: "Redo", exact: true });
       const code = page.locator(".cm-content");
-      // Typing at the end of the first line; the source editor groups the keystrokes into one step.
       const typeComment = async () => {
         await code.click();
         await page.keyboard.press("Control+Home");
@@ -627,7 +614,6 @@ describe("standalone workbench host boundary", function () {
         await page.keyboard.type("% typed");
       };
 
-      // The canvas: an authored line, one of its ends dragged, then a comment typed.
       const authored = String.raw`\begin{tikzpicture}
 \draw (1,1) -- (4,1);
 \end{tikzpicture}`;
@@ -670,7 +656,6 @@ describe("standalone workbench host boundary", function () {
       await redo.click();
       await bothShow(dragged, "Redo did not restore the drag");
 
-      // Quiver: an authored tikzcd, a label edited in Quiver, then a comment typed.
       const diagram = String.raw`\begin{tikzcd}A \arrow[r] & B\end{tikzcd}`;
       await code.fill(diagram);
       const quiver = page.frameLocator('iframe[title="Quiver diagram editor"]');
@@ -708,30 +693,25 @@ describe("standalone workbench host boundary", function () {
       const label = quiver.locator(".label-input");
       await label.click();
       await page.keyboard.press("Control+A");
-      // One letter per 150 ms: each letter reaches the document as its own change.
       await label.pressSequentially("Typed", { delay: 150 });
       await expect.poll(() => code.innerText(), { message: "The Quiver label did not reach the source" }).toContain("Typed");
       const relabelled = await code.innerText();
       await expect(bar.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
 
-      // Escape leaves the label field; Quiver's own Undo shortcut then acts on the document.
       await page.keyboard.press("Escape");
       await page.keyboard.press("Control+z");
       await expect.poll(() => code.innerText(), { message: "Quiver's Undo did not take back the whole label" }).toBe(diagram);
       await expect(quiver.locator(".vertex").nth(1)).toContainText("B");
-      // The step Quiver's Undo took back is on the document's Redo.
       await expect(bar.getByRole("button", { name: "Redo", exact: true })).toBeEnabled();
       await page.keyboard.press("Control+Shift+z");
       await expect.poll(() => code.innerText(), { message: "Quiver's Redo did not restore the label" }).toBe(relabelled);
       await expect(bar.getByRole("button", { name: "Redo", exact: true })).toBeDisabled();
 
-      // The document's own Undo also takes back the whole label in one step.
       await bar.getByRole("button", { name: "Undo", exact: true }).click();
       await expect.poll(() => code.innerText(), { message: "The document's Undo took back only part of the label" }).toBe(diagram);
     },
   );
 
-  /** The accessible names of the view controls that the shell offers, in their order. */
   const viewControls = () =>
     page.locator(".view-rail button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
 
@@ -824,7 +804,6 @@ describe("standalone workbench host boundary", function () {
         .toContain(String.raw`\begin{tikzpicture}`);
       await editorReady(page);
       await expect(zoom, "The first stroke changed the zoom").toHaveText("100%");
-      // The stroke is where the pen drew it: its box on the screen is the box of the gesture.
       const drawn = await layoutBox(lastPath(frame));
       expect(Math.abs(drawn.x - from.x), "The stroke moved away from the pen across the screen").toBeLessThan(6);
       expect(Math.abs(drawn.y - from.y), "The stroke moved away from the pen down the screen").toBeLessThan(6);
@@ -888,7 +867,6 @@ describe("standalone workbench host boundary", function () {
     {},
     "a tikzcd that Quiver exported, with its link comment and its display-math brackets, opens in Quiver and renders",
     async function () {
-      // The text that q.uiver.app gives for one arrow from A to B with its default export settings.
       await pasteCode(
         page,
         [
@@ -913,7 +891,6 @@ describe("standalone workbench host boundary", function () {
     },
   );
 
-  /** One step of a pinch on a touchpad, as the desktop shell reports it to the window (src/touchpad-pinch.ts). */
   const touchpadPinch = (step: { ratio: number; x: number; y: number }) =>
     page.evaluate((detail) => {
       window.dispatchEvent(new CustomEvent("touchpad-pinch", { detail }));
@@ -923,13 +900,11 @@ describe("standalone workbench host boundary", function () {
     { document: String.raw`\begin{tikzpicture}\draw (0,0) circle (1);\draw (3,0) circle (1);\end{tikzpicture}` },
     "a touchpad pinch that the desktop shell reports zooms the render view by its ratio, about its place",
     async function () {
-      // In the desktop app a pinch over the render view magnified the whole window (issue #18).
       await page.getByRole("button", { name: "Preview: right sidebar", exact: true }).click();
       await expect(page.locator(".tikz-view-status")).toContainText("Up to date", { timeout: 40_000 });
       const figure = page.locator(".tikz-figure-viewer .viewer-canvas img");
       await expect(figure).toBeVisible();
       const opened = await layoutBox(figure);
-      // The pointer is on a place of the figure a quarter across and three quarters down.
       const place = { x: opened.x + opened.width / 4, y: opened.y + (opened.height * 3) / 4 };
       for (const ratio of [1.25, 1.2, 4 / 3]) {
         await touchpadPinch({ ratio, ...place });
@@ -944,7 +919,6 @@ describe("standalone workbench host boundary", function () {
         Math.abs(zoomed.x + zoomed.width / 4 - place.x) <= 1 && Math.abs(zoomed.y + (zoomed.height * 3) / 4 - place.y) <= 1,
         `The place under the pinch moved: ${JSON.stringify({ opened, zoomed })}`,
       );
-      // A pinch with the pointer on the document bar is not a pinch on the figure.
       const bar = await layoutBox(page.locator(".document-bar"));
       await touchpadPinch({ ratio: 2, x: bar.x + bar.width / 2, y: bar.y + bar.height / 2 });
       await touchpadPinch({ ratio: 0.5, ...place });
@@ -957,14 +931,11 @@ describe("standalone workbench host boundary", function () {
   );
 
   story({}, "a touchpad pinch that the desktop shell reports zooms Quiver by its ratio", async function () {
-    // In the desktop app a pinch over Quiver magnified the whole window (issue #18). Quiver zooms about
-    // the centre of its view, as its own wheel with Shift does.
     await page.locator(".cm-content").fill(String.raw`\begin{tikzcd}A \arrow[r] & B\end{tikzcd}`);
     const quiver = page.frameLocator('iframe[title="Quiver diagram editor"]');
     await expect(quiver.locator(".vertex")).toHaveCount(2, { timeout: 30_000 });
     const frame = await layoutBox(page.locator('iframe[title="Quiver diagram editor"]'));
     const place = { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 };
-    /** The distance between the two vertices, in the window. */
     const gap = async () => {
       const [first, second] = await quiver
         .locator(".vertex")
@@ -982,7 +953,6 @@ describe("standalone workbench host boundary", function () {
     await expect.poll(async () => (await gap()) / opened, { message: "The pinch did not zoom Quiver back" }).toBeCloseTo(1, 2);
   });
 
-  /** Two presses on an empty cell of Quiver: the first shows the focus point there, and the second makes a vertex. */
   async function addQuiverVertex(at: { x: number; y: number }): Promise<void> {
     const focusPoint = page.frameLocator('iframe[title="Quiver diagram editor"]').locator(".focus-point");
     await page.mouse.click(at.x, at.y);
@@ -1088,7 +1058,6 @@ describe("standalone workbench host boundary", function () {
             });
         const drawLine = async () => {
           const [[origin, xTen], [, yTen]] = [await ends("path:0"), await ends("path:1")];
-          // Screen position of lattice coordinates (x, y), from the two reference segments of length 10.
           const at = (x: number, y: number) => ({
             x:
               frameBox.x +
@@ -1115,7 +1084,6 @@ describe("standalone workbench host boundary", function () {
           await input.touch([
             await stableCenter(documentHistory("Undo")),
           ]);
-          // The next line must not be read back from this one: wait for the undo to land.
           await expect
             .poll(async () => ((await editorDebug(page)).source.match(/\\draw/g) ?? []).length)
             .toBe(2);
@@ -1127,7 +1095,6 @@ describe("standalone workbench host boundary", function () {
           `A line drawn with default settings leaves the lattice: ${locked}`,
         );
         await setSnapRule(frame, input, "Lattice", false);
-        // Zoomed out, a lattice cell is a few pixels wide: points still move freely.
         const zoom = zoomControl(frame);
         await input.touch([await stableCenter(zoom)]);
         await input.touch([
@@ -1173,7 +1140,6 @@ describe("standalone workbench host boundary", function () {
                 return { x: p.x * m.a + p.y * m.c + m.e, y: p.x * m.b + p.y * m.d + m.f };
               });
             });
-        // Draws a line from (3.5, 2.5) to (6.5, 4.5), reads its numbers, and undoes it.
         const drawLine = async () => {
           const [[origin, xTen], [, yTen]] = [await ends("path:0"), await ends("path:1")];
           const at = (x: number, y: number) => ({
@@ -1194,7 +1160,6 @@ describe("standalone workbench host boundary", function () {
           await expect.poll(draws).toBe(2);
           return [...added.matchAll(/-?\d+(?:\.\d+)?/g)].map((match) => Number(match[0]));
         };
-        // Inkscape's snap toolbar: one toggle (win.snap-global-toggle, "Snapping") and a popover button beside it.
         const snapping = snapToggle(frame);
         const rulesButton = frame.getByRole("button", { name: "Snapping rules", exact: true });
         const popup = frame.getByRole("dialog", { name: "Tool options" });
@@ -1213,7 +1178,6 @@ describe("standalone workbench host boundary", function () {
           return { states, text };
         };
         await expect(snapping).toHaveAttribute("aria-pressed", "true");
-        // Angle starts off and Objects is turned off, so the restore below is of the rules, not of the defaults.
         await setSnapRule(frame, input, "Objects", false);
         assert.deepEqual(await ruleStates(), {
           states: [
@@ -1231,7 +1195,6 @@ describe("standalone workbench host boundary", function () {
         await expect(snapping).toHaveAttribute("aria-pressed", "false");
         const free = await drawLine();
         assert.ok(free.some((value) => !Number.isInteger(value)), `Snapping off still lands on the lattice: ${free}`);
-        // With snapping off the rules keep their states and cannot be changed, as Inkscape disables them.
         assert.deepEqual((await ruleStates()).states, [
           ["Lattice", "true", false],
           ["Objects", "false", false],
@@ -1274,7 +1237,6 @@ describe("standalone workbench host boundary", function () {
         await fitDiagram(frame, input);
         const rail = drawingToolbar(frame);
         const popup = frame.getByRole("dialog", { name: "Tool options" });
-        // At rest snapping is on, and the rail holds no separate lattice or angle toggles.
         await expect(snapToggle(frame)).toHaveAttribute("aria-pressed", "true");
         const snap = frame.getByRole("button", { name: "Snapping rules", exact: true });
         await expect(
@@ -1283,7 +1245,6 @@ describe("standalone workbench host boundary", function () {
         await expect(
           rail.getByRole("button", { name: "Constrain geometry", exact: true }),
         ).toHaveCount(0);
-        // The zoom popup keeps the view settings only.
         const zoom = zoomControl(frame);
         await tap(zoom);
         await expect(popup.getByRole("button", { name: "Grid", exact: true })).toBeVisible();
@@ -1292,7 +1253,6 @@ describe("standalone workbench host boundary", function () {
         }
         await tap(zoom);
         await expect(popup).toHaveCount(0);
-        // The rules button shows every rule with its state.
         await tap(snap);
         const rule = (name: SnapRule) => popup.getByRole("button", { name, exact: true });
         for (const [name, pressed] of [
@@ -1304,7 +1264,6 @@ describe("standalone workbench host boundary", function () {
           await expect(rule(name)).toHaveAttribute("aria-pressed", pressed);
         }
         await storyScreenshot(page, `snap-control-${tablet.name}`);
-        // Each rule turns on and off by itself, and the settings follow.
         await tap(rule("Lattice"));
         await tap(rule("Objects"));
         await tap(rule("Alignment"));
@@ -1324,7 +1283,6 @@ describe("standalone workbench host boundary", function () {
         await expect(rule("Objects")).toHaveAttribute("aria-pressed", "true");
         await tap(snap);
         await expect(popup).toHaveCount(0);
-        // Object snapping: a line started at the node's edge is attached to the node in the source.
         const drawFromNodeEdge = async () => {
           const box = (await node.boundingBox())!;
           await chooseShape(frame, input, "Line");
@@ -1369,8 +1327,6 @@ describe("standalone workbench host boundary", function () {
       `names the snap target it chooses, object points before alignment before the lattice, at two zooms and on a scaled lattice, in ${tablet.name}`,
       async function () {
         await editorReady(page);
-        // Axes of length 10; a line off the lattice; two crossing lines; a circle; a circle whose
-        // left edge x = 2.4 competes with the endpoint (2.3,1.4) as an alignment guide.
         const figure = (options: string) => String.raw`\begin{tikzpicture}${options}
 \draw (0,0) -- (10,0);
 \draw (0,0) -- (0,10);
@@ -1403,7 +1359,6 @@ describe("standalone workbench host boundary", function () {
                 return { x: p.x * m.a + p.y * m.c + m.e, y: p.x * m.b + p.y * m.d + m.f };
               });
             });
-        // Screen position of lattice coordinates (x, y), from the two axes of length 10.
         const lattice = async () => {
           const [[origin, xTen], [, yTen]] = [await ends("path:0"), await ends("path:1")];
           return (x: number, y: number) => ({
@@ -1421,8 +1376,6 @@ describe("standalone workbench host boundary", function () {
         };
         const target = frame.locator("[data-snap-target]").first();
         const draws = async () => ((await editorDebug(page)).source.match(/\\draw/g) ?? []).length;
-        // Hovers a pen at `start`, checks the named target, draws a line to `end` whose target is
-        // named too, and returns the committed line's coordinates after undoing it.
         const draw = async (
           start: { x: number; y: number },
           startTarget: string,
@@ -1449,7 +1402,6 @@ describe("standalone workbench host boundary", function () {
         };
         await fitDiagram(frame, input);
         let at = await lattice();
-        // An endpoint beats the alignment guide 0.1 units away and the lattice; the far end lands on the lattice.
         assert.deepEqual(
           await draw(at(2.3, 1.4), "Endpoint", at(6, 1), "Lattice"),
           [2.3, 1.4, 6, 1],
@@ -1469,20 +1421,17 @@ describe("standalone workbench host boundary", function () {
           [5.4, 5.3, 6, 1],
           "The line does not start at the crossing it named",
         );
-        // No object point near (6, 8.5): the circle's top aligns the y coordinate and the lattice owns x.
         assert.deepEqual(
           await draw(at(6, 8.5), "Aligned with top", at(6, 1), "Lattice"),
           [6, 8.5, 6, 1],
           "The line does not start on the alignment guide it named",
         );
-        // Twelve pixels short of the endpoint is out of reach: no object target, so the lattice takes the point.
         const shy = { x: at(2.3, 1.4).x - 12, y: at(2.3, 1.4).y };
         assert.deepEqual(
           await draw(shy, "Lattice", at(6, 1), "Lattice"),
           [2, 1, 6, 1],
           "A pointer out of reach of the endpoint is still pulled to it",
         );
-        // The same figure on a lattice of 2 cm steps, at a zoom preset other than the fit.
         await load(figure("[x=2cm,y=2cm]"));
         await fitDiagram(frame, input);
         const zoom = zoomControl(frame);
@@ -1549,7 +1498,6 @@ describe("standalone workbench host boundary", function () {
           y:
             frameBox.y + origin.y + ((xTen.y - origin.y) * x) / 10 + ((yTen.y - origin.y) * y) / 10,
         });
-        // The screen point `dx`, `dy` lattice units away from `from`.
         const offset = (from: { x: number; y: number }, dx: number, dy: number) => ({
           x: from.x + at(dx, dy).x - at(0, 0).x,
           y: from.y + at(dx, dy).y - at(0, 0).y,
@@ -1564,7 +1512,6 @@ describe("standalone workbench host boundary", function () {
             .at(-1)!;
         const numbers = (text: string) =>
           [...text.matchAll(/-?\d+(?:\.\d+)?/g)].map((match) => Number(match[0]));
-        // A tool tap on a diagram whose geometry is still recomputing is dropped, so an undo waits for the editor to settle.
         const undo = async () => {
           await tap(documentHistory("Undo"));
           await expect.poll(draws).toBe(5);
@@ -1573,7 +1520,6 @@ describe("standalone workbench host boundary", function () {
         const pick = async (choice: string) => {
           await chooseShape(frame, input, choice);
         };
-        // Drags a pen from `from` to `to` in two moves, checks the target the last move names, and lifts.
         const drag = async (from: { x: number; y: number }, to: { x: number; y: number }, named: string) => {
           await input.penDown(from);
           await input.penMove({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
@@ -1594,7 +1540,6 @@ describe("standalone workbench host boundary", function () {
           end: angle(/end angle=(\{[^}]*\}|[-\d.]+)/.exec(arc)![1]),
         });
 
-        // Angle snapping alone: an arrow drawn at 12.9 degrees is written at 15.
         await setSnapRule(frame, input, "Lattice", false);
         await setSnapRule(frame, input, "Alignment", false);
         await setSnapRule(frame, input, "Angle", true);
@@ -1605,7 +1550,6 @@ describe("standalone workbench host boundary", function () {
         const arrowAngle = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI;
         assert.ok(Math.abs(arrowAngle - 15) < 0.1, `The arrow is at ${arrowAngle} degrees: ${arrow}`);
         await undo();
-        // The rectangle tool draws a square and names the constraint.
         await pick("Rectangle");
         const square = await drag(at(1, -3), at(4, -1.5), "Square");
         const [sx0, sy0, sx1, sy1] = numbers(square);
@@ -1614,7 +1558,6 @@ describe("standalone workbench host boundary", function () {
           `The constrained rectangle is ${sx1 - sx0} by ${sy1 - sy0}: ${square}`,
         );
         await undo();
-        // A selection move stays on its dominant axis and names it.
         await chooseTool(frame, input, "Lasso");
         const grip = await strokePoint(page, rectangle, 0.06);
         await input.penDown(grip);
@@ -1637,10 +1580,8 @@ describe("standalone workbench host boundary", function () {
           .poll(async () => (await editorDebug(page)).source)
           .toContain("(-3,-3) rectangle (-1,-1)");
 
-        // Alignment snapping alone: the dragged rectangle's bottom meets the circle's bottom, then its left side meets the circle's right side.
         await setSnapRule(frame, input, "Angle", false);
         await setSnapRule(frame, input, "Alignment", true);
-        // `dx`, `dy` move the rectangle's centre from (-2,-2) in lattice units.
         const slide = async (dx: number, dy: number, named: string, expected: RegExp) => {
           const from = await strokePoint(page, rectangle, 0.06);
           const to = offset(from, dx, dy);
@@ -1660,11 +1601,9 @@ describe("standalone workbench host boundary", function () {
             .toContain("(-3,-3) rectangle (-1,-1)");
           await editorReady(page);
         };
-        // The rectangle's bottom meets the circle's bottom at y=5; its left side then meets the circle's right side at x=11.
         await slide(0.5, 8.15, "Aligned with bottom", /\(-2\.\d+,5\) rectangle \(-0\.\d+,7\)/);
         await slide(13.95, 2.5, "Aligned with right", /\(11,-0\.\d+\) rectangle \(13,1\.\d+\)/);
 
-        // The circle and arc tools take the radius from the centre; the written radius is the lattice distance.
         await setSnapRule(frame, input, "Alignment", false);
         await setSnapRule(frame, input, "Lattice", true);
         await pick("Circle");
@@ -1677,7 +1616,6 @@ describe("standalone workbench host boundary", function () {
             centre.x + radius * Math.cos((degrees * Math.PI) / 180),
             centre.y + radius * Math.sin((degrees * Math.PI) / 180),
           );
-        // Centre (10,-3), radius point (12,-1): the half circle ends on the lattice point (8,-5) of that ray.
         for (const point of [at(10, -3), at(12, -1)]) await input.penStroke([point]);
         for (const degrees of [90, 135, 180]) await input.penHover(ray({ x: 10, y: -3 }, Math.SQRT2 * 2, degrees));
         const halfEnd = ray({ x: 10, y: -3 }, Math.SQRT2 * 2, 227);
@@ -1694,7 +1632,6 @@ describe("standalone workbench host boundary", function () {
           `The half circle runs from ${halfAngles.start} to ${halfAngles.end}: ${half}`,
         );
         await undo();
-        // Radius 3 has no lattice point near 31 degrees, so the common angle 30 takes the end.
         assert.equal((await editorDebug(page)).tool, "addArc", "the Arc tool stays active across a commit and an undo");
         for (const point of [at(10, -3), at(13, -3)]) await input.penStroke([point]);
         const thirtyEnd = ray({ x: 10, y: -3 }, 3, 31);
@@ -1711,7 +1648,6 @@ describe("standalone workbench host boundary", function () {
           `The arc runs from ${thirtyAngles.start} to ${thirtyAngles.end}: ${thirty}`,
         );
         await undo();
-        // A centre on an object point off the lattice still takes an arc; its end lands on the common angle 90.
         await input.penHover(at(-1, 4.5));
         await expect(target).toHaveAttribute("data-snap-target", "Endpoint");
         for (const point of [at(-1, 4.5), at(1, 5)]) await input.penStroke([point]);
@@ -1773,7 +1709,6 @@ describe("standalone workbench host boundary", function () {
         assert.equal((await editorDebug(page)).tool, "addBezier");
         await input.penStroke([at(2, 1), at(5, 1), at(8, 1)]);
         await input.penDown(at(5, 1));
-        // A bend one unit off the chord puts unrounded controls 4/3 of a unit off it.
         await input.penMove(at(5.1, 1.6));
         await input.penMove(at(5.1, 2.1));
         const preview = frame.getByTestId("canvas-tool-preview-bezier");
@@ -1848,18 +1783,15 @@ describe("standalone workbench host boundary", function () {
         const guides = frame.locator('[class*="snapOverlay"] [class*="snapLine"]');
         for (const locked of [true, false]) {
           await setSnapRule(frame, input, "Lattice", locked);
-          // Grab the square's left edge and lift its top edge from y = -4 to the circle's top, y = 2.
           const grab = at(4, -5);
           await input.penDown(grab);
           for (let step = 1; step <= 12; step++) {
             await input.penMove(at(4, -5 + step / 2));
           }
-          // The drag is live: the square's top edge is drawn at the circle's top.
           await expect(async () => {
             const top = (await layoutBox(frame.locator('svg [data-source-id="path:3"]').first())).y;
             expect(Math.abs(top - at(0, 2).y)).toBeLessThan(3);
           }).toPass({ timeout: 5_000 });
-          // A horizontal guide has no height, so Playwright's area-based visibility cannot judge it; require a drawn length and stroke.
           await expect(async () => {
             const drawn = await guides.first().evaluate((line) => {
               const box = line.getBoundingClientRect();
@@ -1886,7 +1818,6 @@ describe("standalone workbench host boundary", function () {
             .poll(async () => (await editorDebug(page)).source)
             .toContain("(4,-6) rectangle (6,-4)");
         }
-        // With alignment snapping off the same drag draws no guide.
         await setSnapRule(frame, input, "Alignment", false);
         await input.penDown(at(4, -5));
         for (let step = 1; step <= 12; step++) {
@@ -1924,8 +1855,6 @@ describe("standalone workbench host boundary", function () {
         const frame = editorFrame(page);
         await expect(frame.locator('svg [data-source-id="path:1"]').first()).toBeAttached();
         const input = await TabletInput.attach(page);
-        // Screen position of the origin and screen pixels per centimetre along x and y,
-        // from the segments of 5 figure units of 2 cm each.
         const axes = () =>
           Promise.all(
             ["path:0", "path:1"].map((id) =>
@@ -1942,8 +1871,6 @@ describe("standalone workbench host boundary", function () {
                 }),
             ),
           );
-        // The ruler's length, its label font size, and every tick's screen position with its label:
-        // each tick's group is translated to the tick.
         const ruler = (testId: string, axis: "x" | "y") =>
           frame.getByTestId(testId).evaluate((svg: SVGSVGElement, along) => {
             const box = svg.getBoundingClientRect();
@@ -1957,9 +1884,6 @@ describe("standalone workbench host boundary", function () {
               }),
             };
           }, axis);
-        // Inkscape's label step in cm and its subdivision for a ruler lengthPx long at perCm px per cm
-        // with labels of fontPx: the "general" metric of share/ui/units.xml:3-21 and the selection of
-        // src/ui/widget/ink-ruler.cpp:217-247, both at Inkscape 70feba2.
         const inkscapeStep = (lengthPx: number, perCm: number, fontPx: number) => {
           const metric = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000];
           const digits = String(Math.ceil(lengthPx / perCm)).length + 1;
@@ -1968,7 +1892,6 @@ describe("standalone workbench host boundary", function () {
           const divide = [100, 50, 10, 5, 1].find((entry) => step * perCm >= 5 * entry)!;
           return { step, divide };
         };
-        // The rule for one ruler, or the reason it is broken.
         const ruleBroken = (
           axis: "x" | "y",
           origin: { x: number; y: number },
@@ -1987,7 +1910,6 @@ describe("standalone workbench host boundary", function () {
           }
           const stepPx = Math.abs(perCm * step);
           const spacing = stepPx / divide;
-          // A tick is on the step when it is nearer to a multiple of the step than to the next tick.
           const unlabelled = ticks.find((tick) => {
             const offset = (tick.position - origin[axis]) / stepPx;
             return tick.label === null && Math.abs(offset - Math.round(offset)) * stepPx < spacing / 2;
@@ -2041,9 +1963,7 @@ describe("standalone workbench host boundary", function () {
         const frame = editorFrame(page);
         const axis = frame.locator('svg [data-source-id="path:0"]').first();
         await expect(axis).toBeAttached();
-        // The startup view depends on the canvas size at mount; the user fits the figure through the zoom popup.
         await fitDiagram(frame, await TabletInput.attach(page));
-        // Screen x of x = 0 and the screen width of one centimetre, from the segment (0,0) -- (10,0) of 20 cm.
         const centimetre = () =>
           axis.evaluate((path: SVGGeometryElement) => {
             const m = path.getScreenCTM()!;
@@ -2052,7 +1972,6 @@ describe("standalone workbench host boundary", function () {
             const origin = start.x * m.a + start.y * m.c + m.e;
             return { origin, unit: (end.x * m.a + end.y * m.c + m.e - origin) / 20 };
           });
-        // Each label with its tick's screen x: the label's group is translated to the tick.
         const labels = () =>
           frame
             .getByTestId("canvas-top-ruler")
@@ -2063,7 +1982,6 @@ describe("standalone workbench host boundary", function () {
                 x: text.parentElement!.getBoundingClientRect().left,
               })),
             );
-        // Every ruler label sits at its own centimetre once the fitted view has rendered its labels.
         await expect
           .poll(async () => {
             const [{ origin, unit }, entries] = await Promise.all([centimetre(), labels()]);
@@ -2129,8 +2047,6 @@ describe("standalone workbench host boundary", function () {
         const zoom = frame.getByRole("button", { name: "Zoom and display", exact: true });
         await expect(zoom).toHaveText("100%");
         const readout = (await zoom.innerText()).trim();
-        // Measure the view the author sees once startup layout has settled (FR-041): the
-        // origin is centred in the canvas that the rulers and the dock leave free (research R8).
         await settledCenter(frame.locator("text", { hasText: "(0,0)" }).first());
         const area = await canvasFreeArea(frame);
         const origin = await figurePoint(frame, 0, 0);
@@ -2140,7 +2056,6 @@ describe("standalone workbench host boundary", function () {
           `The origin ${JSON.stringify(origin)} is not centred in ${JSON.stringify(area)}`,
         );
         const input = await TabletInput.attach(page);
-        // The popup lists the current zoom beside its presets, so move away first: the startup zoom must still be offered.
         await input.touch([await stableCenter(zoom)]);
         await input.touch([
           await stableCenter(frame.getByRole("button", { name: "50%", exact: true })),
@@ -2168,8 +2083,6 @@ describe("standalone workbench host boundary", function () {
       },
       `a touchpad pinch that the desktop shell reports zooms the figure by its ratio, about its place, in ${tablet.name}`,
       async function () {
-        // WebKitGTK gives a page no event of a pinch on a touchpad, so the desktop shell reports each step
-        // of the pinch as a `touchpad-pinch` event of the window (src-tauri/src/main.rs; issue #18).
         await editorReady(page);
         const frame = editorFrame(page);
         const pinch = (detail: { ratio: number; x: number; y: number }) =>
@@ -2177,7 +2090,6 @@ describe("standalone workbench host boundary", function () {
             window.dispatchEvent(new CustomEvent("touchpad-pinch", { detail: step }));
           }, detail);
         const scale = async () => Number((await shownTransform(frame)).scale);
-        /** The centre and the width of the first circle, in the window. */
         const circle = async () => {
           const box = (await frame.locator("svg [data-source-id]").first().boundingBox())!;
           return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width };
@@ -2185,7 +2097,6 @@ describe("standalone workbench host boundary", function () {
         await settledCenter(frame.locator("svg [data-source-id]").first());
         const opened = { scale: await scale(), circle: await circle() };
 
-        // Three steps of a pinch whose fingers end at twice their distance, with the pointer on the circle's centre.
         for (const ratio of [1.25, 1.2, 4 / 3]) {
           await pinch({ ratio, x: opened.circle.x, y: opened.circle.y });
         }
@@ -2202,7 +2113,6 @@ describe("standalone workbench host boundary", function () {
           `The place under the pinch moved: ${JSON.stringify({ opened: opened.circle, zoomed })}`,
         );
 
-        // A pinch with the pointer on the document bar is not a pinch on the canvas.
         const bar = (await page.locator(".document-bar").boundingBox())!;
         await pinch({ ratio: 2, x: bar.x + bar.width / 2, y: bar.y + bar.height / 2 });
         await pinch({ ratio: 0.5, x: zoomed.x, y: zoomed.y });
@@ -2219,19 +2129,12 @@ describe("standalone workbench host boundary", function () {
       { viewport: tablet },
       `the ink of a pen stroke stays on the canvas after the pen lifts, and the thirtieth stroke is written as fast as the first, in ${tablet.name}`,
       async function () {
-        // #89. The pen's mark left the canvas at the lift, and the stroke came 150 ms later in an empty
-        // figure and half a second later in a figure of forty strokes. The lift itself took 80 ms for the
-        // first stroke and 512 ms for the fortieth: each lift read the whole source again, each action of
-        // the store read every statement four times, and every point was compared with every other point.
-        // A stroke of 62 samples added 20 kB to the source.
         await editorReady(page);
         const frame = editorFrame(page);
         const input = await TabletInput.attach(page);
         const source = async () => (await editorDebug(page)).source;
         const area = await canvasFreeArea(frame);
         await chooseTool(frame, input, "Pen");
-        // Each frame of the canvas: whether the pen's mark is shown and how many strokes are drawn; and for
-        // each lift of the pen, the time to the next frame, which the work of the lift holds back.
         await frame.locator("body").evaluate(`(() => {
           window.inkStates = [];
           window.liftTimes = [];
@@ -2262,13 +2165,11 @@ describe("standalone workbench host boundary", function () {
           await input.penStroke(
             Array.from({ length: SAMPLES }, (_, i) => ({ x: left + (i * width * 0.22) / (SAMPLES - 1), y: top + Math.sin(i) * height * 0.012 })),
           );
-          // The next stroke starts when the canvas has drawn this one, so each lift is timed alone.
           await expect.poll(drawn, { message: `The canvas did not draw stroke ${stroke + 1}` }).toBe(stroke + 1);
         }
         const { states, lifts } = await frame
           .locator("body")
           .evaluate(() => ({ states: window.inkStates, lifts: window.liftTimes }));
-        // No frame between a stroke's mark and the stroke itself shows neither.
         const gaps = states.filter((state, index) => index > 0 && !state.mark && states[index - 1].mark && state.strokes === states[index - 1].strokes);
         assert.deepEqual(gaps, [], `The ink left the canvas after a lift: ${JSON.stringify(states)}`);
         assert.equal(lifts.length, STROKES, "A lift of the pen was not timed");
@@ -2278,7 +2179,6 @@ describe("standalone workbench host boundary", function () {
           last <= 3 * first + 50,
           `The lift of the pen takes ${Math.round(last)} ms after ${STROKES} strokes and ${Math.round(first)} ms at the start: ${lifts.map(Math.round).join(", ")}`,
         );
-        // The record holds the name of each reading once and the values of each sample in a row.
         const perSample = (await source()).length / (STROKES * SAMPLES);
         assert.ok(perSample <= 200, `A sample takes ${Math.round(perSample)} bytes of the source`);
       },
@@ -2290,9 +2190,6 @@ describe("standalone workbench host boundary", function () {
       { viewport: tablet },
       `a zoom step with a pen stroke selected takes no longer than with nothing selected, in ${tablet.name}`,
       async function () {
-        // With a curve selected, each change of the view tried Smooth on every point of the curve, and each
-        // trial parsed the whole source. A zoom step then took 1.2 s in a figure of twelve strokes, against
-        // 33 ms with nothing selected; a turn of the wheel stopped the canvas for many seconds (issue #18).
         await editorReady(page);
         const frame = editorFrame(page);
         const input = await TabletInput.attach(page);
@@ -2311,10 +2208,6 @@ describe("standalone workbench host boundary", function () {
           );
           await expect.poll(source, { message: "A pen stroke changed nothing" }).not.toBe(before);
         }
-        /**
-         * The median time of five zoom steps by the wheel with Ctrl, in ms. A step runs from the wheel event
-         * to the second frame after the canvas shows the new scale.
-         */
         const zoomStep = () =>
           frame.locator('[data-canvas-viewport="true"]').evaluate(async (viewport) => {
             const box = viewport.getBoundingClientRect();
@@ -2408,7 +2301,6 @@ describe("standalone workbench host boundary", function () {
           }
           await expect(rail).toHaveAttribute("data-dock", placement.dock);
           clear(`the ${placement.dock} rail`, (await rail.boundingBox())!);
-          // A tap on the active tool opens its Active Tool Menu; a tap on the active preset opens its colour options (FR-009, FR-022).
           for (const name of ["Shapes", "Text", /^Colour 1: /] as const) {
             const button =
               typeof name === "string"
@@ -2423,7 +2315,6 @@ describe("standalone workbench host boundary", function () {
               name: typeof name === "string" ? "Active Tool Menu" : "Colour options",
             });
             await expect(popup).toBeVisible();
-            // A popup beside the rail never covers its other columns or the saved colours.
             clear(
               `the ${String(name)} popup of the ${placement.dock} rail`,
               (await popup.boundingBox())!,
@@ -2479,7 +2370,6 @@ describe("standalone workbench host boundary", function () {
         await setSnapRule(frame, input, "Lattice", false);
         await chooseShape(frame, input, "Arc");
         assert.equal((await editorDebug(page)).tool, "addArc");
-        // Centre, radius point, then an end 7 degrees short of the half circle and clear of the lattice pull.
         for (const point of [at(0, 0), at(6, 0), at(-5.955, 0.731)]) {
           await input.penStroke([point]);
         }
@@ -2487,7 +2377,6 @@ describe("standalone workbench host boundary", function () {
         const arc = (await editorDebug(page)).source
           .split("\n")
           .find((line) => line.includes("arc"))!;
-        // The editor writes angles as numbers or as atan2(y,x) of a lattice direction.
         const angle = (raw: string) => {
           const pair = /atan2\(([-\d.]+),([-\d.]+)\)([+-]\d+)?/.exec(raw);
           return pair
@@ -2542,7 +2431,6 @@ describe("standalone workbench host boundary", function () {
         await chooseShape(frame, input, "Arc");
         await input.penStroke([at(0, 0)]);
         await input.penStroke([at(3, 0)]);
-        // Hover counterclockwise through a quarter, a half, and five eighths of the circle, then tap at three quarters.
         for (let degrees = 10; degrees <= 260; degrees += 10) {
           const radians = (degrees * Math.PI) / 180;
           await input.penHover(at(3 * Math.cos(radians), 3 * Math.sin(radians)));
@@ -2573,8 +2461,6 @@ describe("standalone workbench host boundary", function () {
       { viewport: tablet },
       `each construction on lattice points emits its TikZ and shows no sentence at any stage, in ${tablet.name}`,
       async function () {
-        // FR-030, FR-031, SC-003 (T042). The constructions of several stages have stories of their own: the
-        // open path, the curve, the circles on a diameter and through three points, and the arcs.
         await editorReady(page);
         await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
         await pasteCode(page, String.raw`\begin{tikzpicture}
@@ -2607,7 +2493,6 @@ describe("standalone workbench host boundary", function () {
             frameBox.y + origin.y + ((xTen.y - origin.y) * x) / 10 + ((yTen.y - origin.y) * y) / 10,
         });
         const source = async () => (await editorDebug(page)).source;
-        // A line of text that teaches is a sentence; a label is short and has no full stop (FR-031).
         const sentences = () =>
           frame.locator("body").evaluate((body) =>
             (body as HTMLElement).innerText
@@ -2619,14 +2504,12 @@ describe("standalone workbench host boundary", function () {
         const menu = activeToolMenu(frame);
         await setSnapRule(frame, input, "Lattice", true);
 
-        // The Shapes menu groups its choices by family, and each choice is drawn.
         await chooseTool(frame, input, "Shapes");
         await input.touch([await stableCenter(shapes)]);
         await expect(menu).toBeVisible();
         const families = await menu.getByRole("group").evaluateAll((groups) =>
           groups.map((group) => ({
             family: group.getAttribute("aria-label"),
-            // A choice shows its picture over its name; the Matrix's picture is its four entries.
             choices: [...group.querySelectorAll<HTMLElement>('[role="option"]')].map((choice) => ({
               name: choice.innerText.split("\n").at(-1),
               drawn: choice.querySelector("svg") !== null || choice.innerText.split("\n").length > 1,
@@ -2645,7 +2528,6 @@ describe("standalone workbench host boundary", function () {
         await input.touch([await stableCenter(shapes)]);
         await expect(menu).toHaveCount(0);
 
-        // Each construction of one gesture, from (2,2) to (5,4) or at (3,3): its statement, and one Undo removes it.
         const constructions: [string, "tap" | "drag", string][] = [
           ["Point", "tap", String.raw`\fill (3,3) circle (0.04cm);`],
           ["Line", "drag", String.raw`\draw (2,2) -- (5,4);`],
@@ -2680,7 +2562,6 @@ describe("standalone workbench host boundary", function () {
           await editorReady(page);
         }
 
-        // The Text menu offers Text and Equation, and Equation opens the equation editor.
         const text = toolbarItem(frame, "Text");
         await chooseTool(frame, input, "Text");
         await input.touch([await stableCenter(text)]);
@@ -2700,9 +2581,6 @@ describe("standalone workbench host boundary", function () {
       { viewport: tablet },
       `an open path ends with Finish, Cancel drops a construction, and neither shows before a point is placed, in ${tablet.name}`,
       async function () {
-        // FR-032: Cancel and Finish are in the Active Tool Menu while a construction is in progress, and a
-        // construction is in progress from its first placed point (FR-034). The menu showed Cancel as soon as a
-        // shape was chosen, and no story finished an open path (T042).
         await editorReady(page);
         await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
         await pasteCode(page, String.raw`\begin{tikzpicture}
@@ -2751,14 +2629,12 @@ describe("standalone workbench host boundary", function () {
         await chooseShape(frame, input, "Path");
         const authored = await source();
 
-        // A chosen construction with no point placed is not in progress.
         await openMenu("before a point is placed");
         await expect(command("Finish"), "Finish shows before a point is placed").toHaveCount(0);
         await expect(command("Cancel"), "Cancel shows before a point is placed").toHaveCount(0);
         await input.touch([await stableCenter(shapes)]);
         await expect(menu).toHaveCount(0);
 
-        // Three points of an open path; the source stays until Finish.
         for (const point of [at(2, 2), at(6, 2), at(6, 5)]) {
           await input.penStroke([point]);
         }
@@ -2773,7 +2649,6 @@ describe("standalone workbench host boundary", function () {
         const withPath = await source();
         await editorReady(page);
 
-        // Cancel drops the placed points and writes nothing; the next taps start a new path.
         for (const point of [at(2, 7), at(5, 7)]) {
           await input.penStroke([point]);
         }
@@ -2793,7 +2668,6 @@ describe("standalone workbench host boundary", function () {
         await expect.poll(async () => (await draws()).length, { message: "Finish did not write the second path" }).toBe(4);
         const second = (await draws())[3];
         assert.match(second, /\(8,6\)\s*--\s*\(8,9\)\s*;$/, second);
-        // One Undo takes back the path.
         await page.getByRole("button", { name: "Undo", exact: true }).click();
         await expect.poll(source, { message: "Undo did not take back the path" }).toBe(withPath);
       },
@@ -2805,9 +2679,6 @@ describe("standalone workbench host boundary", function () {
       { viewport: tablet },
       `Undo during a construction takes back its last point and leaves the document, in ${tablet.name}`,
       async function () {
-        // FR-034, US4/AC3: with points of a construction placed, the document bar's Undo removes the last
-        // placed point and the source stays; with no point left the construction has ended, and Undo acts on
-        // the document again.
         await editorReady(page);
         await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
         await pasteCode(page, String.raw`\begin{tikzpicture}
@@ -2856,14 +2727,12 @@ describe("standalone workbench host boundary", function () {
           angle(/start angle=(\{[^}]*\}|[-\d.]+)/.exec(arc)![1]);
         const undo = page.getByRole("button", { name: "Undo", exact: true });
 
-        // A circle is in the document, so the document has a step that Undo could take back.
         await chooseShape(frame, input, "Circle on a diameter");
         await input.penStroke([at(-6, -2)]);
         await input.penStroke([at(-2, -2)]);
         await expect.poll(async () => (await draws()).length, { message: "The circle is not in the source" }).toBe(3);
         const withCircle = await source();
 
-        // Two points of the arc through three points; Undo removes the second, and the source stays.
         await chooseShape(frame, input, "Arc through three points");
         await input.penStroke([at(6, 0)]);
         await input.penStroke([at(8, 2)]);
@@ -2871,7 +2740,6 @@ describe("standalone workbench host boundary", function () {
         await undo.click();
         await page.waitForTimeout(300);
         assert.equal(await source(), withCircle, "Undo during the construction changed the source");
-        // The construction still has its first point: two more taps complete the arc, through the new second point.
         await input.penStroke([at(8, -2)]);
         assert.equal(await source(), withCircle, "The tap after Undo was not taken as the second point");
         await input.penStroke([at(10, 0)]);
@@ -2884,18 +2752,15 @@ describe("standalone workbench host boundary", function () {
         );
         const withArc = await source();
 
-        // Two points again; two Undos remove both, the construction ends, and the source stays.
         await input.penStroke([at(2, 6)]);
         await input.penStroke([at(4, 8)]);
         await undo.click();
         await undo.click();
         await page.waitForTimeout(300);
         assert.equal(await source(), withArc, "Two Undos during the construction changed the source");
-        // The next Undo acts on the document: it takes back the arc.
         await undo.click();
         await expect.poll(source, { message: "Undo after the construction ended did not take back the arc" }).toBe(withCircle);
         await editorReady(page);
-        // No point of the ended construction is left: three taps make an arc from the first of them.
         await input.penStroke([at(6, 0)]);
         await input.penStroke([at(8, 2)]);
         await input.penStroke([at(10, 0)]);
@@ -3005,7 +2870,6 @@ describe("standalone workbench host boundary", function () {
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual(["path:0"]);
         const handle = await settledCenter(frame.getByTestId("canvas-rotate-handle"));
         const centre = await settledCenter(square);
-        // Turn the handle 45 degrees counterclockwise about the square's centre (screen y grows downward).
         const radius = Math.hypot(handle.x - centre.x, handle.y - centre.y);
         const from = Math.atan2(centre.y - handle.y, handle.x - centre.x);
         const path = Array.from({ length: 10 }, (_, i) => {
@@ -3069,7 +2933,6 @@ describe("standalone workbench host boundary", function () {
         await undo();
 
         const command = async (name: string) => {
-          // Transform is a secondary command, under More (contracts/surfaces.md, Object menu).
           await input.penStroke([await stableCenter(strip.getByRole("button", { name: "More", exact: true }))]);
           await input.penStroke([await stableCenter(frame.getByRole("menuitem", { name: /^Transform/ }))]);
           await input.penStroke([await stableCenter(frame.getByRole("menu").last().getByRole("menuitem", { name, exact: true }))]);
@@ -3123,7 +2986,6 @@ describe("standalone workbench host boundary", function () {
             frameBox.y + origin.y + ((xTen.y - origin.y) * x) / 10 + ((yTen.y - origin.y) * y) / 10,
         });
         await chooseTool(frame, input, "Lasso");
-        // A loop round both circles and clear of the axes.
         await input.penStroke([at(8, 3.6), at(0.5, 3.6), at(0.5, 0.5), at(8, 0.5), at(8, 3.5)]);
         await expect
           .poll(async () => [...(await editorDebug(page)).selection].sort())
@@ -3165,9 +3027,7 @@ describe("standalone workbench host boundary", function () {
           });
         }
         await input.penUp(target);
-        // The rendered circles: centres at (3,3) and (11,3), each 4 units across.
         const unit = Math.hypot(at(1, 0).x - at(0, 0).x, at(1, 0).y - at(0, 0).y);
-        // The box of the circle's geometry, without its stroke: at this zoom the stroke is a twentieth of a unit wide.
         const circle = async (id: string) =>
           frame
             .locator(`svg [data-source-id="${id}"]`)
@@ -3248,12 +3108,9 @@ describe("standalone workbench host boundary", function () {
         await chooseTool(frame, input, "Lasso");
         await input.penStroke([at(2, 4)]);
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual(["path:2"]);
-        // A second tap on the selected square switches its frame to rotate-and-shear handles, as in Inkscape.
-        // A tap within half a second of the first is the second tap of a double tap, which switches nothing.
         await page.waitForTimeout(600);
         await input.penStroke([at(2, 4.2)]);
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual(["path:2"]);
-        // The switch waits out the double-tap window; the author sees the edge handles appear.
         await expect(frame.locator('[data-handle-kind="shear"]').first()).toBeAttached();
         const edge = at(6, 4);
         const handles = await frame.locator('[data-resize-role="right"]').evaluateAll((nodes) =>
@@ -3262,7 +3119,6 @@ describe("standalone workbench host boundary", function () {
             return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
           }),
         );
-        // Grab the handle at the right edge's midpoint if the frame shows one there, else the edge itself.
         const grip = [
           ...handles.map((point) => ({ x: point.x + frameBox.x, y: point.y + frameBox.y })),
           edge,
@@ -3273,8 +3129,6 @@ describe("standalone workbench host boundary", function () {
           await input.penMove({ x: grip.x, y: grip.y + ((target.y - grip.y) * i) / 10 });
         }
         await input.penUp(target);
-        // A shear that lifts the right edge by 2 keeps the width at 4 and makes the outline 6 tall.
-        // The outline box includes the stroke, so allow a few tenths of a unit.
         await expect(async () => {
           const box = await layoutBox(square);
           expect(Math.abs(box.width / unit - 4), "The sheared square is 4 wide").toBeLessThan(0.3);
@@ -3329,8 +3183,6 @@ describe("standalone workbench host boundary", function () {
           (
             await guides.evaluateAll((lines) => lines.map((line) => line.getBoundingClientRect().y))
           ).some((y) => Math.abs(frameBox.y + y - at(3, 3).y) < 4);
-        // A finger drags a guide down out of the top ruler to y = 3.
-        // The ruler's box is already in page coordinates.
         const from = { x: at(3, 3).x, y: ruler.y + ruler.height / 2 };
         const to = at(3, 3);
         await input.touch(
@@ -3342,7 +3194,6 @@ describe("standalone workbench host boundary", function () {
         await expect
           .poll(guideAtThree, { message: "No guide at y = 3 after a finger drag from the ruler" })
           .toBe(true);
-        // One control owns ruler guides: turning it off hides them, turning it on restores them.
         const zoom = frame.getByRole("button", { name: "Zoom and display", exact: true });
         await input.touch([await stableCenter(zoom)]);
         const control = frame.getByRole("button", { name: "Ruler guides", exact: true });
@@ -3352,7 +3203,6 @@ describe("standalone workbench host boundary", function () {
         await input.touch([await stableCenter(control)]);
         await expect.poll(guideAtThree).toBe(true);
         await input.touch([await stableCenter(zoom)]);
-        // Dragging the guide back onto its ruler deletes it.
         await input.touch(
           Array.from({ length: 13 }, (_, i) => ({
             x: to.x + 40,
@@ -3396,7 +3246,6 @@ describe("standalone workbench host boundary", function () {
                 });
               });
           const [[origin, xFive], [, yFive]] = [await ends("path:0"), await ends("path:1")];
-          // Screen position of figure coordinate (x, y), from the two segments of length 5.
           const at = ([x, y]: [number, number]) => ({
             x: frameBox.x + origin.x + ((xFive.x - origin.x) * x) / 5 + ((yFive.x - origin.x) * y) / 5,
             y: frameBox.y + origin.y + ((xFive.y - origin.y) * x) / 5 + ((yFive.y - origin.y) * y) / 5,
@@ -3421,11 +3270,9 @@ describe("standalone workbench host boundary", function () {
             .filter((line) => line.trim().startsWith("\\draw"));
           return { rows, line: draws[draws.length - 1] };
         };
-        // x=2cm, y=2cm: the end at figure coordinate (1,1) is 2 cm from the origin on each axis.
         const scaled = await drawLine("[x=2cm,y=2cm]", [3, 2], [1, 1]);
         assert.match(scaled.line, /-- \(1,\s*1\)/, `The line does not end at (1,1): ${scaled.line}`);
         assert.deepEqual(scaled.rows, ["X:1", "Y:1"], "The readout does not show the end's coordinates");
-        // With no scaling the readout shows the numbers the source gets.
         const plain = await drawLine("", [1, 1], [4, 3]);
         const written = /-- \((-?[\d.]+),\s*(-?[\d.]+)\)/.exec(plain.line);
         assert.ok(written, `The line has no end coordinate: ${plain.line}`);
@@ -3464,7 +3311,6 @@ describe("standalone workbench host boundary", function () {
               });
             });
         const [[origin, xFive], [, yFive]] = [await ends("path:0"), await ends("path:1")];
-        // Screen position of lattice (x, y) in the x=2cm, y=2cm frame, from the two segments of length 5.
         const at = (x: number, y: number) => ({
           x:
             frameBox.x + origin.x + ((xFive.x - origin.x) * x) / 5 + ((yFive.x - origin.x) * y) / 5,
@@ -3486,7 +3332,6 @@ describe("standalone workbench host boundary", function () {
           .getByTestId("canvas-drag-tooltip-row")
           .evaluateAll((elements) => elements.map((row) => row.textContent ?? ""));
         await input.penUp(to);
-        // From (1,1) to (3,2) the rectangle is 2 by 1 in figure coordinates; in centimetres it would read 4 by 2.
         assert.deepEqual(rows, ["Width:2", "Height:1"], "The drag readout does not state the size");
       },
     );
@@ -3539,7 +3384,6 @@ describe("standalone workbench host boundary", function () {
         await expect
           .poll(async () => [...(await editorDebug(page)).selection].sort())
           .toEqual(["path:2", "path:3"]);
-        // Turn the frame's rotate handle (or, without one, the point above the pair's centre) a quarter turn counterclockwise.
         const centre = at(4, 2);
         const handles = await frame.getByTestId("canvas-rotate-handle").evaluateAll((nodes) =>
           nodes.map((node) => {
@@ -3562,7 +3406,6 @@ describe("standalone workbench host boundary", function () {
           await input.penMove(point);
         }
         await input.penUp(path[path.length - 1]);
-        // About (4,2), (2,2) goes to (4,0) and (6,2) to (4,4).
         const centreOf = async (id: string) => {
           const box = (await frame.locator(`svg [data-source-id="${id}"]`).first().boundingBox())!;
           return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -3590,7 +3433,6 @@ describe("standalone workbench host boundary", function () {
         const input = await TabletInput.attach(page);
         await chooseTool(frame, input, "Pen");
         assert.equal((await editorDebug(page)).tool, "addFreehand");
-        // A tap on the active Pen opens its options (FR-009).
         await input.touch([await stableCenter(toolbarItem(frame, "Pen"))]);
         const menu = activeToolMenu(frame);
         await expect(menu.getByRole("slider", { name: "Width", exact: true })).toBeVisible();
@@ -3613,7 +3455,6 @@ describe("standalone workbench host boundary", function () {
         const input = await TabletInput.attach(page);
         const viewport = (await frame.locator('[data-canvas-viewport="true"]').boundingBox())!;
         const draws = async () => ((await editorDebug(page)).source.match(/\\draw/g) ?? []).length;
-        // No stroke waits for the canvas to finish redrawing the one before it.
         await input.penStroke(waveAcross(viewport, 0.45, 0.2, 120));
         await input.penStroke(waveAcross(viewport, 0.45, 0.4, 120));
         await input.penStroke(waveAcross(viewport, 0.45, 0.6, 120));
@@ -3633,7 +3474,6 @@ describe("standalone workbench host boundary", function () {
             y: viewport.y + viewport.height * (0.15 + i * 0.05),
           })),
         );
-        // The sweep crosses each wave once and cuts it in two.
         await expect
           .poll(draws, { message: "An eraser sweep right after a stroke did not erase" })
           .toBe(6);
@@ -3687,7 +3527,6 @@ describe("standalone workbench host boundary", function () {
           await expect.poll(source, { message }).toBe(expected);
         };
 
-        // A pen stroke stays as drawn, with its recorded original, as one history step; nothing opens after it.
         await chooseTool(frame, input, "Pen");
         await input.penStroke(waveAcross(viewport, 0.15, 0.12, 140));
         await step("The pen stroke is not in the source");
@@ -3695,7 +3534,6 @@ describe("standalone workbench host boundary", function () {
         assert.ok(!fitShown(last()), `The pen stroke was fitted:\n${last()}`);
         await expect(frame.getByRole("dialog")).toHaveCount(0);
 
-        // A line placed with the Line tool.
         await chooseShape(frame, input, "Line");
         const lineY = viewport.y + viewport.height * 0.25;
         const lineFrom = viewport.x + viewport.width * 0.15;
@@ -3704,12 +3542,10 @@ describe("standalone workbench host boundary", function () {
           { x: lineFrom + 160, y: lineY },
         ]);
         await step("The constructed line is not in the source");
-        // A straight line has one segment; the pen stroke's polyline has many.
         const lines = (text: string) =>
           (text.match(/\\draw[^;]*;/g) ?? []).filter((draw) => (draw.match(/--/g) ?? []).length === 1).length;
         assert.equal(lines(last()), 2);
 
-        // The authored red line, picked with the pen and deleted from the selection strip's menu.
         await chooseTool(frame, input, "Lasso");
         await input.penStroke([await strokePoint(page, redLine, 0.5)]);
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual(["path:1"]);
@@ -3724,7 +3560,6 @@ describe("standalone workbench host boundary", function () {
         await step("The deleted line is still in the source");
         assert.ok(!last().includes("\\draw[red]"), last());
 
-        // An eraser sweep across the constructed line cuts it in two.
         await chooseTool(frame, input, "Eraser");
         await input.penStroke(
           Array.from({ length: 9 }, (_, i) => ({ x: lineFrom + 80, y: lineY - 20 + i * 5 })),
@@ -3737,11 +3572,9 @@ describe("standalone workbench host boundary", function () {
         }
         const finalPicture = await frame.locator("svg [data-source-id]").count();
 
-        // Undo walks back through every step to the authored bytes; Redo walks forward to the final source.
         for (const earlier of steps.slice(1, -1).reverse()) {
           await press("Undo", "Undo did not restore the step before", earlier);
         }
-        // The document's own Undo is the same history: it takes the stroke away.
         await tap(documentHistory("Undo"));
         await expect.poll(source, { message: "Undo did not restore the authored source" }).toBe(authored);
         for (const later of steps.slice(1)) {
@@ -3786,7 +3619,6 @@ describe("standalone workbench host boundary", function () {
         await chooseTool(frame, input, "Lasso");
         const style = sidePanel(frame, "Properties");
 
-        // The red line's appearance becomes a named style, saved from Properties (FR-060a).
         await input.penStroke([
           await strokePoint(page, frame.locator('svg [data-source-id="path:0"]').first(), 0.3),
         ]);
@@ -3798,7 +3630,6 @@ describe("standalone workbench host boundary", function () {
         assert.match(last(), /accent line\/\.style=\{red,\s*line width=2pt\}/);
         assert.match(last(), /\\draw\[accent line\] \(0,0\) -- \(4,0\)/);
 
-        // The plain line takes the same style.
         await input.penStroke([
           await strokePoint(page, frame.locator('svg [data-source-id="path:1"]').first(), 0.3),
         ]);
@@ -3807,7 +3638,6 @@ describe("standalone workbench host boundary", function () {
         await step("The second line did not take the style");
         assert.match(last(), /\\draw\[accent line\] \(0,2\) -- \(4,2\)/);
 
-        // A new layer takes the styled line, picked in the layer list, into its scope.
         await tap(documentPanelButton("Layers"));
         const panel = sidePanel(frame, "Layers");
         await tap(panel.getByRole("button", { name: "New layer", exact: true }));
@@ -3826,7 +3656,6 @@ describe("standalone workbench host boundary", function () {
         assert.equal(final.match(/\\draw/g)!.length, 2, `The session changed the number of lines:\n${final}`);
         const finalPicture = await frame.locator("svg [data-source-id]").count();
 
-        // Undo walks back through every step to the authored bytes; Redo walks forward to the final source.
         for (const earlier of steps.slice(0, -1).reverse()) {
           await tap(documentHistory("Undo"));
           await expect.poll(source, { message: "Undo did not restore the step before" }).toBe(earlier);
@@ -3883,7 +3712,6 @@ describe("standalone workbench host boundary", function () {
           .first();
         const line = frame.locator('svg [data-source-id="path:1"]').first();
 
-        // The rectangle's stroke takes a color from the rail.
         await chooseTool(frame, input, "Lasso");
         await input.penStroke([await strokePoint(page, rectangle, 0.1)]);
         await expect
@@ -3896,7 +3724,6 @@ describe("standalone workbench host boundary", function () {
           /\\draw\[[^\]]*\bred\b[^\]]*\] \(2,2\) rectangle \(6,5\);/,
         );
 
-        // One end of the line moves; the other end stays as written.
         await input.penStroke([await strokePoint(page, line, 0.5)]);
         await expect
           .poll(async () => (await editorDebug(page)).selection)
@@ -3929,9 +3756,6 @@ describe("standalone workbench host boundary", function () {
           `Both ends of the line moved:\n${last()}`,
         );
 
-        // The bucket fills the rectangle. A preset tap also colours a selection (FR-021), so a tap on empty canvas clears it first.
-        // The Fill tool previews its fill under the pen, which redraws the rectangle, so the rectangle is measured before.
-        // A tap outside the line in Edit Points only clears its points, so Done ends Edit Points first.
         const box = (await rectangle.boundingBox())!;
         await tap(strip.getByRole("button", { name: "Done", exact: true }));
         await input.penStroke([(await emptyCanvasGesture(frame))[0]]);
@@ -3944,7 +3768,6 @@ describe("standalone workbench host boundary", function () {
         await step("The fill is not in the source");
         assert.match(last(), /blue/);
 
-        // A text label goes on empty canvas; the keys typed make it a part of the document.
         await chooseTool(frame, input, "Text");
         await expect(toolbarItem(frame, "Text")).toHaveAttribute("aria-pressed", "true");
         await input.penStroke([{ x: box.x + box.width / 2, y: box.y - 40 }]);
@@ -3959,7 +3782,6 @@ describe("standalone workbench host boundary", function () {
           .locator("svg [data-source-id]")
           .count();
 
-        // Undo walks back through every step to the authored bytes; Redo walks forward to the final source.
         for (const earlier of steps.slice(0, -1).reverse()) {
           await tap(documentHistory("Undo"));
           await expect
@@ -3976,7 +3798,6 @@ describe("standalone workbench host boundary", function () {
           finalPicture,
         );
 
-        // TeX compiles the session's source.
         await page
           .getByRole("button", { name: "Preview: right sidebar", exact: true })
           .click();
@@ -4023,14 +3844,12 @@ describe("standalone workbench host boundary", function () {
           await expect.poll(source, { message }).not.toBe(last());
           steps.push(await source());
         };
-        // Each figure's text: the first ends at the first \end{tikzpicture}.
         const figures = (text: string) => {
           const cut = text.indexOf("\\end{tikzpicture}") + "\\end{tikzpicture}".length;
           return [text.slice(0, cut), text.slice(cut)];
         };
         await expect.poll(source).toBe(authored);
 
-        // A line constructed in the first figure leaves the second figure's text as written.
         await tap(frame.getByRole("button", { name: "Figure 1", exact: true }));
         await fitDiagram(frame, input);
         const viewport = (await frame.locator('[data-canvas-viewport="true"]').boundingBox())!;
@@ -4046,7 +3865,6 @@ describe("standalone workbench host boundary", function () {
         assert.equal((figures(last())[0].match(/\\draw[^;]*--[^;]*;/g) ?? []).length, 2, last());
         const firstWithLine = figures(last())[0];
 
-        // The second figure's rectangle takes a stroke color and a bucket fill; the first figure stays as it was.
         await tap(frame.getByRole("button", { name: "Figure 2", exact: true }));
         await fitDiagram(frame, input);
         const rectangle = frame.locator("svg [data-source-id]").first();
@@ -4055,23 +3873,19 @@ describe("standalone workbench host boundary", function () {
         await expect.poll(async () => (await editorDebug(page)).selection.length).toBe(1);
         await tap(toolbarItem(frame, "Colour 3: red"));
         await step("The stroke color is not in the source");
-        // A preset tap also colours a selection (FR-021), so a tap on empty canvas clears it before the bucket.
         await input.penStroke([(await emptyCanvasGesture(frame))[0]]);
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual([]);
         await chooseTool(frame, input, "Fill");
         await tap(toolbarItem(frame, "Colour 2: blue!20"));
-        // The color choice redraws the picture; the pen waits for the redrawn rectangle.
         await input.penStroke([await settledCenter(rectangle)]);
         await step("The fill is not in the source");
         assert.equal(figures(last())[0], firstWithLine, last());
         assert.match(figures(last())[1], /\\draw\[red, fill=blue!20\] \(2,2\) rectangle \(6,5\);/);
         const secondEdited = figures(last())[1];
 
-        // Back in the first figure, the authored line is deleted; the second figure keeps its edits.
         await tap(frame.getByRole("button", { name: "Figure 1", exact: true }));
         await fitDiagram(frame, input);
         await chooseTool(frame, input, "Lasso");
-        // At a landscape fit the constructed line snaps onto the authored line's row from x=2, so the tap is near x=1.
         await input.penStroke([await strokePoint(page, frame.locator('svg [data-source-id="path:0"]').first(), 0.1)]);
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual(["path:0"]);
         await tap(strip.getByRole("button", { name: "More", exact: true }));
@@ -4082,7 +3896,6 @@ describe("standalone workbench host boundary", function () {
         assert.ok(figures(final)[0].includes("% the first figure"), final);
         assert.equal(figures(final)[1], secondEdited, final);
 
-        // Undo walks back through every step of both figures to the authored bytes; Redo walks forward.
         for (const earlier of steps.slice(0, -1).reverse()) {
           await tap(documentHistory("Undo"));
           await expect.poll(source, { message: "Undo did not restore the step before" }).toBe(earlier);
@@ -4092,7 +3905,6 @@ describe("standalone workbench host boundary", function () {
           await expect.poll(source, { message: "Redo did not restore the step after" }).toBe(later);
         }
 
-        // TeX compiles the session's document.
         await page.getByRole("button", { name: "Preview: right sidebar", exact: true }).click();
         await expect(page.locator(".tikz-view-status")).toContainText("Up to date", { timeout: 40000 });
         assert.ok((await page.locator(".tikz-figure-viewer-source").first().getAttribute("src")) !== null);
@@ -4112,7 +3924,6 @@ describe("standalone workbench host boundary", function () {
         const x0 = viewport.x + viewport.width * 0.2,
           y0 = viewport.y + viewport.height * 0.4,
           width = viewport.width * 0.5;
-        // The pen eases in and out, so samples crowd at both ends, and it trails a small hook as it lifts.
         const points = Array.from({ length: 60 }, (_, i) => {
           const t = (1 - Math.cos((Math.PI * i) / 59)) / 2;
           return { x: x0 + width * t, y: y0 + 60 * Math.sin(2 * Math.PI * t) };
@@ -4125,7 +3936,6 @@ describe("standalone workbench host boundary", function () {
         const draw = (await editorDebug(page)).source.match(/\\draw[^;]*;/g)!.at(-1)!;
         assert.match(draw, /\.\. controls/, "Accept did not apply the simplified curve");
         const anchors = drawCoordinates(draw).filter((_, i) => i % 3 === 0);
-        // The figure has no transform: a centimetre is 28.4528 pt of the rendered picture.
         const pxPerCm =
           28.4528 *
           (await frame
@@ -4137,7 +3947,6 @@ describe("standalone workbench host boundary", function () {
           .map(
             (anchor, i) => Math.hypot(anchor.x - anchors[i].x, anchor.y - anchors[i].y) * pxPerCm,
           );
-        // Each anchor stays outside the reach in which a pen contact lands on its neighbour.
         assert.ok(
           gaps.every((gap) => gap >= 12),
           `Anchors crowd: gaps ${gaps.map((gap) => gap.toFixed(1)).join(", ")} px in ${draw}`,
@@ -4164,7 +3973,6 @@ describe("standalone workbench host boundary", function () {
         const reference = frame.locator('svg [data-source-id="path:0"]').first();
         const origin = await strokePoint(page, reference, 0);
         const pxPerCm = ((await strokePoint(page, reference, 1)).x - origin.x) / 4;
-        // The pen ends lie 0.5 cm or more from every lattice point and 1.1 cm from both lines.
         const start = { x: 0.4, y: 1.4 },
           end = { x: 3.5, y: 1.9 };
         const points = Array.from({ length: 22 }, (_, i) => {
@@ -4207,7 +4015,6 @@ describe("standalone workbench host boundary", function () {
         await expect.poll(async () => (await draws()).length).toBe(1);
         const [first] = await draws();
         const end = await strokePoint(page, frame.locator("svg [data-source-id]").first(), 1);
-        // The second stroke goes down a few pixels past the first one's end and continues away from it.
         await input.penStroke(
           Array.from({ length: 16 }, (_, i) => ({
             x: end.x + 4 + i * 6,
@@ -4219,14 +4026,11 @@ describe("standalone workbench host boundary", function () {
             message: "The stroke near the end did not draw a new stroke",
           })
           .toBe(2);
-        // Snap to objects lands the new stroke on the end, and the new stroke is written against
-        // the end's name (FR-023): the old stroke gains `coordinate (pN)` and keeps every point.
         const [old, added] = await draws();
         const named = /^(.*) coordinate \((p\d+)\);$/.exec(old);
         assert.ok(named, `The new stroke did not attach to the end: ${old}`);
         assert.equal(`${named[1]};`, first, "The stroke near the end changed the stroke it started near");
         assert.ok(added.includes(`(${named[2]})`), `The new stroke does not start at (${named[2]}): ${added}`);
-        // The canvas draws both strokes, and still does after the render of the new source lands.
         const second = frame.locator('svg [data-source-id="path:1"]').first();
         await expect(second, "The canvas does not draw the new stroke").toBeVisible();
         await page.waitForTimeout(1000);
@@ -4243,7 +4047,6 @@ describe("standalone workbench host boundary", function () {
       async function () {
         await editorReady(page);
         await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
-        // Neither end is on the lattice, so a stroke that lands on one took the point, not the lattice.
         await pasteCode(page, String.raw`\begin{tikzpicture}\draw (0.37,0.61) -- (4.23,2.29);\end{tikzpicture}`);
         await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
         const frame = editorFrame(page);
@@ -4256,9 +4059,7 @@ describe("standalone workbench host boundary", function () {
         await fitDiagram(frame, input);
         const source = async () => (await editorDebug(page)).source;
         const draws = async () => Array.from((await source()).matchAll(/\\draw(?:\{[^}]*\}|[^;{])*;/g), (match) => match[0]);
-        // The stroke is written against the point's name, so it follows the point (docs/interaction-model.md, "Attached relationships").
         const named = String.raw`\draw (0.37,0.61) coordinate (p1) -- (4.23,2.29);`;
-        // The delay that turns a held pen into a move is a setting.
         const settings = await openSettings();
         await tap(settings.getByTestId("settings-category-canvas"));
         await expect(settings.getByRole("slider", { name: /^Hold to move a point/ })).toHaveValue(
@@ -4267,10 +4068,8 @@ describe("standalone workbench host boundary", function () {
         await tap(settings.getByRole("button", { name: "Close settings" }));
         await chooseTool(frame, input, "Pen");
         const start = await strokePoint(page, line, 0);
-        // Hovering the pen over a point marks it as the stroke's attachment, before any contact.
         await input.penHover(start);
         await expect(frame.locator('[data-point-target="attach"]')).toBeVisible();
-        // A stroke that starts on a point draws at once, from exactly that point.
         await input.penStroke(
           Array.from({ length: 12 }, (_, i) => ({
             x: start.x + i * 6,
@@ -4286,9 +4085,7 @@ describe("standalone workbench host boundary", function () {
         assert.match(stroke, /^\s*\\draw(?:\[[^\]]*\])?\s*\(p1\)/, `The stroke did not start at the point: ${stroke}`);
         assert.equal((await draws())[0].trim(), named, "Drawing from the point moved it");
         const drawn = await source();
-        // With a finger of the other hand held down, a pen drag on a point moves the point.
         const clear = (await emptyCanvasGesture(frame, [{ x: 0, y: 0 }]))[0];
-        // Selecting the moved point can pan the view, so each step measures the point again.
         const endPoint = () => strokePoint(page, line, 1);
         const end = await endPoint();
         await input.fingerDown(clear);
@@ -4309,10 +4106,8 @@ describe("standalone workbench host boundary", function () {
           })
           .not.toContain("(4.23,2.29)");
         assert.match((await draws())[0], /\(0\.37,0\.61\)/, "Moving the end moved the start");
-        // The move is one undo step.
         await tap(documentHistory("Undo"));
         await expect.poll(source).toBe(drawn);
-        // A pen held still on a point past the delay moves it, and the mark says so before the pen moves.
         const heldEnd = await endPoint();
         await input.penDown(heldEnd);
         await expect(frame.locator('[data-point-target="move"]')).toBeVisible({ timeout: 2000 });
@@ -4326,7 +4121,6 @@ describe("standalone workbench host boundary", function () {
         assert.equal((await draws()).length, 2, "The held pen drew a stroke");
         await tap(documentHistory("Undo"));
         await expect.poll(source).toBe(drawn);
-        // A double tap on a point never moves it.
         await input.doubleTap(await endPoint());
         assert.equal((await draws())[0].trim(), named, "A double tap moved the point");
       },
@@ -4339,7 +4133,6 @@ describe("standalone workbench host boundary", function () {
       `attaches an arrow end to a node, a label to a line, and a stroke to a point, each named before commit, and moves them with their hosts as one undo step, in ${tablet.name}`,
       async function () {
         await editorReady(page);
-        // Axes of length 10; a named node; a line to label; a line whose ends are off the lattice.
         const figure = String.raw`\begin{tikzpicture}
 \draw (0,0) -- (10,0);
 \draw (0,0) -- (0,10);
@@ -4390,7 +4183,6 @@ describe("standalone workbench host boundary", function () {
             .evaluateAll((elements) => elements.map((element) => element.getAttribute("data-source-id")!));
         const newSourceId = async (before: string[]) =>
           (await sourceIds()).find((id) => !before.includes(id))!;
-        // Rendered elements carry their source id; the node statement is path:2.
         const centerOf = async (id: string) => {
           const box = (await frame.locator(`svg [data-source-id="${id}"]`).first().boundingBox())!;
           return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -4401,7 +4193,6 @@ describe("standalone workbench host boundary", function () {
           )!.sourceRef.sourceId;
         const target = frame.locator("[data-snap-target]");
         const targetLabel = async () => target.first().getAttribute("data-snap-target");
-        // The arrow ends on the node's border, so "at the node" means inside its drawn box (frame coordinates, as `ends` reports).
         const onNode = async (point: Point) => {
           const box = (await frame.locator('svg path[data-source-id="path:2"]').first().boundingBox())!;
           const x = point.x + frameBox.x, y = point.y + frameBox.y;
@@ -4418,7 +4209,6 @@ describe("standalone workbench host boundary", function () {
           await input.penUp(to);
         };
 
-        // An arrow end placed on a node is written against the node's name: the mark names the node before commit.
         await chooseShape(frame, input, "Arrow");
         const nodeCenter = await centerOf("path:2");
         await input.penHover(nodeCenter);
@@ -4432,7 +4222,6 @@ describe("standalone workbench host boundary", function () {
         const arrowId = await newSourceId(before);
         await storyScreenshot(page, `attached-arrow-${tablet.name}`);
 
-        // A label placed on a line is a path-attached node: the mark says "On line" before commit.
         await chooseTool(frame, input, "Text");
         await expect(toolbarItem(frame, "Text")).toHaveAttribute("aria-pressed", "true");
         await input.penHover(at(7, 3));
@@ -4449,7 +4238,6 @@ describe("standalone workbench host boundary", function () {
         await expect(frame.locator(`svg [data-source-id="${label}"]`).first()).toBeVisible();
         await storyScreenshot(page, `attached-label-${tablet.name}`);
 
-        // A stroke that starts on a point is written against the point's name.
         await chooseTool(frame, input, "Pen");
         const host = frame.locator('svg [data-source-id="path:4"]').first();
         const start = await strokePoint(page, host, 0);
@@ -4471,8 +4259,6 @@ describe("standalone workbench host boundary", function () {
         const strokeId = await newSourceId(beforeStroke);
         const attached = await source();
 
-        // Moving the node moves the arrow end; the arrow's source keeps the reference; one undo restores all.
-        // A press on the node's text edits the text, so the drag starts on the node's drawn border.
         await chooseTool(frame, input, "Lasso");
         const arrowEndBefore = (await ends(arrowId))[1];
         const grip = await strokePoint(page, frame.locator('svg path[data-source-id="path:2"]').first(), 0.5);
@@ -4490,7 +4276,6 @@ describe("standalone workbench host boundary", function () {
         await expect.poll(source, { message: "One undo did not restore the node move" }).toBe(attached);
         await editorReady(page);
 
-        // Moving the line moves its label.
         await input.touch([at(9, 8)]);
         const labelBefore = await centerOf(label);
         await drag(at(6, 3), at(6, 2));
@@ -4505,7 +4290,6 @@ describe("standalone workbench host boundary", function () {
         await expect.poll(source, { message: "One undo did not restore the line move" }).toBe(attached);
         await editorReady(page);
 
-        // Moving the point under a held finger moves the stroke's start with it.
         await chooseTool(frame, input, "Pen");
         const clear = (await emptyCanvasGesture(frame, [{ x: 0, y: 0 }]))[0];
         const point = await strokePoint(page, host, 0);
@@ -4526,12 +4310,10 @@ describe("standalone workbench host boundary", function () {
         await tap(undo);
         await expect.poll(source, { message: "One undo did not restore the point move" }).toBe(attached);
 
-        // The attachments are authored references, so they survive save and reopen.
         await load(attached);
         await fitDiagram(frame, input);
         const arrowEnd = (await ends(arrowId))[1];
         assert.ok(await onNode(arrowEnd), `After reopening, the arrow end is not at the node: ${JSON.stringify({ arrowEnd })}`);
-        // The reopened figure fits differently, so the line's own midpoint is the reference.
         const [lineStart, lineEnd] = await ends("path:3");
         const lineMiddle = { x: (lineStart.x + lineEnd.x) / 2 + frameBox.x, y: (lineStart.y + lineEnd.y) / 2 + frameBox.y };
         const reopenedLabel = await centerOf(label);
@@ -4576,7 +4358,6 @@ describe("standalone workbench host boundary", function () {
         const clear = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
           Math.min(a.x + a.width, b.x + b.width) <= Math.max(a.x, b.x) ||
           Math.min(a.y + a.height, b.y + b.height) <= Math.max(a.y, b.y);
-        // The corners of the canvas the docked rail leaves free, in fractions of the viewport.
         const sideRail = railBox.height > railBox.width;
         const left = sideRail
           ? (railBox.x + railBox.width - viewport.x) / viewport.width + 0.03
@@ -4593,7 +4374,6 @@ describe("standalone workbench host boundary", function () {
         for (const [index, [fx, fy]] of corners.entries()) {
           await chooseTool(frame, input, "Pen");
           await input.penStroke(waveAcross(viewport, fx, fy, 110));
-          // Each kept stroke stays drawn, so this one is the element numbered by its index once it renders.
           const idsNow = () =>
             frame
               .locator("svg [data-source-id]")
@@ -4615,7 +4395,6 @@ describe("standalone workbench host boundary", function () {
             clear(popup, (await frame.locator("[data-diagram-tools]").boundingBox())!),
             "The curve refinement covers the rail",
           );
-          // Escape closes the refinement and takes no further action: the stroke stays as drawn.
           await page.keyboard.press("Escape");
           await expect(result).toHaveCount(0);
           await expect.poll(async () => (await editorDebug(page)).source, "Escape changed the source").toBe(before);
@@ -4640,7 +4419,6 @@ describe("standalone workbench host boundary", function () {
         const clear = (a: Box, b: Box) =>
           Math.min(a.x + a.width, b.x + b.width) <= Math.max(a.x, b.x) ||
           Math.min(a.y + a.height, b.y + b.height) <= Math.max(a.y, b.y);
-        // The canvas left after cutting each occupant away from the viewport edge it is nearest.
         const freeArea = (occupants: Box[]): Box => {
           let [left, top, right, bottom] = [
             viewport.x,
@@ -4703,7 +4481,6 @@ describe("standalone workbench host boundary", function () {
               [0.5, 0.7],
             ] as const) {
               const label = `${dock} dock${withPanel ? " with Properties" : ""}, stroke at (${fx}, ${fy})`;
-              // The drawn paths; a preview the canvas draws during a refinement has no path: id.
               const ids = () =>
                 frame
                   .locator('svg [data-source-id^="path:"]')
@@ -4719,7 +4496,6 @@ describe("standalone workbench host boundary", function () {
                 .toBe(before.length + 1);
               const added = (await ids()).find((id) => !before.includes(id))!;
               await openSimplify(frame, input, frame.locator(`svg [data-source-id="${added}"]`).first());
-              // Where the pen went, in page coordinates like every box here.
               const xs = points.map((point) => point.x),
                 ys = points.map((point) => point.y);
               const stroke = {
@@ -4777,7 +4553,6 @@ describe("standalone workbench host boundary", function () {
           samples: await frame.getByTestId("freehand-raw-samples").locator("circle").count(),
           anchors: await frame.getByTestId("freehand-fitted-anchors").locator("circle").count(),
         });
-        // The fitted curve the source holds has one anchor more than its Bézier segments.
         const written = async () => (await segments()) - before + 1;
         await expect
           .poll(async () => (await drawn()).anchors === (await written()) && (await written()) > 1, {
@@ -4787,7 +4562,6 @@ describe("standalone workbench host boundary", function () {
         const samples = (await drawn()).samples;
         assert.ok(samples > (await written()), "The canvas shows fewer samples than anchors");
         await storyScreenshot(page, `freehand-samples-${tablet.name}`);
-        // Moving the simplification slider refits the same samples; the canvas follows the new curve.
         const fitted = await written();
         await result.getByRole("slider", { name: "Simplification", exact: true }).fill("1.2");
         await expect
@@ -4839,7 +4613,6 @@ describe("standalone workbench host boundary", function () {
         ]);
         await expect.poll(async () => (await editorDebug(page)).source).not.toMatch(/\(6,0\)/);
         const source = (await editorDebug(page)).source;
-        // The segments that did not touch the deleted point keep their outer control points.
         assert.match(
           source,
           /\(0,0\) \.\. controls \(1,2\)/,
@@ -4867,7 +4640,6 @@ describe("standalone workbench host boundary", function () {
         await input.penStroke(waveAcross(viewport, 0.45, 0.4, 160));
         await expect.poll(async () => (await editorDebug(page)).source).toMatch(/\\draw/);
         await simplifyStroke(frame, input, lastPath(frame));
-        // Start from an empty selection, then tap the simplified path.
         await input.touch([(await emptyCanvasGesture(frame, [{ x: 0, y: 0 }]))[0]]);
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual([]);
         const ids = await frame
@@ -4898,7 +4670,6 @@ describe("standalone workbench host boundary", function () {
         const frame = editorFrame(page);
         const input = await TabletInput.attach(page);
         const viewport = (await frame.locator('[data-canvas-viewport="true"]').boundingBox())!;
-        // A long wavy stroke, so a fit has many anchors to shed.
         const wave = Array.from({ length: 60 }, (_, i) => ({
           x: viewport.x + viewport.width * 0.35 + i * 6,
           y: viewport.y + viewport.height * 0.45 + Math.sin(i / 4) * 30,
@@ -4906,7 +4677,6 @@ describe("standalone workbench host boundary", function () {
         await input.penStroke(wave);
         await expect.poll(async () => (await editorDebug(page)).source).toMatch(/\\draw/);
         await chooseTool(frame, input, "Lasso");
-        // The drawing is the path inside the stroke's envelope scope.
         const ids = await frame
           .locator('svg [data-source-id^="path:"]')
           .evaluateAll((nodes) => [
@@ -4915,12 +4685,10 @@ describe("standalone workbench host boundary", function () {
         const curve = frame.locator(`svg [data-source-id="${ids[ids.length - 1]}"]`).first();
         await input.touch([await strokePoint(page, curve, 0.3)]);
         await expect.poll(async () => (await editorDebug(page)).selection.length).toBe(1);
-        // A tap that lands on an anchor selects that point; the curve's own actions are one tap away.
         const whole = frame.getByRole("button", { name: "Done", exact: true });
         if (await whole.isVisible()) {
           await input.touch([await stableCenter(whole)]);
         }
-        // A drawn stroke is a polyline and a simplified one a Bézier curve; either has one anchor more than segments.
         const anchors = async () =>
           ((await editorDebug(page)).source.match(/\.\.\s+controls\b|--/g) ?? []).length + 1;
         const accepted = (await editorDebug(page)).source;
@@ -4932,7 +4700,6 @@ describe("standalone workbench host boundary", function () {
           ]);
           await expect(refinement).toBeVisible();
         };
-        // Simplify opens the same refinement on the curve, with its first pass previewed.
         await openRefinement();
         await expect(
           refinement.getByRole("slider", { name: "Simplification", exact: true }),
@@ -4941,7 +4708,6 @@ describe("standalone workbench host boundary", function () {
           .poll(anchors, { timeout: 30_000, message: "Simplify previewed no simpler curve" })
           .toBeLessThan(counts[0]);
         counts.push(await anchors());
-        // Simplify again runs another pass on the preview; it is disabled once no pass is simpler.
         const again = refinement.getByRole("button", { name: "Simplify again", exact: true });
         for (let step = 0; step < 8 && (await again.isEnabled()); step++) {
           await input.touch([await stableCenter(again)]);
@@ -4966,7 +4732,6 @@ describe("standalone workbench host boundary", function () {
           counts[counts.length - 1] >= 2,
           `Simplification collapsed the curve: ${counts.join(" → ")}`,
         );
-        // Cancel returns the curve to the state before Simplify.
         await input.touch([
           await stableCenter(refinement.getByRole("button", { name: "Cancel", exact: true })),
         ]);
@@ -4976,7 +4741,6 @@ describe("standalone workbench host boundary", function () {
             message: "Cancel left the simplified preview",
           })
           .toBe(accepted);
-        // Accept commits the preview as one step that one Undo reverses.
         await openRefinement();
         await expect.poll(anchors, { timeout: 30_000 }).toBeLessThan(counts[0]);
         const previewed = await anchors();
@@ -4991,7 +4755,6 @@ describe("standalone workbench host boundary", function () {
             message: "One Undo did not reverse the accepted simplification",
           })
           .toBe(accepted);
-        // The stroke kept its recorded original, so the refinement of a simplified curve offers it.
         await expect.poll(async () => (await editorDebug(page)).selection.length).toBe(1);
         await openRefinement();
         await input.touch([
@@ -5133,7 +4896,6 @@ describe("standalone workbench host boundary", function () {
 \draw (7,2) -- (9,2);
 \end{tikzpicture}`;
         await expect.poll(source, { message: "The tap did not fill the rectangle" }).toBe(filled);
-        // The fill is a committed mark: it stays when the pen leaves and when another tool is chosen.
         const viewport = (await frame.locator('[data-canvas-viewport="true"]').boundingBox())!;
         await input.penHover({ x: viewport.x + viewport.width - 30, y: viewport.y + viewport.height - 30 });
         await chooseTool(frame, input, "Lasso");
@@ -5143,7 +4905,6 @@ describe("standalone workbench host boundary", function () {
         await expect.poll(source).toBe(authored);
         await tap(documentHistory("Redo"));
         await expect.poll(source).toBe(filled);
-        // A pen that hovers first shows the fill as a preview; its tap then commits the same single step.
         await tap(documentHistory("Undo"));
         await expect.poll(source).toBe(authored);
         await chooseTool(frame, input, "Fill");
@@ -5172,7 +4933,6 @@ describe("standalone workbench host boundary", function () {
         const tap = async (locator: Locator) => {
           await input.touch([await stableCenter(locator)]);
         };
-        // The colours of the active collection, as Settings saved them.
         const activeColors = async () => {
           const response = await page.request.get(`${url}api/preferences`);
           assert.equal(response.status(), 200);
@@ -5192,7 +4952,6 @@ describe("standalone workbench host boundary", function () {
         const collection = dialog.getByLabel("Collection", { exact: true });
         const names = () => collection.locator("option").allInnerTexts();
         assert.deepEqual(await names(), ["Default"]);
-        // A new collection starts from the current colours and becomes the active one.
         await tap(dialog.getByRole("button", { name: "New collection" }));
         await dialog.getByLabel("Collection name", { exact: true }).fill("Roots");
         assert.deepEqual(await names(), ["Default", "Roots"]);
@@ -5201,12 +4960,10 @@ describe("standalone workbench host boundary", function () {
         const original = (await activeColors())!;
         await tap(dialog.getByRole("button", { name: "Remove" }).first());
         await expect.poll(activeColors).toEqual(original.slice(1));
-        // Switching collections switches the active colours.
         await collection.selectOption({ label: "Default" });
         await expect.poll(activeColors).toEqual(original);
         await collection.selectOption({ label: "Roots" });
         await expect.poll(activeColors).toEqual(original.slice(1));
-        // Collections and the active choice survive a reload.
         const rootsId = await collection.inputValue();
         await expect.poll(async () => {
           const response = await page.request.get(`${url}api/preferences`);
@@ -5227,7 +4984,6 @@ describe("standalone workbench host boundary", function () {
         dialog = await openColors();
         assert.deepEqual(await names(), ["Default", "Roots"]);
         assert.equal(await collection.locator("option:checked").innerText(), "Roots");
-        // Deleting asks first, then returns to the remaining collection.
         await tap(dialog.getByRole("button", { name: "Delete collection" }));
         assert.deepEqual(await names(), ["Default", "Roots"], "Deleted without confirmation");
         await tap(dialog.getByRole("button", { name: "Delete Roots" }));
@@ -5331,7 +5087,6 @@ describe("standalone workbench host boundary", function () {
         const input = await TabletInput.attach(page);
         await fitDiagram(frame, input);
         const panel = frame.getByRole("complementary", { name: "Properties", exact: true });
-        // Figure coordinates are bare numbers in TikZ, so no unit word follows them.
         const unitWord = /\d\s*(cm|px)\b|\((cm|px|units)\)|\bunits\b/;
         await chooseTool(frame, input, "Lasso");
         await input.touch([await strokePoint(page, line, 0.5)]);
@@ -5343,7 +5098,6 @@ describe("standalone workbench host boundary", function () {
         await expect(panel.getByText("X shift", { exact: true })).toBeVisible();
         const lineText = await panel.innerText();
         assert.doesNotMatch(lineText, unitWord, `Line inspector: ${lineText.match(unitWord)?.[0]}`);
-        // A shift of two figure coordinates is two centimetres in the default frame.
         const xshift = panel
           .locator('[class*="compactNumberField"]', { hasText: "X shift" })
           .locator("input");
@@ -5355,7 +5109,6 @@ describe("standalone workbench host boundary", function () {
         await expect(panel.getByText("Step", { exact: false }).first()).toBeVisible();
         const gridText = await panel.innerText();
         assert.doesNotMatch(gridText, unitWord, `Grid inspector: ${gridText.match(unitWord)?.[0]}`);
-        // In portrait the panel lies over the line; close it before reaching for the line.
         await input.touch([
           await stableCenter(frame.getByRole("button", { name: "Close properties", exact: true })),
         ]);
@@ -5414,10 +5167,6 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  /**
-   * The page point of figure coordinates (x, y), read from the authored axes
-   * `path:0` = (0,0) -- (10,0) and `path:1` = (0,0) -- (0,10).
-   */
   async function figureAxes(frame: FrameLocator): Promise<(x: number, y: number) => Point> {
     const frameBox = await layoutBox(page.locator('iframe[title="TikZ visual editor"]'));
     const ends = async (id: string) =>
@@ -5455,7 +5204,6 @@ describe("standalone workbench host boundary", function () {
         const box = { x: area.left, y: area.top, width: area.right - area.left, height: area.bottom - area.top };
         const preview = frame.locator('[data-tool-preview="freehand"]');
         const draws = async () => ((await editorDebug(page)).source.match(/\\draw/g) ?? []).length;
-        /** Draws a wave with the pen; returns the width of its mark in screen pixels, read before the pen lifts. */
         const stroke = async (fy: number): Promise<number> => {
           const points = waveAcross(box, 0.3, fy, 120);
           await input.penDown(points[0]);
@@ -5481,7 +5229,6 @@ describe("standalone workbench host boundary", function () {
         await expect
           .poll(draws, { message: "The stroke added no path to the source" })
           .toBeGreaterThan(before);
-        // A second tap on the active Pen opens its Active Tool Menu; a further tap closes it.
         await input.touch([await stableCenter(pen)]);
         const menu = activeToolMenu(frame);
         await expect(menu).toBeVisible();
@@ -5521,10 +5268,8 @@ describe("standalone workbench host boundary", function () {
         await expect(pen).toHaveAttribute("aria-pressed", "true");
         const area = await canvasFreeArea(frame);
         const preview = frame.locator('[data-tool-preview="freehand"]');
-        // A stroke's colour `{rgb,255:red,0;…}` holds semicolons, so a statement is its whole line.
         const statements = async () =>
           Array.from((await editorDebug(page)).source.matchAll(/^[ \t]*\\draw.*$/gm), (match) => match[0].trim());
-        /** Draws a zigzag with the pen; returns the mark's dash pattern and opacity, read before the pen lifts, and the statement it wrote. */
         const zigzag = async (fy: number) => {
           const y = area.top + fy * (area.bottom - area.top);
           const points = Array.from({ length: 41 }, (_, i) => ({
@@ -5554,7 +5299,6 @@ describe("standalone workbench host boundary", function () {
           const written = (await statements()).find((statement) => !before.includes(statement))!;
           return { shown, written };
         };
-        /** The summed second differences of a statement's written y coordinates, in points. */
         const roughness = (statement: string) => {
           const ys = Array.from(statement.matchAll(/\([-\d.e]+pt,([-\d.e]+)pt\)/g), (match) => Number(match[1]));
           return ys.slice(1, -1).reduce((sum, y, i) => sum + Math.abs(ys[i] - 2 * y + ys[i + 2]), 0);
@@ -5569,6 +5313,14 @@ describe("standalone workbench host boundary", function () {
         await menu.getByRole("listbox", { name: "Line style" }).getByRole("option", { name: "Dashed", exact: true }).click();
         await menu.getByRole("slider", { name: "Opacity", exact: true }).fill("0.5");
         await menu.getByRole("slider", { name: "Smoothing", exact: true }).fill("1");
+        await expect(
+          menu.getByText("1.00", { exact: true }),
+          "Smoothing is not shown as a fraction from 0 to 1",
+        ).toBeVisible();
+        await expect(
+          menu.getByText("1.00 cm", { exact: true }),
+          "Smoothing is wrongly stated in centimetres; it is a fraction from 0 to 1",
+        ).toHaveCount(0);
         await input.touch([await stableCenter(pen)]);
         await expect(menu).toHaveCount(0);
 
@@ -5584,6 +5336,164 @@ describe("standalone workbench host boundary", function () {
         assert.ok(
           (await statements()).includes(plain.written),
           "Options chosen after a stroke changed that earlier stroke",
+        );
+      },
+    );
+  }
+
+  for (const tablet of TABLET_VIEWPORTS) {
+    story(
+      { viewport: tablet },
+      `Simplification in cm and Keep original stroke in the Pen's Active Tool Menu apply to each stroke as it is drawn, in ${tablet.name}`,
+      async function () {
+        await editorReady(page);
+        const frame = editorFrame(page);
+        const input = await TabletInput.attach(page);
+        const pen = toolbarItem(frame, "Pen");
+        const menu = activeToolMenu(frame);
+        const tap = async (locator: Locator) => input.touch([await stableCenter(locator)]);
+        await chooseTool(frame, input, "Lasso");
+        await expect(pen, "The Pen was already active").toHaveAttribute("aria-pressed", "false");
+        await tap(pen);
+        await expect(pen).toHaveAttribute("aria-pressed", "true");
+        await tap(pen);
+        await expect(menu).toBeVisible();
+        const simplification = menu.getByRole("slider", { name: "Simplification", exact: true });
+        const keepOriginal = menu.getByRole("checkbox", { name: "Keep original stroke", exact: true });
+        await expect(simplification, "The Pen has no Simplification option").toBeVisible();
+        await expect(keepOriginal, "The Pen has no Keep original stroke option").toBeVisible();
+        await expect(keepOriginal, "Original strokes are not kept by default").toBeChecked();
+        await simplification.fill("0.5");
+        await expect(menu.getByText("0.50 cm", { exact: true })).toBeVisible();
+        await tap(pen);
+        await expect(menu).toHaveCount(0);
+        const setSimplification = async (value: string) => {
+          await tap(pen);
+          await expect(menu).toBeVisible();
+          await menu.getByRole("slider", { name: "Simplification", exact: true }).fill(value);
+          await tap(pen);
+          await expect(menu).toHaveCount(0);
+        };
+
+        const area = await canvasFreeArea(frame);
+        const statements = async () =>
+          Array.from((await editorDebug(page)).source.matchAll(/^[ \t]*\\draw.*$/gm), (match) => match[0].trim());
+        const draw = async (fy: number, baseline: number) => {
+          const y = area.top + fy * (area.bottom - area.top);
+          const points = Array.from({ length: 41 }, (_, i) => ({
+            x: area.left + 0.2 * (area.right - area.left) + i * 0.015 * (area.right - area.left),
+            y: y + (i % 2 === 0 ? -8 : 8),
+          }));
+          await input.penStroke(points);
+          await expect.poll(async () => (await statements()).length, { message: "The stroke added no draw statement" }).toBe(baseline + 1);
+          return (await statements()).find((statement) => !baselineStatements.includes(statement))!;
+        };
+        let baselineStatements = await statements();
+        const simple = await draw(0.25, baselineStatements.length);
+        const simplePoints = drawCoordinates(simple).length;
+        await setSimplification("0");
+        baselineStatements = await statements();
+        const unsimplified = await draw(0.6, baselineStatements.length);
+        const unsimplifiedPoints = drawCoordinates(unsimplified).length;
+        assert.ok(
+          simplePoints < unsimplifiedPoints,
+          `Simplification did not reduce the stroke: ${simplePoints} against ${unsimplifiedPoints} points`,
+        );
+        const records = async () => ((await editorDebug(page)).source.match(/% workbench-ink:/g) ?? []).length;
+        assert.equal(await records(), 2, "The kept strokes lost their original records");
+
+        await tap(pen);
+        await expect(menu).toBeVisible();
+        await keepOriginal.uncheck();
+        await tap(pen);
+        await expect(menu).toHaveCount(0);
+        baselineStatements = await statements();
+        await draw(0.8, baselineStatements.length);
+        assert.equal(await records(), 2, "The new stroke kept an original after Keep original stroke was cleared");
+      },
+    );
+  }
+
+  for (const tablet of TABLET_VIEWPORTS) {
+    story(
+      { viewport: tablet },
+      `the Pen's Simplification and Keep original stroke survive a restart and apply to the next stroke, in ${tablet.name}`,
+      async function () {
+        await editorReady(page);
+        let frame = editorFrame(page);
+        let input = await TabletInput.attach(page);
+        let menu = activeToolMenu(frame);
+        const tap = async (target: Locator) => input.touch([await stableCenter(target)]);
+        const simplification = () => menu.getByRole("slider", { name: "Simplification", exact: true });
+        const keepOriginal = () => menu.getByRole("checkbox", { name: "Keep original stroke", exact: true });
+        const statements = async () =>
+          Array.from((await editorDebug(page)).source.matchAll(/^[ \t]*\\draw.*$/gm), (match) => match[0].trim());
+        const markerCount = async () => ((await editorDebug(page)).source.match(/% workbench-ink:/g) ?? []).length;
+        const strokePoints = (area: { left: number; top: number; right: number; bottom: number }) =>
+          Array.from({ length: 41 }, (_, i) => ({
+            x: area.left + 0.2 * (area.right - area.left) + i * 0.015 * (area.right - area.left),
+            y: area.top + 0.4 * (area.bottom - area.top) + (i % 2 === 0 ? -8 : 8),
+          }));
+
+        await chooseTool(frame, input, "Pen");
+        await tap(toolbarItem(frame, "Pen"));
+        await expect(menu).toBeVisible();
+        await simplification().fill("0");
+        await tap(toolbarItem(frame, "Pen"));
+        await expect(menu).toHaveCount(0);
+        const unsimplifiedPoints = strokePoints(await canvasFreeArea(frame));
+        await input.penStroke(unsimplifiedPoints);
+        await expect.poll(async () => (await statements()).length, { message: "The baseline stroke added no draw statement" }).toBe(1);
+        const unsimplifiedDrawn = drawCoordinates((await statements())[0]).length;
+        assert.ok(unsimplifiedDrawn > 2, `The baseline stroke is already simplified: ${unsimplifiedDrawn} points`);
+
+        await tap(toolbarItem(frame, "Pen"));
+        await expect(menu).toBeVisible();
+        await simplification().fill("2");
+        await keepOriginal().uncheck();
+        await expect(simplification(), "The Simplification did not take its nondefault value").toHaveValue("2");
+        await expect(keepOriginal(), "Keep original stroke did not clear").not.toBeChecked();
+        await tap(toolbarItem(frame, "Pen"));
+        await expect(menu).toHaveCount(0);
+
+        const configHome = workbench.configHome;
+        await workbench.stop();
+        workbench = await startWorkbench(process.env, configHome);
+        url = workbench.url;
+        await page.goto(url);
+        await editorReady(page);
+        frame = editorFrame(page);
+        input = await TabletInput.attach(page);
+        menu = activeToolMenu(frame);
+
+        await chooseTool(frame, input, "Pen");
+        await tap(toolbarItem(frame, "Pen"));
+        await expect(menu, "The Pen's options did not open after the restart").toBeVisible();
+        await expect(
+          menu.getByRole("slider", { name: "Simplification", exact: true }),
+          "The Pen's Simplification did not survive the restart",
+        ).toHaveValue("2");
+        await expect(
+          menu.getByRole("checkbox", { name: "Keep original stroke", exact: true }),
+          "Keep original stroke did not survive the restart",
+        ).not.toBeChecked();
+        await tap(toolbarItem(frame, "Pen"));
+        await expect(menu).toHaveCount(0);
+
+        const markersBefore = await markerCount();
+        const drawsBefore = (await statements()).length;
+        const points = strokePoints(await canvasFreeArea(frame));
+        await input.penStroke(points);
+        await expect.poll(async () => (await statements()).length, { message: "The stroke added no draw statement" }).toBe(drawsBefore + 1);
+        const drawn = drawCoordinates((await statements()).at(-1)!).length;
+        assert.ok(
+          drawn < unsimplifiedDrawn,
+          `The persisted Simplification did not reduce the next stroke: ${drawn} points against ${unsimplifiedDrawn} unsimplified`,
+        );
+        assert.equal(
+          await markerCount(),
+          markersBefore,
+          "The next stroke kept an original after Keep original stroke was cleared before the restart",
         );
       },
     );
@@ -5617,7 +5527,6 @@ describe("standalone workbench host boundary", function () {
             .toBe(before.length + 1);
           return (await statements()).find((statement) => !before.includes(statement))!;
         };
-        // The Pen's presets are xcolor expressions: black, blue, red (FR-020, FR-022, Principle I).
         const black = await stroke(0.2);
         assert.doesNotMatch(black, /rgb|draw=/, `The black preset writes a colour: ${black}`);
 
@@ -5667,8 +5576,6 @@ describe("standalone workbench host boundary", function () {
         const middleOf = (id: string) =>
           strokePoint(page, frame.locator(`svg [data-source-id="${id}"]`).first(), 0.5);
         const [left, right] = [await middleOf("path:0"), await middleOf("path:2")];
-        // The sweep crosses the left and middle lines and ends 20 px short of the right one:
-        // inside the reach of a 60 px eraser (30 px radius), outside the default 20 px eraser's.
         const from = left.x - 20,
           to = right.x - 20;
         await input.penStroke(
@@ -5696,7 +5603,6 @@ describe("standalone workbench host boundary", function () {
         const shapes = toolbarItem(frame, "Shapes");
         const menu = activeToolMenu(frame);
         await input.touch([await stableCenter(shapes)]);
-        // Choosing a construction closes the menu; a second tap on Shapes opens it with that construction's numbers.
         const choose = async (construction: string) => {
           await input.touch([await stableCenter(shapes)]);
           await expect(menu).toBeVisible();
@@ -5729,7 +5635,6 @@ describe("standalone workbench host boundary", function () {
           .poll(source, { message: "The arc entered by centre, radius, and angles is not in the source" })
           .toMatch(/\\draw \(2,0\) arc\[start angle=\{?0\}?, end angle=\{?90\}?, radius=\{?2(cm)?\}?\];/);
 
-        // The arc through three points runs from the first point through the second to the third.
         await choose("Arc through three points");
         assert.deepEqual(await fields(), ["Point 1 X", "Point 1 Y", "Point 2 X", "Point 2 Y", "Point 3 X", "Point 3 Y"]);
         await enter(
@@ -5762,7 +5667,6 @@ describe("standalone workbench host boundary", function () {
         const middleOf = (id: string) =>
           strokePoint(page, frame.locator(`svg [data-source-id="${id}"]`).first(), 0.5);
         const [left, middle, right] = [await middleOf("path:0"), await middleOf("path:1"), await middleOf("path:2")];
-        // One sweep along y = 0 crosses the left and middle lines and stops short of the right one.
         const from = left.x - 20,
           to = (middle.x + right.x) / 2;
         await input.penStroke(
@@ -5890,9 +5794,6 @@ describe("standalone workbench host boundary", function () {
       { viewport: tablet },
       `each menu of the document bar opens under its own button and holds its commands, in ${tablet.name}`,
       async function () {
-        // The lists of File, Export, and More opened at the trailing end of the bar, away from their
-        // buttons (audit, "File, Export, and other menus are not attached to their buttons"; FR-002).
-        // The document bar holds the title menu, Share and Export, and More (contracts/surfaces.md).
         await editorReady(page);
         const input = await TabletInput.attach(page);
         const names = (list: Locator) => list.getByRole("menuitem").allInnerTexts();
@@ -5930,17 +5831,14 @@ describe("standalone workbench host boundary", function () {
             assert.ok(box.height >= 44, `A command of ${key} is ${box.height} px high`);
           }
           await storyScreenshot(page, `document-bar-menu-${key}-${tablet.name}`);
-          // A second tap on the button closes the list.
           await input.touch([await stableCenter(menu.button)]);
           await expect(menu.list, `A second tap on the button of ${key} did not close its list`).toHaveCount(0);
           await expect(menu.button).toHaveAttribute("aria-expanded", "false");
         }
-        // Opening one menu closes the other.
         await input.touch([await stableCenter(barMenu("title").button)]);
         await input.touch([await stableCenter(barMenu("more").button)]);
         await expect(barMenu("more").list).toBeVisible();
         await expect(barMenu("title").list, "The title menu stayed open beside More").toHaveCount(0);
-        // A choice closes the list.
         await input.touch([await stableCenter(barMenuItem("Settings…"))]);
         await expect(barMenu("more").list, "The choice left More open").toHaveCount(0);
         await expect(settingsDialog()).toBeVisible();
@@ -5952,8 +5850,6 @@ describe("standalone workbench host boundary", function () {
     { viewport: { width: 800, height: 1024 } },
     "the canvas keeps its place while the status line changes, and the document bar is one row, at window widths from 560 to 800 px",
     async function () {
-      // Development diagnostics run 43821818615, 768 px wide: the bar held "Saving recovery…" in one row and
-      // "Recovery saved · not saved as file" in two, so the canvas moved 40 px under the pen after each stroke.
       await editorReady(page);
       const frame = editorFrame(page);
       const input = await TabletInput.attach(page);
@@ -5975,7 +5871,6 @@ describe("standalone workbench host boundary", function () {
       for (const [index, width] of widths.entries()) {
         await page.setViewportSize({ width, height: 1024 });
         await oneRow(width);
-        // Each change of the bar records the status line and the top of the canvas.
         await page.evaluate(`(() => {
           const seen = { tops: new Set(), texts: new Set() };
           const canvas = document.querySelector('iframe[title="TikZ visual editor"]');
@@ -6033,7 +5928,6 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  /** A figure with two axes from the origin to 10, three objects, and empty canvas round them. */
   const axesFigure = String.raw`\begin{tikzpicture}
 \draw (0,0) -- (10,0);
 \draw (0,0) -- (0,10);
@@ -6043,7 +5937,6 @@ describe("standalone workbench host boundary", function () {
 \path[use as bounding box] (-2,-2) rectangle (12,12);
 \end{tikzpicture}`;
 
-  /** The first of `points` that is at least 80 px outside the open `menu`. */
   async function pointOutside(menu: Locator, points: Point[]): Promise<Point> {
     const box = await layoutBox(menu);
     const clear = 80;
@@ -6077,17 +5970,14 @@ describe("standalone workbench host boundary", function () {
         await expect(menu).toBeVisible();
         await input.penStroke([await pointOutside(menu, empty)]);
         await expect(menu, "A tap on the canvas did not close the menu").toHaveCount(0);
-        // The tap's own effect is complete before the next tap opens the menu again.
         await input.touch([await stableCenter(toolbarItem(frame, "Shapes"))]);
         await expect(menu).toBeVisible();
         expect(await paths(), "The tap that closed the menu also placed an object").toBe(5);
         await input.touch([await stableCenter(toolbarItem(frame, "Shapes"))]);
         await expect(menu).toHaveCount(0);
-        // With no menu open the same press draws.
         const from = at(8, 9);
         await input.penStroke(Array.from({ length: 8 }, (_, i) => ({ x: from.x + i * 12, y: from.y })));
         await expect.poll(paths, { message: "A drag with Shapes drew nothing" }).toBe(6);
-        // Ink marks on contact: the stroke that closes the Pen's menu is drawn.
         await chooseTool(frame, input, "Pen");
         await input.touch([await stableCenter(toolbarItem(frame, "Pen"))]);
         await expect(menu).toBeVisible();
@@ -6120,22 +6010,18 @@ describe("standalone workbench host boundary", function () {
         await expect.poll(selection, { message: "A tap did not select the line" }).toEqual(["path:4"]);
         await input.touch([await stableCenter(lasso)]);
         await expect(menu).toBeVisible();
-        // The selection strip sits above the line; these points are below it.
         const empty = [at(10, -1), at(-1, -1), at(11, 2)];
         await input.penStroke([await pointOutside(menu, empty)]);
         await expect(menu, "A tap on the canvas did not close the menu").toHaveCount(0);
-        // The tap's own effect is complete before the next tap opens the menu again.
         await input.touch([await stableCenter(lasso)]);
         await expect(menu).toBeVisible();
         expect(await selection(), "The tap that closed the menu also cleared the selection").toEqual(["path:4"]);
-        // A press on the selection strip is a press outside the menu.
         const more = frame.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "More", exact: true });
         await input.touch([await stableCenter(more)]);
         await expect(menu, "A press on the selection strip did not close the menu").toHaveCount(0);
         await expect(more).toHaveAttribute("aria-expanded", "true");
         await input.touch([await stableCenter(more)]);
         await expect(more).toHaveAttribute("aria-expanded", "false");
-        // With no menu open the same tap clears the selection.
         await input.penStroke([empty[0]]);
         await expect.poll(selection, { message: "A tap on empty canvas kept the selection" }).toEqual([]);
       },
@@ -6158,7 +6044,6 @@ describe("standalone workbench host boundary", function () {
         const toolMenu = activeToolMenu(frame);
         const menu = frame.getByRole("menu").first();
         const selection = async () => [...(await editorDebug(page)).selection].sort();
-        // The selection strip sits above the line; these points are below it.
         const empty = [at(10, -1), at(-1, -1), at(11, 2)];
         const contacts: [string, (point: Point) => Promise<void>][] = [
           ["pen", (point) => input.penStroke([point])],
@@ -6173,7 +6058,6 @@ describe("standalone workbench host boundary", function () {
           await expect(menu, "A long press on the selected line opened no context menu").toBeVisible();
           await press(await pointOutside(menu, empty));
           await expect(menu, `A ${contact} press on the canvas did not close the context menu`).toHaveCount(0);
-          // The press's own effect is complete before the next tap opens the Lasso's menu.
           await input.touch([await stableCenter(lasso)]);
           await expect(toolMenu).toBeVisible();
           expect(await selection(), `The ${contact} press that closed the context menu also changed the selection`).toEqual([
@@ -6182,7 +6066,6 @@ describe("standalone workbench host boundary", function () {
           await input.touch([await stableCenter(lasso)]);
           await expect(toolMenu).toHaveCount(0);
         }
-        // With no menu open the same tap clears the selection.
         await input.penStroke([empty[0]]);
         await expect.poll(selection, { message: "A tap on empty canvas kept the selection" }).toEqual([]);
       },
@@ -6224,7 +6107,6 @@ describe("standalone workbench host boundary", function () {
               await press(point);
               await expect(shellMenu.list, `A ${contact} press on the canvas did not close ${name}`).toHaveCount(0);
             });
-            // The press's own effect is complete before the next tap opens the Shapes menu.
             await input.touch([await stableCenter(shapes)]);
             await expect(toolMenu).toBeVisible();
             expect(await paths(), `The ${contact} press that closed ${name} also placed an object`).toBe(5);
@@ -6237,7 +6119,6 @@ describe("standalone workbench host boundary", function () {
             await expect(shellMenu.list, `Escape did not close ${name}`).toHaveCount(0);
           });
         }
-        // With no menu open the same press draws.
         const from = at(8, 9);
         await input.penStroke(Array.from({ length: 8 }, (_, i) => ({ x: from.x + i * 12, y: from.y })));
         await expect.poll(paths, { message: "A drag with Shapes drew nothing" }).toBe(6);
@@ -6270,13 +6151,11 @@ describe("standalone workbench host boundary", function () {
         await input.touch([await stableCenter(documentPanelButton("Properties"))]);
         const properties = sidePanel(frame, "Properties");
         await expect(properties).toBeVisible();
-        // The canvas moves when Properties opens, so the figure is located after that.
         const at = await figureAxes(frame);
         const inside = (box: { x: number; y: number; width: number; height: number }, point: Point) =>
           point.x > box.x && point.x < box.x + box.width && point.y > box.y && point.y < box.y + box.height;
         const canvas = await layoutBox(frame.locator('[data-canvas-viewport="true"]'));
         const panel = await layoutBox(properties);
-        // Empty points of the figure that the canvas shows and Properties does not cover.
         const empty = [at(-1, -1), at(10, -1), at(-1, 9), at(11, 2), at(9, 9), at(9, 6), at(11, 11), at(4, 1.5)].filter(
           (point) => inside(canvas, point) && !inside(panel, point),
         );
@@ -6298,7 +6177,6 @@ describe("standalone workbench host boundary", function () {
             await expect(popup, `A tap on its field did not open ${name}`).toBeVisible();
             await press(await pointOutside(popup, empty));
             await expect(popup, `A ${contact} press on the canvas did not close ${name}`).toHaveCount(0);
-            // The press's own effect is complete before the next tap opens the Lasso's menu.
             await input.touch([await stableCenter(lasso)]);
             await expect(toolMenu).toBeVisible();
             expect(await selection(), `The ${contact} press that closed ${name} also changed the selection`).toEqual([
@@ -6308,7 +6186,6 @@ describe("standalone workbench host boundary", function () {
             await expect(toolMenu).toHaveCount(0);
           }
         }
-        // With no popup open the same tap clears the selection.
         await input.penStroke([empty[0]]);
         await expect.poll(selection, { message: "A tap on empty canvas kept the selection" }).toEqual([]);
       },
@@ -6344,7 +6221,6 @@ describe("standalone workbench host boundary", function () {
       await barMenuItem("New tikzcd").click();
       const quiver = page.locator('iframe[title="Quiver diagram editor"]');
       await expect(quiver).toBeVisible({ timeout: 30_000 });
-      // A press on an empty cell of Quiver shows the focus point there; a second press on it makes a vertex.
       const focusPoint = page.frameLocator('iframe[title="Quiver diagram editor"]').locator(".focus-point");
       await expect(focusPoint).not.toHaveClass(/revealed/);
       await file.button.click();
@@ -6356,7 +6232,6 @@ describe("standalone workbench host boundary", function () {
       await expect(focusPoint, "The press that closed File also showed Quiver's focus point").not.toHaveClass(
         /revealed/,
       );
-      // With no menu open, the same press shows the focus point: the press above was on an empty cell.
       await page.mouse.click(cell.x, cell.y);
       await expect(focusPoint, "A press on an empty cell did not show Quiver's focus point").toHaveClass(/revealed/);
     },
@@ -6406,11 +6281,9 @@ describe("standalone workbench host boundary", function () {
       await expect(frame.getByTestId("canvas-text-edit-textarea"), "The new text is not in edit").toBeFocused();
       await page.keyboard.type("x+y");
       await page.keyboard.press("Escape");
-      // The source states no colour for the stroke or for the text: both have the default colour.
       await expect.poll(source).toMatch(/\\node at \([^)]*\) \{x\+y\};/);
       expect(await source(), "The stroke states a colour").toMatch(/\\draw \(/);
       const glyph = frame.locator('svg [data-text-renderer="mathjax"] path').first();
-      // The stroke is the one drawn path that has a source identifier; the glyphs of the text have none.
       const stroke = frame.locator("svg path[data-source-id]").first();
       const lineColour = await stroke.evaluate((path) => getComputedStyle(path).stroke);
       expect(lineColour, "The line in the default colour is not light on the dark canvas").toBe("rgb(238, 238, 238)");
@@ -6434,7 +6307,6 @@ describe("standalone workbench host boundary", function () {
         const source = async () => (await editorDebug(page)).source;
         const canvas = await layoutBox(frame.locator('[data-canvas-viewport="true"]'));
         const at = (x: number, y: number) => ({ x: canvas.x + canvas.width * x, y: canvas.y + canvas.height * y });
-        // A person types when the text box shows; keys sent before it has the keyboard do not reach it.
         const textBox = frame.getByTestId("canvas-text-edit-textarea");
         await chooseTool(frame, input, "Text");
         await input.penStroke([at(0.3, 0.3)]);
@@ -6445,7 +6317,6 @@ describe("standalone workbench host boundary", function () {
           .poll(source, { message: "The keys typed after the tap did not become the text" })
           .toMatch(/\{x\+y\};/);
         expect(await source(), "The text has a border or another option").toMatch(/\\node at \([^)]*\) \{x\+y\};/);
-        // The tool's colour is the colour of the next text; a tap elsewhere ends the first text and starts the next.
         await input.touch([await stableCenter(toolbarItem(frame, "Colour 2: blue"))]);
         await input.penStroke([at(0.6, 0.6)]);
         await expect.poll(source, { message: "The second tap placed no text" }).toMatch(/\{node\};/);
@@ -6454,17 +6325,14 @@ describe("standalone workbench host boundary", function () {
         await expect
           .poll(source, { message: "The second tap did not start a second text in the tool's colour" })
           .toMatch(/\\node\[text=blue\] at \([^)]*\) \{z\};/);
-        // The first text was selected when the colour was tapped, so it took the colour, as text (FR-021).
         expect(await source(), "The first text is not the typed text in the tapped colour, without a border").toMatch(
           /\\node\[text=blue\] at \([^)]*\) \{x\+y\};/,
         );
-        // Text placed on a line is a label of that line; it is in edit and in the Text tool's colour as well.
         await chooseShape(frame, input, "Line");
         const [from, to] = [at(0.3, 0.75), at(0.6, 0.75)];
         await input.penStroke([from, { x: (from.x + to.x) / 2, y: from.y }, to]);
         await expect.poll(source, { message: "The line was not drawn" }).toMatch(/\\draw \([^)]*\) -- \([^)]*\);/);
         await chooseTool(frame, input, "Text");
-        // The tap is on the line as it is drawn: the lattice moved the line from the pen's path.
         await input.penStroke([await strokePoint(page, lastPath(frame), 0.5)]);
         await expect.poll(source, { message: "The tap on the line placed no label" }).toMatch(/ node\[/);
         await expect(textBox, "The label is not in edit").toBeFocused();
@@ -6491,7 +6359,6 @@ describe("standalone workbench host boundary", function () {
         const texts = async () => ((await source()).match(/\{[^{}]*\};/g) ?? []).join(" ");
         const textBox = frame.getByTestId("canvas-text-edit-textarea");
         await chooseTool(frame, input, "Text");
-        // Escape with no key typed, for a text on empty canvas and for a label on a line.
         for (const [name, point] of [
           ["text", at(9, 9)],
           ["label on a line", at(5, 0)],
@@ -6503,7 +6370,6 @@ describe("standalone workbench host boundary", function () {
             .poll(source, { message: `The ${name} that got no key stayed in the diagram after Escape` })
             .toBe(axesFigure);
         }
-        // A tap elsewhere moves the text that got no key; the keys typed next go to the new place only.
         await input.penStroke([at(9, 9)]);
         await expect(textBox, "The new text is not in edit").toBeFocused();
         await input.penStroke([at(9, 6)]);
@@ -6514,14 +6380,12 @@ describe("standalone workbench host boundary", function () {
         await page.keyboard.type("z");
         await expect.poll(texts, { message: "The typed key did not become the one text" }).toBe("{z};");
         const typed = await source();
-        // The typed text is one step of the history; the placements that got no key are no step.
         await input.touch([await stableCenter(documentHistory("Undo"))]);
         await expect
           .poll(source, { message: "One Undo after a typed text did not remove the text" })
           .toBe(axesFigure);
         await input.touch([await stableCenter(documentHistory("Redo"))]);
         await expect.poll(source, { message: "Redo did not bring the typed text back" }).toBe(typed);
-        // A change of tool with no key typed.
         await chooseTool(frame, input, "Text");
         await input.penStroke([at(3, 9)]);
         await expect(textBox, "The new text is not in edit").toBeFocused();
@@ -6549,14 +6413,12 @@ describe("standalone workbench host boundary", function () {
         const source = async () => (await editorDebug(page)).source;
         const textBox = frame.getByTestId("canvas-text-edit-textarea");
         await chooseTool(frame, input, "Text");
-        // A first text is one step of the history: a later step that changes nothing shows at Undo.
         await input.penStroke([at(9, 9)]);
         await expect(textBox, "The first text is not in edit").toBeFocused();
         await page.keyboard.type("a");
         await expect.poll(source, { message: "The typed key did not become the first text" }).toMatch(/\{a\};/);
         await page.keyboard.press("Escape");
         const withFirst = await source();
-        // A new text: typed, emptied, ended. A space alone shows nothing.
         await input.penStroke([at(9, 6)]);
         await expect(textBox, "The new text is not in edit").toBeFocused();
         await page.keyboard.type("z");
@@ -6567,7 +6429,6 @@ describe("standalone workbench host boundary", function () {
         await expect
           .poll(source, { message: "The new text whose characters were all deleted stayed in the diagram" })
           .toBe(withFirst);
-        // A new text that is emptied, and whose edit a tap elsewhere ends: the tap places the next text.
         await input.penStroke([at(9, 3)]);
         await expect(textBox, "The text to empty is not in edit").toBeFocused();
         await page.keyboard.type("y");
@@ -6583,7 +6444,6 @@ describe("standalone workbench host boundary", function () {
           withSecond.replace(/^.*\{w\};\n/mu, ""),
           "The emptied text stayed in the diagram when a tap ended its edit",
         ).toBe(withFirst);
-        // A text of the diagram: opened by a double tap, emptied, ended.
         await chooseTool(frame, input, "Lasso");
         await input.doubleTap(at(9, 9));
         await expect(textBox, "The double tap did not put the first text in edit").toBeFocused();
@@ -6593,7 +6453,6 @@ describe("standalone workbench host boundary", function () {
         await expect
           .poll(source, { message: "The text whose characters were all deleted stayed in the diagram" })
           .toBe(withSecond.replace(/^.*\{a\};\n/mu, ""));
-        // The removal of the first text is one step. Before it, the history holds the two texts that stay, one step each.
         await input.touch([await stableCenter(documentHistory("Undo"))]);
         await expect.poll(source, { message: "One Undo did not bring back the emptied text" }).toBe(withSecond);
         await input.touch([await stableCenter(documentHistory("Undo"))]);
@@ -6621,7 +6480,6 @@ describe("standalone workbench host boundary", function () {
         const tooltip = frame.getByTestId("canvas-drag-tooltip");
         const snapLabel = frame.locator("[data-snap-target]");
         await chooseTool(frame, input, "Text");
-        // The pen lifts and stays in hover range; the mouse stays where it clicked and moves a little.
         const contacts: [string, Point, (point: Point) => Promise<void>, (point: Point) => Promise<void>][] = [
           ["pen", at(5, 0), (point) => input.penStroke([point]), (point) => input.penHover(point)],
           [
@@ -6640,7 +6498,6 @@ describe("standalone workbench host boundary", function () {
           await expect(snapLabel, `A snap label shows while the text placed by ${contact} is in edit`).toHaveCount(0);
           await page.keyboard.type("w");
           await expect(tooltip, `A coordinate tooltip shows while the text placed by ${contact} is typed`).toHaveCount(0);
-          // With no text in edit, the tool shows where the next text goes.
           await page.keyboard.press("Escape");
           await expect(textBox).toHaveCount(0);
           await stay(point);
@@ -6650,7 +6507,6 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  /** A stroke record with a field this build does not define, as an older build wrote it. */
   const unreadableInkRecord = encodeURIComponent(
     JSON.stringify({
       key: "k1",
@@ -6697,14 +6553,12 @@ describe("standalone workbench host boundary", function () {
               ].sort(),
             { message: "The canvas does not show the two axes, the drawing of the record and the bounding box" },
           )
-          // Statement 2 is the scope of the record; its drawing is statement 3.
           .toEqual(["path:0", "path:1", "path:3", "path:4"]);
         await expect(frame.getByTestId("canvas-warning-message"), "The unreadable record is not reported").toContainText(
           "1 stroke record cannot be read",
         );
         await fitDiagram(frame, input);
         const at = await figureAxes(frame);
-        // The drawing is an ordinary path: a Lasso tap selects it, and a new stroke is recorded beside it.
         await chooseTool(frame, input, "Lasso");
         await input.penStroke([at(3, 3)]);
         await expect
@@ -6772,7 +6626,6 @@ describe("standalone workbench host boundary", function () {
       { viewport: tablet },
       `after a press on a button, the arrow keys, Escape, and Delete act on the selection, in ${tablet.name}`,
       async function () {
-        // Issue #83: a button that took the keyboard focus at a press took the keys from the canvas.
         await author(textFigure);
         const frame = editorFrame(page);
         await expect(frame.locator('svg [data-source-id="path:4"]').first()).toBeAttached();
@@ -6791,7 +6644,6 @@ describe("standalone workbench host boundary", function () {
         };
         await chooseTool(frame, input, "Lasso");
 
-        // A colour of the bar, by touch.
         await selectLine();
         await input.touch([await stableCenter(toolbarItem(frame, "Colour 2: blue"))]);
         await expect.poll(blueLines, { message: "The line did not take the colour" }).toBe(1);
@@ -6804,7 +6656,6 @@ describe("standalone workbench host boundary", function () {
         await page.keyboard.press("Escape");
         await expect.poll(selection, { message: "Escape after the colour tap did not clear the selection" }).toBe(0);
 
-        // A button of the selection bar, by mouse.
         await selectLine();
         const duplicate = await stableCenter(strip.getByRole("button", { name: "Duplicate", exact: true }));
         await page.mouse.click(duplicate.x, duplicate.y);
@@ -6812,7 +6663,6 @@ describe("standalone workbench host boundary", function () {
         await page.keyboard.press("Delete");
         await expect.poll(blueLines, { message: "Delete after Duplicate did not remove the selected line" }).toBe(1);
 
-        // An item of the More menu, by pen: the item is gone when the key comes.
         await selectLine();
         const ordered = await source();
         await input.penStroke([await stableCenter(strip.getByRole("button", { name: "More", exact: true }))]);
@@ -6822,7 +6672,6 @@ describe("standalone workbench host boundary", function () {
         await page.keyboard.press("Delete");
         await expect.poll(blueLines, { message: "Delete after an item of More did not remove the selected line" }).toBe(0);
 
-        // A control of the document bar, by mouse: the press is in the shell's window.
         await page.keyboard.press("Control+z");
         await expect.poll(blueLines, { message: "Undo did not return the line" }).toBe(1);
         await editorReady(page);
@@ -6839,7 +6688,7 @@ describe("standalone workbench host boundary", function () {
   for (const tablet of TABLET_VIEWPORTS) {
     story(
       { viewport: tablet },
-      `the Lasso selects by tap, by Freehand, Rectangle, and Oval drag, and moves by a drag on the selection, in ${tablet.name}`,
+      `the Lasso selects by tap, by Freehand, Rectangle, and Ellipse drag, and moves by a drag on the selection, in ${tablet.name}`,
       async function () {
         await author(String.raw`\begin{tikzpicture}
 \draw (0,0) -- (10,0);
@@ -6858,16 +6707,12 @@ describe("standalone workbench host boundary", function () {
         const selection = async () => [...(await editorDebug(page)).selection].sort();
         await input.touch([await stableCenter(lasso)]);
         await expect(lasso).toHaveAttribute("aria-pressed", "true");
-        // A tap selects the object under it.
         await input.penStroke([
           await strokePoint(page, frame.locator('svg [data-source-id="path:4"]').first(), 0.5),
         ]);
         await expect.poll(selection, { message: "A tap did not select the line" }).toEqual(["path:4"]);
-        // The line's selection strip sits above it and, at the landscape fit, over the loop's start;
-        // a tap on empty canvas clears both first.
         await input.penStroke([at(10, -1)]);
         await expect.poll(selection, { message: "A tap on empty canvas kept the selection" }).toEqual([]);
-        // Freehand is the default shape: a loop round both circles.
         await input.penStroke([at(8, 5.5), at(0.5, 5.5), at(0.5, 2.5), at(8, 2.5), at(8, 5.4)]);
         await expect
           .poll(selection, { message: "The Freehand loop did not select both circles" })
@@ -6879,7 +6724,7 @@ describe("standalone workbench host boundary", function () {
               y: from.y + ((to.y - from.y) * i) / 7,
             })),
           );
-        const chooseShape = async (shape: "Rectangle" | "Oval") => {
+        const chooseShape = async (shape: "Rectangle" | "Ellipse") => {
           await input.touch([await stableCenter(lasso)]);
           await input.touch([
             await stableCenter(activeToolMenu(frame).getByRole("option", { name: shape, exact: true })),
@@ -6887,20 +6732,17 @@ describe("standalone workbench host boundary", function () {
           await expect(activeToolMenu(frame)).toHaveCount(0);
         };
         await chooseShape("Rectangle");
-        // The selection's object menu sits beside it; a tap on empty canvas clears both first.
         await input.penStroke([at(10, 10)]);
         await expect.poll(selection, { message: "A tap on empty canvas kept the selection" }).toEqual([]);
         await drag(at(4.5, 2.5), at(7.8, 5.6));
         await expect
           .poll(selection, { message: "The Rectangle drag did not select the right circle" })
           .toEqual(["path:3"]);
-        await chooseShape("Oval");
-        // The oval inscribed in this drag's box holds the left circle.
+        await chooseShape("Ellipse");
         await drag(at(0.4, 2.4), at(3.6, 5.6));
         await expect
-          .poll(selection, { message: "The Oval drag did not select the left circle" })
+          .poll(selection, { message: "The Ellipse drag did not select the left circle" })
           .toEqual(["path:2"]);
-        // A drag on the selection moves it: here by 2 along x.
         const grip = await strokePoint(page, frame.locator('svg [data-source-id="path:2"]').first(), 0.25);
         const [zero, two] = [at(0, 0), at(2, 0)];
         await drag(grip, { x: grip.x + two.x - zero.x, y: grip.y + two.y - zero.y });
@@ -6915,10 +6757,6 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  /**
-   * The accessible entries of a surface, read from its ARIA snapshot without the surface's own line:
-   * one `role "name"` string per child, so a heading or a sentence shows as an entry of its own.
-   */
   async function ariaEntries(surface: Locator): Promise<string[]> {
     return (await surface.ariaSnapshot())
       .split("\n")
@@ -6949,16 +6787,11 @@ describe("standalone workbench host boundary", function () {
         const at = await figureAxes(frame);
         await chooseTool(frame, input, "Lasso");
         const selection = async () => [...(await editorDebug(page)).selection].sort();
-        // (10,-1) is empty canvas below every object, where no object menu reaches.
         const clear = async () => {
           await input.penStroke([at(10, -1)]);
           await expect.poll(selection, { message: "A tap on empty canvas kept the selection" }).toEqual([]);
         };
         const menu = frame.getByRole("toolbar", { name: "Selection", exact: true });
-        // The object menu holds buttons only (contracts/surfaces.md, Object menu; FR-070): no heading
-        // names the selection, and no other text.
-        // Every command the menu shows applies: none is greyed out, and no launcher hides the
-        // commands behind a second tap.
         const commands = async () => {
           await expect(menu).toBeVisible();
           for (const control of await menu.getByRole("button").all()) {
@@ -6971,7 +6804,6 @@ describe("standalone workbench host boundary", function () {
         };
         const buttons = (...names: string[]) => names.map((name) => `button "${name}"`);
 
-        // One curve: Edit Points, Simplify, Lock, Duplicate, More; no original stroke, so no Restore.
         await input.penStroke([await strokePoint(page, curve, 0.3)]);
         await expect.poll(selection).toEqual(["path:2"]);
         assert.deepEqual(
@@ -6979,10 +6811,8 @@ describe("standalone workbench host boundary", function () {
           buttons("Edit Points", "Simplify", "Lock", "Duplicate", "More"),
           "The object menu of one curve",
         );
-        // The figure has room above the curve, so the menu goes there (FR-050).
         const menuBox = (await menu.boundingBox())!;
         const curveBox = (await curve.boundingBox())!;
-        // Every command shows; none is scrolled out of the menu.
         await expect.poll(() => menu.evaluate((element: HTMLElement) => element.scrollHeight <= element.clientHeight), {
           message: "The object menu of one curve hides commands below its edge",
         }).toBe(true);
@@ -6992,9 +6822,6 @@ describe("standalone workbench host boundary", function () {
           `The object menu of one curve ends at ${menuBox.y + menuBox.height}, below the curve's top at ${curveBox.y}`,
         );
 
-        // Points in Edit Points: of Smooth, Corner, Split, Delete, Done, only those that apply to the
-        // joint at (5,6), in that order; Smooth applies to its corner, and Split, Delete, and Done to an
-        // interior point.
         await input.touch([await stableCenter(menu.getByRole("button", { name: "Edit Points", exact: true }))]);
         const joint = at(5, 6);
         await input.penStroke([joint]);
@@ -7010,7 +6837,6 @@ describe("standalone workbench host boundary", function () {
           assert.ok(pointCommands.includes(entry), `The object menu of an interior point lacks ${entry}`);
         }
         await storyScreenshot(page, `object-menu-point-${tablet.name}`);
-        // Done ends point editing: no point stays chosen, and the curve's own menu returns.
         await input.touch([await stableCenter(menu.getByRole("button", { name: "Done", exact: true }))]);
         await expect(selectedPoints(frame)).toHaveCount(0);
         assert.equal((await editorDebug(page)).handle, null, "Done leaves no point active");
@@ -7021,17 +6847,14 @@ describe("standalone workbench host boundary", function () {
         );
         await clear();
 
-        // One shape: Lock, Duplicate, More.
         await input.penStroke([await strokePoint(page, rectangle, 0.1)]);
         await expect.poll(selection).toEqual(["path:3"]);
         assert.deepEqual(await commands(), buttons("Lock", "Duplicate", "More"), "The object menu of one shape");
-        // More holds Cut, Copy, Paste, Delete, Transform, Reorder, Repeat…, and nothing else.
         await input.touch([await stableCenter(menu.getByRole("button", { name: "More", exact: true }))]);
         const more = frame.getByRole("menu").first();
         await expect(more).toBeVisible();
         const moreEntries = await ariaEntries(more);
         const moreOrder = ["Cut", "Copy", "Paste", "Delete", "Transform", "Reorder", "Repeat…"];
-        // A menu item's name is its label, then its keyboard shortcut when it has one.
         assert.deepEqual(
           moreEntries.map((entry) => moreOrder.find((label) => new RegExp(`^menuitem "${label}( [^"]+)?"$`).test(entry)) ?? entry),
           moreOrder,
@@ -7040,8 +6863,6 @@ describe("standalone workbench host boundary", function () {
         await page.keyboard.press("Escape");
         await clear();
 
-        // Several objects: Align, Distribute, Lock, Duplicate, More. Distribute spaces three or more objects,
-        // so the lasso takes the curve, the rectangle, and the circle.
         await input.penStroke([at(0.5, 1.5), at(8, 1.5), at(8, 8.5), at(0.5, 8.5), at(0.5, 1.6)]);
         await expect.poll(selection).toEqual(["path:2", "path:3", "path:4"]);
         assert.deepEqual(
@@ -7073,7 +6894,6 @@ describe("standalone workbench host boundary", function () {
         await expect.poll(async () => (await editorDebug(page)).selection.length).toBe(1);
         const menu = frame.getByRole("toolbar", { name: "Selection", exact: true });
         const before = await currentSource();
-        // Simplify is an object-menu command of every curve it can refit, authored ones included (FR-027).
         await tap(menu.getByRole("button", { name: "Simplify", exact: true }));
         const refinement = frame.getByRole("dialog", { name: "Curve refinement" });
         await expect(refinement).toBeVisible();
@@ -7085,24 +6905,19 @@ describe("standalone workbench host boundary", function () {
         const drawn = /\\draw\[blue\][^;]*;/.exec(await currentSource())?.[0] ?? "";
         const segments = (drawn.match(/\.\. controls|--/g) ?? []).length;
         assert.ok(segments >= 1 && segments < 3, `Simplify left ${segments} segments: ${drawn}`);
-        // The refit keeps the draw options and the coordinates written at both ends, so the curve stays attached to (a).
         assert.match(drawn, /^\\draw\[blue\] \(1,6\) /, `Simplify rewrote the start: ${drawn}`);
         assert.match(drawn, / \(a\);$/, `Simplify detached the end from (a): ${drawn}`);
-        // The wave refits to one curve, and the corner at (7,6) and the straight run to (a) stay as drawn.
         assert.match(drawn, /^\\draw\[blue\] \(1,6\) \.\. controls \([^)]+\) and \([^)]+\) \.\. \(7,6\) -- \(a\);$/,
           `Simplify did not keep the corner and the straight run: ${drawn}`);
       },
     );
   }
 
-  /** Two animation frames of the canvas frame, after which a handled tap shows in its state. */
   const canvasSettled = (frame: FrameLocator) =>
     frame
       .locator("body")
       .evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 
-  /** The values of the drawing toolbar's presets, in order, read from their names "Colour n: value". */
-  /** The active tool's preset colours, in toolbar order, read from each preset's name "Colour n: value". */
   async function presetValues(frame: FrameLocator): Promise<string[]> {
     const names = await drawingToolbar(frame)
       .getByRole("button", { name: /^Colour \d+: / })
@@ -7136,19 +6951,16 @@ describe("standalone workbench host boundary", function () {
         const source = async () => (await editorDebug(page)).source;
         const selection = async () => [...(await editorDebug(page)).selection].sort();
         const preset = (name: string) => toolbar.getByRole("button", { name, exact: true });
-        // No word on the toolbar names what a preset colours (FR-021), and the toolbar takes no typed colour.
         const noWords = async (when: string) => {
           assert.equal((await toolbar.innerText()).trim(), "", `The drawing toolbar shows words ${when}`);
           await expect(toolbar.getByRole("textbox")).toHaveCount(0);
         };
 
-        // Each tool shows its own presets (FR-020).
         await chooseTool(frame, input, "Lasso");
         assert.deepEqual(await presetValues(frame), ["black", "blue", "red"], "The Lasso's presets");
         await chooseTool(frame, input, "Fill");
         assert.deepEqual(await presetValues(frame), ["yellow!30", "blue!20", "red!20"], "The Fill's presets");
 
-        // With a selection, a Lasso preset colours its stroke and a Fill preset fills it.
         await chooseTool(frame, input, "Lasso");
         await noWords("with nothing selected");
         await input.penStroke([await strokePoint(page, rectangle, 0.1)]);
@@ -7164,7 +6976,6 @@ describe("standalone workbench host boundary", function () {
           .poll(source, { message: "A Fill preset did not fill the selected rectangle" })
           .toMatch(/\\draw\[[^\]]*\bfill=blue!20\b[^\]]*\] \(2,2\) rectangle \(5,4\);/);
 
-        // With nothing selected, a preset leaves every object as written and colours the next line drawn.
         await chooseTool(frame, input, "Lasso");
         await input.penStroke([at(10, 10)]);
         await expect.poll(selection).toEqual([]);
@@ -7182,7 +6993,6 @@ describe("standalone workbench host boundary", function () {
           .poll(source, { message: "The line drawn after the preset is not blue" })
           .toMatch(/\\draw\[(draw=)?blue\] \(1,8\) -- \(6,8\);/);
 
-        // At most 12 presets: every tool and Add colour stay in view, and only the chosen preset is pressed.
         await chooseTool(frame, input, "Pen");
         const presets = toolbar.getByRole("button", { name: /^Colour \d+: / });
         const options = frame.getByRole("dialog", { name: "Colour options", exact: true });
@@ -7190,7 +7000,6 @@ describe("standalone workbench host boundary", function () {
         for (let count = 3; count < 12; count++) {
           await tap(add);
           await expect(presets).toHaveCount(count + 1);
-          // A tap on the active preset, the new one, closes its colour options.
           await expect(options).toBeVisible();
           await tap(presets.nth(count));
           await expect(options).toHaveCount(0);
@@ -7223,7 +7032,6 @@ describe("standalone workbench host boundary", function () {
       const pressed = () => presets().evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-pressed")));
       const source = (await editorDebug(page)).source;
 
-      // The Pen gains two presets and keeps the second one chosen; the Fill keeps its third.
       await chooseTool(frame, input, "Pen");
       for (const count of [4, 5]) {
         await tap(toolbarItem(frame, "Add colour"));
@@ -7240,7 +7048,6 @@ describe("standalone workbench host boundary", function () {
       await expect(presets().nth(2)).toHaveAttribute("aria-pressed", "true");
       const fill = await presetValues(frame);
       assert.equal(fill.length, 3, `The Fill's presets before a restart: ${fill.join(", ")}`);
-      // Presets are preferences: choosing and adding them leaves the figure's source as written.
       assert.equal((await editorDebug(page)).source, source, "A preset change entered the source");
 
       const configHome = workbench.configHome;
@@ -7288,7 +7095,6 @@ describe("standalone workbench host boundary", function () {
         const selection = async () => [...(await editorDebug(page)).selection].sort();
         const menu = frame.getByRole("toolbar", { name: "Selection", exact: true });
 
-        // A locked selection survives a tap that misses (FR-052); unlocked, the same tap clears it.
         await input.penStroke([await strokePoint(page, rectangle, 0.1)]);
         await expect.poll(selection).toEqual(["path:3"]);
         const lock = menu.getByRole("button", { name: "Lock", exact: true });
@@ -7302,12 +7108,10 @@ describe("standalone workbench host boundary", function () {
         await input.penStroke([at(10, 10)]);
         await expect.poll(selection, { message: "A tap that missed kept the unlocked selection" }).toEqual([]);
 
-        // Edit Points dims the rest of the figure and locks it (FR-053).
         await input.penStroke([await strokePoint(page, curve, 0.3)]);
         await expect.poll(selection).toEqual(["path:2"]);
         await tap(menu.getByRole("button", { name: "Edit Points", exact: true }));
         await expect(menu.getByRole("button", { name: "Done", exact: true })).toBeVisible();
-        // The opacity an element is painted with: the product of its own and its ancestors' opacities.
         const paintedOpacity = (element: Locator) =>
           element.evaluate((node) => {
             let opacity = 1;
@@ -7354,7 +7158,6 @@ describe("standalone workbench host boundary", function () {
           await tap(first);
           await (open ? expect(options).toBeVisible() : expect(options).toHaveCount(0));
         };
-        // Each line goes one row lower on the free canvas; the result is the \draw statement it added.
         const area = await canvasFreeArea(frame);
         let row = 0;
         const drawLine = async (): Promise<string> => {
@@ -7372,7 +7175,6 @@ describe("standalone workbench host boundary", function () {
           return (await draws()).at(-1)!;
         };
 
-        // The colour options hold the palette, the wheel, Opacity, Hex, the exact xcolor field, and Edit.
         await toggleOptions(true);
         const palette = options.getByRole("group", { name: "Palette", exact: true });
         await expect(palette).toBeVisible();
@@ -7384,7 +7186,6 @@ describe("standalone workbench host boundary", function () {
         await expect(exact).toBeVisible();
         const edit = options.getByRole("button", { name: "Edit", exact: true });
         await expect(edit).toBeVisible();
-        // Edit shows the commands that reorder and remove the toolbar's colours; until then they are hidden.
         const removeColour = options.getByRole("button", { name: "Remove colour", exact: true });
         await expect(removeColour).toHaveCount(0);
         await tap(edit);
@@ -7393,7 +7194,6 @@ describe("standalone workbench host boundary", function () {
         await tap(edit);
         await expect(removeColour).toHaveCount(0);
 
-        // The palette is the active collection of Settings › Colors, laid out in rows.
         const paletteColours = async () =>
           (await ariaEntries(palette)).map((entry) => /^button "(.+)"$/.exec(entry)?.[1] ?? entry);
         const initial = await paletteColours();
@@ -7437,20 +7237,17 @@ describe("standalone workbench host boundary", function () {
           "The palette is not the Default collection of Settings",
         );
 
-        // An xcolor expression applied in the exact field becomes the preset and is written as authored.
         await exact.fill("red!50!blue");
         await exact.press("Enter");
         await expect(toolbar.getByRole("button", { name: "Colour 1: red!50!blue", exact: true })).toBeVisible();
         if (await options.isVisible()) await toggleOptions(false);
         assert.match(await drawLine(), /^\\draw\[(draw=)?red!50!blue\] /, "The line is not drawn in red!50!blue");
-        // One typed, then dismissed by Escape, is discarded.
         await toggleOptions(true);
         await exact.fill("green!20");
         await exact.press("Escape");
         await expect(options).toHaveCount(0);
         await expect(toolbar.getByRole("button", { name: "Colour 1: red!50!blue", exact: true })).toBeVisible();
 
-        // A wheel colour at full opacity is written as an rgb triple, never as HTML hex.
         await toggleOptions(true);
         const wheel = await layoutBox(options.getByLabel("Colour wheel", { exact: true }));
         await input.touch([{ x: wheel.x + wheel.width * 0.85, y: wheel.y + wheel.height * 0.5 }]);
@@ -7461,9 +7258,7 @@ describe("standalone workbench host boundary", function () {
         assert.doesNotMatch(wheelLine, /#[0-9a-f]{3,8}/i, `A wheel colour is written as HTML hex: ${wheelLine}`);
         assert.doesNotMatch(wheelLine, /opacity/, `Full opacity is written: ${wheelLine}`);
 
-        // A hex code at full opacity is written as its rgb triple, with no opacity.
         await toggleOptions(true);
-        // The field puts the caret after its digits when it takes focus; a user selects them and types over them.
         await tap(hex);
         await hex.press("ControlOrMeta+a");
         await hex.pressSequentially("ff0000");
@@ -7491,8 +7286,6 @@ describe("standalone workbench host boundary", function () {
           y: area.top + (area.bottom - area.top) * fy,
         });
         await chooseTool(frame, input, "Pen");
-        // Three upright strokes; each one's text is the drawing it added to the source. Its record lines
-        // such as \begin{scope} repeat between strokes, so only the \draw lines identify it.
         const strokes: string[] = [];
         for (const fx of [0.3, 0.5, 0.7]) {
           const before = await source();
@@ -7505,7 +7298,6 @@ describe("standalone workbench host boundary", function () {
           assert.equal(drawn.length, 1, "A pen stroke did not add exactly one drawing");
           strokes.push(drawn[0]);
         }
-        // A sweep across the first stroke only.
         await chooseTool(frame, input, "Eraser");
         const sweptFrom = await source();
         await input.penStroke(Array.from({ length: 10 }, (_, i) => point(0.2 + (i * 0.2) / 9, 0.45)));
@@ -7516,7 +7308,6 @@ describe("standalone workbench host boundary", function () {
           erased.includes(strokes[1]) && erased.includes(strokes[2]),
           "The sweep changed a stroke it did not cross",
         );
-        // A Freehand lasso round the other two, then a drag on one of them moves both.
         await chooseTool(frame, input, "Lasso");
         await input.penStroke([point(0.42, 0.22), point(0.8, 0.22), point(0.8, 0.68), point(0.42, 0.68), point(0.42, 0.23)]);
         await expect
@@ -7587,7 +7378,6 @@ describe("standalone workbench host boundary", function () {
         await expect(circle).toBeAttached();
         const input = await TabletInput.attach(page);
         await chooseTool(frame, input, "Lasso");
-        // The startup view depends on the canvas size at mount; the user fits the figure through the zoom popup.
         await fitDiagram(frame, input);
         await expect(circle).toBeInViewport();
         await input.longPress(
@@ -7654,8 +7444,6 @@ describe("standalone workbench host boundary", function () {
         const frame = editorFrame(page);
         const input = await TabletInput.attach(page);
         const tap = async (locator: Locator) => input.touch([await stableCenter(locator)]);
-        // The text an author reads on a surface, outside `outside`, in document order: the text
-        // nodes of each element joined, since React writes one label as several nodes.
         const texts = (surface: Locator, outside = "option, nav") =>
           surface.evaluate((root, outside) => {
             const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -7669,7 +7457,6 @@ describe("standalone workbench host boundary", function () {
             }
             return runs.map((run) => run.text.trim()).filter(Boolean);
           }, outside);
-        // Inkscape's snapping popover lists the rules by name only (docs/prior-art/instructional-text.md, item 1).
         const snap = frame.getByRole("button", { name: "Snapping rules", exact: true });
         const snapping = frame.getByRole("dialog", { name: "Tool options" });
         await tap(snap);
@@ -7678,8 +7465,6 @@ describe("standalone workbench host boundary", function () {
         await expect(snapping.locator("[aria-description]")).toHaveCount(0);
         await tap(snap);
         await expect(snapping).toHaveCount(0);
-        // The Shapes menu's circle numbers with lattice lock on: field labels and the insert button,
-        // beside the construction families (data-model Tool).
         await setSnapRule(frame, input, "Lattice", true);
         await chooseShape(frame, input, "Circle");
         const shapesMenu = activeToolMenu(frame);
@@ -7693,7 +7478,6 @@ describe("standalone workbench host boundary", function () {
         ]);
         await tap(toolbarItem(frame, "Shapes"));
         await expect(shapesMenu).toHaveCount(0);
-        // Settings rows carry a label and, for a slider, its value in a user unit (item 5).
         const settings = settingsDialog();
         await openSettings();
         await tap(settings.getByTestId("settings-category-canvas"));
@@ -7711,7 +7495,6 @@ describe("standalone workbench host boundary", function () {
           "Toolbar Position",
           "Generated Source Indent",
         ]);
-        // VS Code prompts for the keys only once recording starts (item 6).
         await tap(settings.getByRole("button", { name: "Keyboard shortcuts", exact: true }));
         await settings.getByRole("searchbox", { name: "Find command", exact: true }).fill("Insert: Line");
         const row = settings.getByRole("list", { name: "Commands", exact: true }).getByRole("listitem");
@@ -7733,7 +7516,6 @@ describe("standalone workbench host boundary", function () {
         assert.deepEqual(await texts(row), ["Insert: Line", "Ctrl+Alt+L"]);
         await storyScreenshot(page, `option-surface-text-${tablet.name}`);
         await tap(settings.getByRole("button", { name: "Close settings", exact: true }));
-        // The curve refinement names its sliders and its buttons (item 8); its values are figure coordinates, with no unit word.
         await chooseTool(frame, input, "Pen");
         const viewport = (await frame.locator('[data-canvas-viewport="true"]').boundingBox())!;
         await input.penStroke(waveAcross(viewport, 0.45, 0.4, 160));
@@ -7798,7 +7580,6 @@ describe("standalone workbench host boundary", function () {
           await tap(settings.getByRole("button", { name: "Keyboard shortcuts", exact: true }));
           await settings.getByRole("searchbox", { name: "Find command", exact: true }).fill("Insert: Line");
         };
-        // The shipped default acts before we replace it.
         await chooseTool(frame, input, "Lasso");
         await page.keyboard.press("l");
         await expect.poll(async () => (await editorDebug(page)).tool).toBe("addLine");
@@ -7861,7 +7642,6 @@ describe("standalone workbench host boundary", function () {
         const settings = settingsDialog();
         const search = settings.getByRole("searchbox", { name: "Find command", exact: true });
         const rows = settings.getByRole("list", { name: "Commands", exact: true }).getByRole("listitem");
-        // Each row reads its command name, then its keys.
         const rowTexts = () =>
           rows.evaluateAll((items) =>
             items.map((item) =>
@@ -7881,7 +7661,6 @@ describe("standalone workbench host boundary", function () {
         };
         await openSettings();
         await tap(settings.getByRole("button", { name: "Keyboard shortcuts", exact: true }));
-        // VS Code prefixes each command with its category; the category here is the command's menu.
         const all = await rowTexts();
         const names = all.map((texts) => texts[0]);
         for (const name of ["Align: Left", "Insert: Grid", "View: Grid", "Insert: Equation"]) {
@@ -7897,10 +7676,8 @@ describe("standalone workbench host boundary", function () {
         );
         assert.deepEqual(await keysOf("Node: Edit Equation"), [], "Edit Equation has a default shortcut");
         await expect(settings.getByRole("button", { name: /^(Set|Clear|Reset) shortcut for / })).toHaveCount(0);
-        // The search field finds a command by name.
         await search.fill("left");
         assert.ok((await rowTexts()).some((texts) => texts[0] === "Align: Left"), "Typing left did not find Align: Left");
-        // A press on the row records; keys that another command has move with a warning, as GNOME moves them.
         await tap(row("Align: Left"));
         assert.deepEqual((await rowTexts()).find((texts) => texts[0] === "Align: Left"), ["Align: Left", "Press the new shortcut"]);
         await page.keyboard.press("Control+Shift+E");
@@ -7911,14 +7688,12 @@ describe("standalone workbench host boundary", function () {
         await expect(settings.getByRole("alert")).toHaveCount(0);
         assert.deepEqual(await keysOf("Align: Left"), ["Ctrl+Shift+E"]);
         assert.deepEqual(await keysOf("Insert: Equation"), []);
-        // The search field finds a command by the keys pressed while it records keys.
         await search.fill("");
         await tap(settings.getByRole("button", { name: "Record keys", exact: true }));
         await search.press("Control+Shift+E");
         await expect(search).toHaveValue("Ctrl+Shift+E");
         assert.deepEqual(await rowTexts(), [["Align: Left", "Ctrl+Shift+E"]]);
         await tap(settings.getByRole("button", { name: "Record keys", exact: true }));
-        // Moving one of two keys leaves the other with its command.
         assert.deepEqual(await keysOf("View: Zoom In"), ["Ctrl+=", "Ctrl+Shift+="]);
         await search.fill("Align: Left");
         await tap(row("Align: Left"));
@@ -7929,7 +7704,6 @@ describe("standalone workbench host boundary", function () {
         await page.keyboard.press("Enter");
         assert.deepEqual(await keysOf("Align: Left"), ["Ctrl+Shift+="]);
         assert.deepEqual(await keysOf("View: Zoom In"), ["Ctrl+="]);
-        // Escape cancels a pending move.
         await search.fill("Insert: Grid");
         await tap(row("Insert: Grid"));
         await page.keyboard.press("Control+z");
@@ -7940,7 +7714,6 @@ describe("standalone workbench host boundary", function () {
         await expect(settings.getByRole("alert")).toHaveCount(0);
         assert.deepEqual(await keysOf("Insert: Grid"), []);
         assert.deepEqual(await keysOf("Edit: Undo"), ["Ctrl+Z"]);
-        // The row menu, by long press or right-click, removes or resets the row's keys.
         const menu = settings.getByRole("menu");
         const menuItems = () => menu.getByRole("menuitem").allInnerTexts();
         await search.fill("Align: Left");
@@ -7960,7 +7733,6 @@ describe("standalone workbench host boundary", function () {
         await page.keyboard.press("Escape");
         await expect(menu).toHaveCount(0);
         await expect(settings).toBeVisible();
-        // A double tap on an equation opens its editor, as a double-click opens an equation in Word.
         await tap(settings.getByRole("button", { name: "Close settings", exact: true }));
         await fitDiagram(frame, input);
         await chooseTool(frame, input, "Lasso");
@@ -8109,7 +7881,6 @@ describe("standalone workbench host boundary", function () {
         };
         await selectCurve();
         const before = (await editorDebug(page)).source;
-        // A drawn stroke is a polyline and a simplified one a Bézier curve.
         const anchors = async () =>
           ((await editorDebug(page)).source.match(/\.\.\s+controls\b|--/g) ?? []).length;
         const count = await anchors();
@@ -8370,7 +8141,6 @@ describe("standalone workbench host boundary", function () {
         const input = await TabletInput.attach(page);
         const tap = async (locator: Locator) => input.touch([await stableCenter(locator)]);
         const panel = sidePanel(frame, "Properties");
-        // The lattice step Properties shows, with nothing selected, after the figure's options are set to `options`.
         const latticeStep = async (options: string) => {
           await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
           await pasteCode(page, String.raw`\begin{tikzpicture}${options}
@@ -8460,8 +8230,6 @@ describe("standalone workbench host boundary", function () {
           [...line.matchAll(/-?\d+(?:\.\d+)?/g)].map((match) => Number(match[0]));
         const sourceLines = async () =>
           (await editorDebug(page)).source.split("\n").map((line) => line.trim());
-        // A line placed between two off-lattice pen positions, away from every object point and
-        // alignment guide, is written on whole lattice points.
         await chooseShape(frame, input, "Line");
         await input.penStroke([at(1.3, 1.6), at(2.4, 2.1), at(3.6, 2.4)]);
         await expect.poll(async () => (await sourceLines()).filter((line) => line.startsWith("\\draw")).length).toBe(4);
@@ -8471,15 +8239,11 @@ describe("standalone workbench host boundary", function () {
           [1, 2, 4, 2],
           `The placed line's ends are not the nearest whole lattice points: ${placed}`,
         );
-        // A Bézier control point dragged to an off-lattice pen position lands on a whole lattice point.
         await chooseTool(frame, input, "Lasso");
-        // The placed line stays selected, with its controls near the curve; clear it on empty canvas first.
-        // The lattice point (9,9) is clear of every object, of the object menu, and of the canvas corners.
         await input.touch([at(9, 9)]);
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual([]);
         await input.penStroke([await strokePoint(page, curve, 0.5)]);
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual(["path:2"]);
-        // Control handles show next to a point chosen in Edit Points: choose the start (2,4) to reach (4,7).
         await input.touch([await stableCenter(frame.getByRole("toolbar", { name: "Selection", exact: true }).getByRole("button", { name: "Edit Points", exact: true }))]);
         const anchors = frame.locator('rect[data-handle-kind="move-handle"][data-source-id="path:2"]');
         await expect(anchors).toHaveCount(2);
@@ -8525,7 +8289,6 @@ describe("standalone workbench host boundary", function () {
         const layers = frame.getByRole("complementary", { name: "Layers", exact: true });
         const properties = frame.getByRole("complementary", { name: "Properties", exact: true });
         const code = page.locator(".cm-content");
-        // Each panel is its own: its title and its close button, with no tab to the other panel.
         const ownPanel = async (panel: Locator, title: "Layers" | "Properties") => {
           await expect(panel.getByRole("heading", { name: title, exact: true })).toBeVisible();
           await expect(panel.getByRole("button", { name: `Close ${title.toLowerCase()}`, exact: true })).toBeVisible();
@@ -8543,19 +8306,16 @@ describe("standalone workbench host boundary", function () {
         await pressed("Layers");
         await storyScreenshot(page, `layers-panel-${tablet.name}`);
 
-        // Scenario 1: Properties replaces Layers.
         await tap(documentPanelButton("Properties"));
         await expect(properties).toBeVisible();
         await expect(layers).toHaveCount(0);
         await ownPanel(properties, "Properties");
         await pressed("Properties");
 
-        // The panel's own close button closes it, and the bar follows.
         await tap(properties.getByRole("button", { name: "Close properties", exact: true }));
         await expect(properties).toHaveCount(0);
         await pressed(null);
 
-        // Scenario 2: a second tap on the bar button closes its panel.
         for (const [name, panel] of [["Layers", layers], ["Properties", properties]] as const) {
           await tap(documentPanelButton(name));
           await expect(panel).toBeVisible();
@@ -8564,7 +8324,6 @@ describe("standalone workbench host boundary", function () {
           await pressed(null);
         }
 
-        // Code is in the same one-panel state (data-model Panel `open`).
         await tap(documentPanelButton("Layers"));
         await expect(layers).toBeVisible();
         await tap(page.getByRole("button", { name: "Code: left sidebar", exact: true }));
@@ -8595,7 +8354,6 @@ describe("standalone workbench host boundary", function () {
         await fitDiagram(frame, input);
         const properties = frame.getByRole("complementary", { name: "Properties", exact: true });
         const selection = async () => [...(await editorDebug(page)).selection];
-        // The figure's attributes: its scale, lattice step, and bounds (FR-060a).
         const showsFigure = async () => {
           await expect(properties.getByLabel("X scale", { exact: true })).toBeVisible();
           await expect(properties.getByText("Figure Bounds", { exact: true })).toBeVisible();
@@ -8606,12 +8364,9 @@ describe("standalone workbench host boundary", function () {
         await expect(properties).toBeVisible();
         await showsFigure();
 
-        // With a drawing tool chosen and nothing selected, Properties still shows the figure;
-        // the tool's options live in its Active Tool Menu.
         await chooseTool(frame, input, "Pen");
         await showsFigure();
 
-        // A selection replaces the figure with the object.
         await chooseTool(frame, input, "Lasso");
         await input.penStroke([await strokePoint(page, line, 0.5)]);
         await expect.poll(selection, { message: "A tap did not select the line" }).toEqual(["path:0"]);
@@ -8619,13 +8374,11 @@ describe("standalone workbench host boundary", function () {
         await expect(properties.getByText("Figure Bounds", { exact: true })).toHaveCount(0);
         await storyScreenshot(page, `properties-object-${tablet.name}`);
 
-        // A tap on empty canvas, above and left of the line and clear of the panel, clears the selection; the figure returns.
         const canvas = await layoutBox(frame.locator('[data-canvas-viewport="true"]'));
         await input.penStroke([{ x: canvas.x + canvas.width * 0.15, y: canvas.y + canvas.height * 0.15 }]);
         await expect.poll(selection, { message: "A tap on empty canvas kept the selection" }).toEqual([]);
         await showsFigure();
 
-        // No other surface holds the figure's attributes.
         await barMenu("title").button.click();
         await expect(page.getByRole("button", { name: "Document Properties…", exact: true })).toHaveCount(0);
         await page.keyboard.press("Escape");
@@ -8655,7 +8408,6 @@ describe("standalone workbench host boundary", function () {
           toolbarItem(frame, "Text"),
           color,
         ]) {
-          // A tool's first tap activates it and a preset's first tap chooses it; the next tap opens its popover.
           if ((await trigger.getAttribute("aria-pressed")) === "false") {
             await tap(trigger);
             await expect(trigger).toHaveAttribute("aria-pressed", "true");
@@ -8672,6 +8424,73 @@ describe("standalone workbench host boundary", function () {
         await expect(snap).toHaveAttribute("aria-expanded", "false");
         await expect(color).toHaveAttribute("aria-expanded", "true");
         await expect(options).toHaveCount(1);
+      },
+    );
+  }
+
+  for (const name of ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill"] as const) {
+    for (const tablet of TABLET_VIEWPORTS) {
+      story(
+        { viewport: tablet },
+        `the first press of ${name} activates it with no popover, the second opens its options, and the third closes them, in ${tablet.name}`,
+        async function () {
+          await editorReady(page);
+          const frame = editorFrame(page);
+          const input = await TabletInput.attach(page);
+          const menu = activeToolMenu(frame);
+          const tool = toolbarItem(frame, name);
+          await chooseTool(frame, input, name === "Lasso" ? "Pen" : "Lasso");
+          await expect(tool, `${name} was already active`).toHaveAttribute("aria-pressed", "false");
+          const tooltip = frame.getByRole("tooltip");
+          const hoverTool = async () => {
+            const box = (await tool.boundingBox())!;
+            await input.penHover({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+          };
+          if (name === "Eraser") {
+            await hoverTool();
+            await expect(tooltip, "The Eraser's tooltip does not name Partial").toHaveText("Eraser: Partial");
+            await input.penHover({ x: 2, y: 2 });
+          }
+          await input.touch([await stableCenter(tool)]);
+          await expect(tool, `The first press of ${name} did not activate it`).toHaveAttribute("aria-pressed", "true");
+          await expect(menu, `The first press of ${name} opened a popover`).toHaveCount(0);
+          await input.touch([await stableCenter(tool)]);
+          await expect(menu, `The second press of ${name} opened no options`).toBeVisible();
+          await expectToolOptions(menu, name);
+          if (name === "Eraser") {
+            await input.touch([await stableCenter(menu.getByRole("option", { name: "Whole stroke", exact: true }))]);
+          }
+          await input.touch([await stableCenter(tool)]);
+          await expect(menu, `The third press of ${name} did not close its options`).toHaveCount(0);
+          if (name === "Eraser") {
+            await hoverTool();
+            await expect(tooltip, "The Eraser's tooltip does not name Whole stroke").toHaveText("Eraser: Whole stroke");
+            await input.penHover({ x: 2, y: 2 });
+          }
+          await input.longPress(await stableCenter(tool));
+          await expect(menu, `A long press on ${name} opened no options`).toBeVisible();
+          await expectToolOptions(menu, name);
+        },
+      );
+    }
+  }
+
+  for (const tablet of TABLET_VIEWPORTS) {
+    story(
+      { viewport: tablet },
+      `a long press opens the options of a tool that is not active, in ${tablet.name}`,
+      async function () {
+        await editorReady(page);
+        const frame = editorFrame(page);
+        const input = await TabletInput.attach(page);
+        await chooseTool(frame, input, "Lasso");
+        const text = toolbarItem(frame, "Text");
+        await expect(text).toHaveAttribute("aria-pressed", "false");
+        await input.longPress(await stableCenter(text));
+        await expect(text, "A long press did not activate the tool").toHaveAttribute("aria-pressed", "true");
+        const menu = activeToolMenu(frame);
+        await expect(menu, "A long press on an inactive tool opened no options").toBeVisible();
+        await expectToolOptions(menu, "Text");
       },
     );
   }
@@ -8693,12 +8512,10 @@ describe("standalone workbench host boundary", function () {
         await chooseTool(frame, input, "Lasso");
         await fitDiagram(frame, input);
         const panel = frame.getByRole("complementary", { name: "Properties", exact: true });
-        // The figure's Properties hold X scale, Y scale, and the bounds Mode (FR-060a); a rectangle's hold more.
         const checkControls = async (baseline: number) => {
           const controls = panel.locator(
             'button,input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select,textarea',
           );
-          // The panel opens after the tap; count its controls once they are shown.
           await expect(panel).toBeVisible();
           await expect.poll(async () => (await controls.filter({ visible: true }).count()) >= baseline).toBe(true);
           let checked = 0;
@@ -8806,7 +8623,6 @@ describe("standalone workbench host boundary", function () {
           .toMatch(/\\draw[^;]*--[^;]*;/);
 
         await chooseTool(frame, input, "Lasso");
-        // The inserted line stays selected and its control may cover the circle; tap empty canvas to dismiss it.
         await input.touch([(await emptyCanvasGesture(frame, [{ x: 0, y: 0 }]))[0]]);
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual([]);
         await fitDiagram(frame, input);
@@ -8855,7 +8671,6 @@ describe("standalone workbench host boundary", function () {
             .evaluateAll((groups) =>
               groups.map((group) => group.getAttribute("aria-label")!.replace(/ layer$/, "")),
             );
-        // A new layer is a named scope; layers are listed front first.
         await tap(panel.getByRole("button", { name: "New layer", exact: true }));
         await tap(panel.getByRole("button", { name: "New layer", exact: true }));
         await expect
@@ -8874,12 +8689,10 @@ describe("standalone workbench host boundary", function () {
             `${await button.getAttribute("aria-label")} is ${box.width}x${box.height} px, under a fingertip`,
           );
         }
-        // Renaming writes the scope's name.
         await tap(panel.getByRole("button", { name: "Rename Layer 1", exact: true }));
         await panel.getByRole("textbox", { name: "Layer name" }).fill("Ground");
         await page.keyboard.press("Enter");
         await expect.poll(source).toMatch(/\\begin\{scope\}\[name=Ground\]/);
-        // The selected line moves into the layer's scope.
         await tap(panel.getByRole("button", { name: "Line", exact: true }));
         await expect.poll(async () => (await editorDebug(page)).selection.length).toBe(1);
         await tap(panel.getByRole("button", { name: "Move selection to Ground", exact: true }));
@@ -8899,7 +8712,6 @@ describe("standalone workbench host boundary", function () {
           );
         }).toPass({ timeout: 5_000 });
         const line = frame.locator("svg [data-source-id]").first();
-        // Hiding takes the line off the canvas and leaves the source as it is; showing brings it back (data-model Layer).
         const layered = await source();
         await tap(panel.getByRole("button", { name: "Hide Ground", exact: true }));
         await expect(frame.locator("svg [data-source-id]")).toHaveCount(0);
@@ -8907,9 +8719,7 @@ describe("standalone workbench host boundary", function () {
         await tap(panel.getByRole("button", { name: "Show Ground", exact: true }));
         await expect(frame.locator("svg [data-source-id]")).toHaveCount(1);
         assert.equal(await source(), layered);
-        // The pen drags the line of an unlocked layer, and not of a locked one.
         await chooseTool(frame, input, "Lasso");
-        // With the panel open, the fitted view keeps the line in the canvas left of it.
         await fitDiagram(frame, input);
         const drag = async () => {
           const from = await strokePoint(page, line, 0.5);
@@ -8920,7 +8730,6 @@ describe("standalone workbench host boundary", function () {
           await input.penUp({ x: from.x + 60, y: from.y - 36 });
         };
         await drag();
-        // A press on an object in a layer takes the object, not the whole layer.
         await expect
           .poll(source, "The pen did not drag an unlocked line")
           .not.toMatch(/\\draw \(-14,-18\) -- \(-2,-12\);/);
@@ -8929,7 +8738,6 @@ describe("standalone workbench host boundary", function () {
           /\\begin\{scope\}\[name=Ground\]\s*\\draw/,
           "The drag moved the layer instead of its line",
         );
-        // The selected line's control stays off the open panel.
         const aside = (await panel.boundingBox())!;
         for (const control of [
           frame.getByRole("button", { name: "Lock", exact: true }),
@@ -8957,11 +8765,9 @@ describe("standalone workbench host boundary", function () {
           "A locked layer's line moved",
         );
         await tap(panel.getByRole("button", { name: "Unlock Ground", exact: true }));
-        // Raising puts the layer in front: later in the source, first in the list.
         await tap(panel.getByRole("button", { name: "Raise Ground", exact: true }));
         await expect.poll(layers).toEqual(["Ground", "Layer 2"]);
         assert.match(await source(), /\[name=Layer 2\][^]*\[name=Ground\]/);
-        // Deleting asks first, then removes the scope.
         await tap(panel.getByRole("button", { name: "Delete Layer 2", exact: true }));
         assert.match(await source(), /name=Layer 2/, "Deleted without confirmation");
         await tap(
@@ -9000,7 +8806,6 @@ describe("standalone workbench host boundary", function () {
           name: "Long foreground layer Layer",
           exact: true,
         });
-        // A long name may ellipsize; the type badge must remain legible.
         const badge = title.getByText("Layer", { exact: true });
         await expect(badge).toBeVisible();
         assert.ok(
@@ -9071,7 +8876,6 @@ describe("standalone workbench host boundary", function () {
         await tap(panel.getByRole("button", { name: "Move selection to Front", exact: true }));
         await expect(frame.getByTestId("canvas-warning-message")).toContainText("out of order");
         assert.equal(await source(), before, "The coordinate moved after the line that uses it");
-        // The line itself may join the later layer.
         await tap(panel.getByRole("button", { name: "Line", exact: true }));
         await tap(panel.getByRole("button", { name: "Move selection to Front", exact: true }));
         await expect
@@ -9237,7 +9041,6 @@ describe("standalone workbench host boundary", function () {
         const panel = frame.getByRole("complementary", { name: "Properties", exact: true });
         await tap(panel.getByRole("spinbutton", { name: "X shift", exact: true }));
         const scale = (await editorDebug(page)).viewport.scale;
-        // iPadOS reports the keyboard as a shorter visual viewport over an unchanged layout.
         const keyboardTop = Math.round(tablet.height * 0.58);
         const reportVisibleHeight = (height: number) =>
           page.evaluate((visible) => {
@@ -9355,7 +9158,6 @@ describe("standalone workbench host boundary", function () {
           bottom: { x: viewport.x + viewport.width / 2, y: viewport.y + viewport.height - 10 },
         };
         await expect(rail).toHaveAttribute("data-dock", "bottom");
-        // A drag that starts on a tool or on the toolbar's edge is not a dock drag (FR-010).
         await drag(await stableCenter(toolbarItem(frame, "Lasso")), edges.right);
         await expect(rail).toHaveAttribute("data-dock", "bottom");
         const railBox = await layoutBox(rail);
@@ -9367,7 +9169,6 @@ describe("standalone workbench host boundary", function () {
           await expect.poll(storedDock).toBe(dock);
           await clearOfRulers();
         }
-        // While a drag runs, each screen edge shows a drop zone, and no zone holds a word.
         const from = await gripPoint();
         await page.mouse.move(from.x, from.y);
         await page.mouse.down();
@@ -9507,6 +9308,79 @@ describe("standalone workbench host boundary", function () {
   for (const tablet of TABLET_VIEWPORTS) {
     story(
       { viewport: tablet },
+      `with Whole stroke the eraser removes the entire stroke it touches, and with Partial it keeps the parts outside the sweep, in ${tablet.name}`,
+      async function () {
+        await editorReady(page);
+        await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
+        const authored = String.raw`\begin{tikzpicture}
+\draw (-4,-4) -- (-4,4);
+\draw (4,-4) -- (4,4);
+\end{tikzpicture}`;
+        await pasteCode(page, authored);
+        await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
+        const frame = editorFrame(page);
+        await expect(frame.locator("[data-source-id]")).toHaveCount(2);
+        const input = await TabletInput.attach(page);
+        await fitDiagram(frame, input);
+        const eraser = toolbarItem(frame, "Eraser");
+        const menu = activeToolMenu(frame);
+        await input.touch([await stableCenter(eraser)]);
+        await input.touch([await stableCenter(eraser)]);
+        await expect(menu).toBeVisible();
+        await input.touch([await stableCenter(menu.getByRole("option", { name: "Whole stroke", exact: true }))]);
+        await input.touch([await stableCenter(eraser)]);
+        await expect(menu).toHaveCount(0);
+
+        const strokes = async () =>
+          (await frame.locator("[data-source-id]").evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const box = node.getBoundingClientRect();
+              return { x: box.x + box.width / 2, top: box.y, bottom: box.y + box.height };
+            }),
+          )).sort((a, b) => a.x - b.x);
+        const sweepAcrossMiddle = async (x: number, top: number, bottom: number) => {
+          const frameBox = (await page.locator('iframe[title="TikZ visual editor"]').boundingBox())!;
+          const mid = frameBox.y + (top + bottom) / 2;
+          await input.penStroke(Array.from({ length: 9 }, (_, i) => ({ x: frameBox.x + x, y: mid - 20 + i * 5 })));
+        };
+
+        const [left, right] = await strokes();
+        await sweepAcrossMiddle(left.x, left.top, left.bottom);
+        await expect
+          .poll(async () => (await editorDebug(page)).source, {
+            message: "Whole stroke mode did not remove the entire touched stroke",
+          })
+          .not.toContain("(-4,-4) -- (-4,4)");
+        await expect.poll(async () => (await editorDebug(page)).source).toContain(String.raw`\draw (4,-4) -- (4,4);`);
+
+        await input.touch([await stableCenter(documentHistory("Undo"))]);
+        await expect.poll(async () => (await editorDebug(page)).source).toBe(authored);
+
+        await input.touch([await stableCenter(eraser)]);
+        await expect(menu).toBeVisible();
+        await input.touch([await stableCenter(menu.getByRole("option", { name: "Partial", exact: true }))]);
+        await input.touch([await stableCenter(eraser)]);
+        await expect(menu).toHaveCount(0);
+
+        const [leftAgain] = await strokes();
+        await sweepAcrossMiddle(leftAgain.x, leftAgain.top, leftAgain.bottom);
+        const statements = async () =>
+          Array.from((await editorDebug(page)).source.matchAll(/^[ \t]*\\draw.*$/gm), (match) => match[0].trim());
+        await expect
+          .poll(async () => (await statements()).length, {
+            message: "Partial mode did not keep the parts outside the sweep",
+          })
+          .toBe(3);
+        const leftPieces = (await statements()).filter((text) => text.includes("(-4,"));
+        assert.equal(leftPieces.length, 2, `The partially erased stroke is not two pieces: ${leftPieces.join(" ")}`);
+        assert.ok((await statements()).includes(String.raw`\draw (4,-4) -- (4,4);`), "Partial mode erased an untouched stroke");
+      },
+    );
+  }
+
+  for (const tablet of TABLET_VIEWPORTS) {
+    story(
+      { viewport: tablet },
       `erases only the swept part of each stroke a pen sweep crosses, as one undo step, in ${tablet.name}`,
       async function () {
         await editorReady(page);
@@ -9534,7 +9408,6 @@ describe("standalone workbench host boundary", function () {
         );
         const [left, , curve, right] = [...strokes].sort((a, b) => a.x - b.x);
         const frameBox = (await page.locator('iframe[title="TikZ visual editor"]').boundingBox())!;
-        // One sweep along y = 0 crosses both left lines and the curve, and stops short of the right line.
         const y = frameBox.y + left.y;
         const from = frameBox.x + left.x - 20,
           to = frameBox.x + (curve.x + right.x) / 2;
@@ -9602,7 +9475,6 @@ describe("standalone workbench host boundary", function () {
           drawn.includes(String.raw`\draw (6,-4) -- (6,4);`),
           "The sweep changed the stroke it did not cross",
         );
-        // The whole sweep is one undo step.
         await input.touch([
           await stableCenter(
             documentHistory("Undo"),
@@ -9638,7 +9510,6 @@ describe("standalone workbench host boundary", function () {
         const frameBox = (await page.locator('iframe[title="TikZ visual editor"]').boundingBox())!;
         const statements = async () =>
           Array.from((await editorDebug(page)).source.matchAll(/\\draw(?:\{[^}]*\}|[^;{])*;/g), (match) => match[0]);
-        // Each shape's top point is the top centre of its box; a short vertical sweep crosses only that point.
         const sweepTop = async (statement: string) => {
           await editorReady(page);
           const index = (await statements()).indexOf(statement);
@@ -9665,7 +9536,6 @@ describe("standalone workbench host boundary", function () {
           return { x, y, start, end, rx: match[5] ? radius : xRadius, ry: match[5] ? radius : yRadius };
         };
         const radians = (degrees: number) => (degrees * Math.PI) / 180;
-        // The remaining arc of a closed curve centred at `centre`: its radii, its start on the curve, and a small gap around the top.
         const assertOpenedAtTop = (
           statement: string,
           centre: { x: number; y: number },
@@ -9754,7 +9624,6 @@ describe("standalone workbench host boundary", function () {
             .sort(),
           ["-2,3", "-2,5", "-6,3", "-6,5"],
         );
-        // One sweep is one undo step.
         await input.touch([
           await stableCenter(
             documentHistory("Undo"),
@@ -9784,7 +9653,6 @@ describe("standalone workbench host boundary", function () {
         await expect(frame.locator("[data-source-id]")).toHaveCount(2);
         const input = await TabletInput.attach(page);
         await fitDiagram(frame, input);
-        // The source lines the code pane's selection highlight spans, as the author sees them.
         const codeSelection = () =>
           page.locator(".cm-editor").evaluate((editor) => {
             const highlights = [...editor.querySelectorAll(".cm-selectionBackground")].map((node) =>
@@ -9864,7 +9732,6 @@ describe("standalone workbench host boundary", function () {
       async function () {
         await editorReady(page);
         await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
-        // The line's bounds reach down beside the circle, so only a short place beside the circle is free.
         const authored = String.raw`\begin{tikzpicture}
 \draw (2,-4) -- (12,14);
 \draw (8,-6) circle (3cm);
@@ -9900,14 +9767,12 @@ describe("standalone workbench host boundary", function () {
           path: `test-results/workbench/selection-strip-beside-neighbour-${tablet.name}.png`,
         });
         assert.deepEqual(covered, [], "The selection strip covers these fractions of the line");
-        // The strip still offers the selection's actions: the lock is in view and works.
         const lock = strip.getByRole("button", { name: "Lock", exact: true });
         await expect(lock).toBeInViewport({ ratio: 1 });
         await input.touch([await stableCenter(lock)]);
         await expect(lock).toHaveAttribute("aria-pressed", "true");
         await input.touch([await stableCenter(lock)]);
         await expect(lock).toHaveAttribute("aria-pressed", "false");
-        // The pen picks the neighbour directly, without clearing the selection first.
         await input.penStroke([
           await strokePoint(page, line, 0.25),
           await strokePoint(page, line, 0.25),
@@ -9943,7 +9808,6 @@ describe("standalone workbench host boundary", function () {
           const frameBox = (await page
             .locator('iframe[title="TikZ visual editor"]')
             .boundingBox())!;
-          // The curve's stroke, as 101 points on the page.
           const stroke = (
             await curve.evaluate((path: SVGGeometryElement) =>
               Array.from({ length: 101 }, (_, index) => {
@@ -10029,7 +9893,6 @@ describe("standalone workbench host boundary", function () {
           await expect(lock).toHaveAttribute("aria-pressed", "true");
           await storyScreenshot(page, `curve-locked-${contact}-${tablet.name}`);
           await tap((await emptyCanvasGesture(frame))[0]);
-          // The other line is separated from the curve and its floating control.
           await tap(
             await strokePoint(page, frame.locator('svg [data-source-id="path:1"]').first(), 0.99),
           );
@@ -10042,7 +9905,6 @@ describe("standalone workbench host boundary", function () {
           const anchor = frame
             .locator('[data-handle-kind="move-handle"][data-source-id="path:0"]')
             .first();
-          // In Selecting, a tap on a point of the curve is a tap on the curve.
           await tap(await settledCenter(anchor));
           await expect(lock).toHaveAttribute("aria-pressed", "true");
           assert.deepEqual((await editorDebug(page)).selection, ["path:0"]);
@@ -10057,7 +9919,6 @@ describe("standalone workbench host boundary", function () {
           assert.deepEqual((await editorDebug(page)).selection, ["path:0"]);
           await input.touch([await stableCenter(lock)]);
           await expect(lock).toHaveAttribute("aria-pressed", "false");
-          // Positive baseline: that same line is selectable once the curve is unlocked.
           await tap(
             await strokePoint(page, frame.locator('svg [data-source-id="path:1"]').first(), 0.99),
           );
@@ -10134,7 +9995,6 @@ describe("standalone workbench host boundary", function () {
         await input.touch([await strokePoint(page, rectangle, 0.1)]);
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual(["path:0"]);
         const strip = frame.getByRole("toolbar", { name: "Selection", exact: true });
-        // One shape: Lock, Duplicate, More (contracts/surfaces.md, Object menu).
         await expect.poll(() => strip.getByRole("button").allInnerTexts()).toEqual(["Lock", "Duplicate", "More"]);
         await expect(strip.getByRole("button", { name: "Edit Points", exact: true })).toHaveCount(0);
         await expect(strip.getByRole("button", { name: "Simplify", exact: true })).toHaveCount(0);
@@ -10250,13 +10110,11 @@ describe("standalone workbench host boundary", function () {
           moved,
         );
         assert.ok(anchors[1].y > 1 && Math.abs(anchors[1].x - 5) < 0.01, moved);
-        // The session stays in point editing with the moved point as its scope.
         await expect(selectedPoints(frame)).toHaveCount(1);
         await expect(
           strip.getByRole("button", { name: "Done", exact: true }),
         ).toBeVisible();
         assert.deepEqual((await editorDebug(page)).selection, ["path:0"]);
-        // A tap on the selected point takes it out of the scope and moves nothing.
         await input.penStroke([await center()]);
         await expect(selectedPoints(frame)).toHaveCount(0);
         assert.equal((await editorDebug(page)).source, moved);
@@ -10315,7 +10173,6 @@ describe("standalone workbench host boundary", function () {
         await input.penStroke([await stableCenter(documentHistory("Undo"))]);
         await expect.poll(async () => (await editorDebug(page)).source).toBe(authored);
         await editorReady(page);
-        // The step changed the cornered point, which stays selected (FR-054).
         await expect(selectedPoints(frame)).toHaveCount(1);
         await input.penStroke([await pointAt(2)]);
         await expect(selectedPoints(frame)).toHaveCount(2);
@@ -10325,7 +10182,6 @@ describe("standalone workbench host boundary", function () {
         await expect.poll(async () => (await editorDebug(page)).source).toBe(authored);
         await editorReady(page);
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual(["path:0"]);
-        // The Undo restored the two deleted points, which stay selected (FR-054); a tap adds a third.
         await expect(selectedPoints(frame)).toHaveCount(2);
         await input.penStroke([await pointAt(3)]);
         await expect(selectedPoints(frame)).toHaveCount(3);
@@ -10371,7 +10227,6 @@ describe("standalone workbench host boundary", function () {
         const rotated = await source();
         await input.penStroke([await strokePoint(page, line, 0.5)]);
         await expect.poll(selection).toEqual(["path:1"]);
-        // Undo and Redo select the rectangle that the step changed, whatever was selected before (FR-054).
         await history("Undo", authored);
         await expect.poll(selection).toEqual(["path:0"]);
         await tapEmptyCanvas();
@@ -10379,12 +10234,10 @@ describe("standalone workbench host boundary", function () {
         await history("Redo", rotated);
         await expect.poll(selection).toEqual(["path:0"]);
 
-        // Undo of a drawn stroke leaves nothing selected, though the stroke was selected.
         await chooseTool(frame, input, "Pen");
         await input.penStroke(await emptyCanvasGesture(frame, Array.from({ length: 16 }, (_, i) => ({ x: -i * 6, y: i * 2 + Math.sin(i) * 3 }))));
         await expect.poll(async () => (await source()).match(/\\draw/gu)?.length).toBe(3);
         const stroked = await source();
-        // The stroke is the one rendered object besides the rectangle and the line.
         const drawn = frame.locator('svg [data-source-id]:not([data-source-id="path:0"]):not([data-source-id="path:1"])').first();
         await expect(drawn).toBeAttached();
         const strokeId = (await drawn.getAttribute("data-source-id"))!;
@@ -10396,7 +10249,6 @@ describe("standalone workbench host boundary", function () {
         await history("Redo", stroked);
         await expect.poll(selection).toEqual([strokeId]);
 
-        // A Code edit that removes the selected object leaves nothing selected, and Properties shows the figure (FR-060a).
         await input.penStroke([await strokePoint(page, line, 0.5)]);
         await expect.poll(selection).toEqual(["path:1"]);
         const properties = sidePanel(frame, "Properties");
@@ -10446,7 +10298,6 @@ describe("standalone workbench host boundary", function () {
         await input.touch([await stableCenter(documentPanelButton("Properties"))]);
         const strip = frame.getByRole("toolbar", { name: "Selection", exact: true });
         const source = async () => (await editorDebug(page)).source;
-        // Undo selects the circles that the step moved (FR-054).
         const command = async (group: string, name: string, moved: string[]) => {
           await input.penStroke([await stableCenter(strip.getByRole("button", { name: group, exact: true }))]);
           await input.penStroke([await stableCenter(frame.getByRole("menu").last().getByRole("menuitem", { name, exact: true }))]);
@@ -10604,7 +10455,6 @@ describe("standalone workbench host boundary", function () {
             const frameBox = (await page
               .locator('iframe[title="TikZ visual editor"]')
               .boundingBox())!;
-            // Anchors are the square handles; round ones are control points.
             const anchors = await frame
               .locator('rect[data-handle-kind="move-handle"][data-source-id="path:0"]')
               .evaluateAll((nodes) =>
@@ -10637,7 +10487,6 @@ describe("standalone workbench host boundary", function () {
           ]);
           await expect.poll(async () => (await editorDebug(page)).source).not.toBe(before);
           assert.match((await editorDebug(page)).source, /\(6,0\)/);
-          // The point stays chosen after a point command.
           await expect(selectedPoints(frame)).toHaveCount(1);
           await input.touch([
             await stableCenter(frame.getByRole("toolbar", { name: "Selection", exact: true }).getByRole("button", { name: "Delete", exact: true })),
@@ -10668,7 +10517,6 @@ describe("standalone workbench host boundary", function () {
         const menu = frame.getByRole("toolbar", { name: "Selection", exact: true });
         const segments = async () => ((await editorDebug(page)).source.match(/\.\. controls/g) ?? []).length;
         const penTap = async (point: Point) => input.penStroke([point]);
-        // Each contact adds its point at its own place: a double tap on a point that is already there adds none.
         const contacts: [(point: Point) => Promise<void>, number][] = [
           [(point) => input.doubleTap(point), 0.6],
           [
@@ -10682,16 +10530,13 @@ describe("standalone workbench host boundary", function () {
         ];
         for (const [doubleTap, along] of contacts) {
           const before = await segments();
-          // The first tap selects the curve; the second makes the pair a double tap, which opens its points.
           await doubleTap(await strokePoint(page, curve, 0.25));
           await expect(menu.getByRole("button", { name: "Done", exact: true })).toBeVisible();
           assert.deepEqual((await editorDebug(page)).selection, ["path:0"]);
           assert.equal(await segments(), before, "the double tap that opens the points of a curve added a point to it");
-          // In point editing a double tap on the curve adds a point there, as a double-click does in Inkscape's node tool.
           await doubleTap(await strokePoint(page, curve, along));
           await expect.poll(segments).toBe(before + 1);
           await expect(menu.getByRole("button", { name: "Done", exact: true })).toBeVisible();
-          // A double tap off the curve leaves point editing and keeps the curve selected.
           await doubleTap((await emptyCanvasGesture(frame, [{ x: 0, y: 0 }]))[0]);
           await expect(menu.getByRole("button", { name: "Edit Points", exact: true })).toBeVisible();
           assert.deepEqual((await editorDebug(page)).selection, ["path:0"]);
@@ -10711,7 +10556,6 @@ describe("standalone workbench host boundary", function () {
         const viewport = (await frame.locator('[data-canvas-viewport="true"]').boundingBox())!;
         await input.penStroke(waveAcross(viewport, 0.45, 0.4, 120));
         await expect.poll(async () => (await editorDebug(page)).source).toMatch(/\\draw/);
-        // The source has the stroke before the canvas has drawn it.
         await expect(frame.locator("svg [data-source-id]").first()).toBeAttached();
         const drawn = await frame
           .locator("svg [data-source-id]")
@@ -10719,7 +10563,6 @@ describe("standalone workbench host boundary", function () {
             ...new Set(nodes.map((node) => node.getAttribute("data-source-id"))),
           ]);
         assert.equal(drawn.length, 1);
-        // A lasso selects the whole curve: a tap on so dense a stroke lands on one of its points.
         const box = (await frame.locator(`svg [data-source-id="${drawn[0]}"]`).first().boundingBox())!;
         const pad = 24;
         await input.touch([
@@ -10771,7 +10614,6 @@ describe("standalone workbench host boundary", function () {
         await penTap(
           await stableCenter(frame.getByRole("button", { name: "More", exact: true })),
         );
-        // More holds Cut, Copy, Paste, and Delete; Duplicate is on the Object menu itself (contracts/surfaces.md).
         const menu = frame.getByRole("menu").first();
         for (const name of ["Cut", "Copy", "Paste", "Delete"]) {
           await expect(menu.getByRole("menuitem", { name, exact: true })).toBeVisible();
@@ -10804,8 +10646,6 @@ describe("standalone workbench host boundary", function () {
       .boundingBox())!;
     const share = (await barMenu("share").button.boundingBox())!;
     await page.mouse.up();
-    // Use the observed button positions: locator stability waits can let the
-    // editor's throttled change notification arrive before this rapid sequence.
     await page.mouse.click(render.x + render.width / 2, render.y + render.height / 2);
     await page.mouse.click(share.x + share.width / 2, share.y + share.height / 2);
     await page.evaluate(() => {
@@ -10833,7 +10673,6 @@ describe("standalone workbench host boundary", function () {
       const shell = window.parent.document;
       const buttons = [...shell.querySelectorAll("button")];
       buttons.find((button) => button.getAttribute("aria-label") === "Preview: right sidebar")!.click();
-      // The list of Share and Export is in the page one task after the press on its button.
       buttons.find((button) => button.getAttribute("aria-label") === "Share and Export")!.click();
       await new Promise((resolve) => setTimeout(resolve, 0));
       [...shell.querySelectorAll<HTMLElement>('.document-bar [role="menuitem"]')]
@@ -10956,9 +10795,7 @@ describe("standalone workbench host boundary", function () {
       const viewport = frame.locator('[data-canvas-viewport="true"]');
       const restore = frame.getByRole("button", { name: "Restore Original Stroke", exact: true });
       const currentSource = async () => (await editorDebug(page)).source;
-      // The whole width goes to the canvas.
       await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
-      // The corpus measures the fitter on the drawn samples, so no snap moves a stroke's ends.
       await setSnapRule(frame, input, "Lattice", false);
       await setSnapRule(frame, input, "Objects", false);
       await frame.locator("body").evaluate(() => {
@@ -10989,8 +10826,6 @@ describe("standalone workbench host boundary", function () {
         await author(String.raw`\begin{tikzpicture}
 % corpus authored comment
 \end{tikzpicture}`);
-        // 100% is the printed size, 96/72 px to the point. A view of 200% puts a few screen pixels on each
-        // point and the whole trace, at most 140 pt across, on the canvas.
         const zoom = zoomControl(frame);
         await input.touch([await stableCenter(zoom)]);
         await input.touch([
@@ -10998,17 +10833,15 @@ describe("standalone workbench host boundary", function () {
         ]);
         await input.touch([await stableCenter(zoom)]);
         await expect(frame.getByRole("dialog", { name: "Tool options" })).toHaveCount(0);
-        // A tap on empty canvas clears the selection, so each trace starts with none.
         await chooseTool(frame, input, "Lasso");
         await input.touch(await emptyCanvasGesture(frame, [{ x: 0, y: 0 }]));
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual([]);
         await chooseTool(frame, input, "Pen");
         await expect(toolbarItem(frame, "Pen")).toHaveAttribute("aria-pressed", "true");
-        // Screen pixels per point of the figure, from the canvas's own drawing surface.
+        await setPenSimplification(frame, input, "0");
         const pixelsPerPoint = await viewport.evaluate(
           (element) => element.querySelector<SVGSVGElement>("svg[viewBox]")!.getScreenCTM()!.a,
         );
-        // The free canvas is the part above the floating rail.
         const box = (await viewport.boundingBox())!;
         const free = { x: box.x, y: box.y, width: box.width, height: (await drawingToolbar(frame).boundingBox())!.y - box.y };
         const xs = trace.points.map(([x]) => x),
@@ -11017,7 +10850,6 @@ describe("standalone workbench host boundary", function () {
           x: (Math.min(...xs) + Math.max(...xs)) / 2,
           y: (Math.min(...ys) + Math.max(...ys)) / 2,
         };
-        // The trace drawn about the canvas centre at the figure's scale; screen y runs down.
         const screen = trace.points.map(([x, y]) => ({
           x: free.x + free.width / 2 + (x - middle.x) * pixelsPerPoint,
           y: free.y + free.height / 2 - (y - middle.y) * pixelsPerPoint,
@@ -11055,18 +10887,15 @@ describe("standalone workbench host boundary", function () {
           pointerType: "pen",
         });
         await expect.poll(currentSource).toMatch(/workbench-ink-end:/);
-        // A stroke stays as drawn (FR-025): its drawing is the recorded samples joined by straight segments.
         const drawn = await currentSource();
         const ink = (await canvasSnapshot()).originalInk;
         assert.equal(ink.length, 1, trace.name);
         const stroke = ink[0].stroke;
-        // Every pen event's channels, in order, are in the record.
         assert.deepEqual(
           stroke.samples.map(({ time, pressure, tiltX, tiltY }) => ({ time, pressure, tiltX, tiltY })),
           await frame.locator("body").evaluate(() => window.receivedPen),
           trace.name,
         );
-        // The recorded samples are the corpus trace, moved to where the pen drew it.
         const [first] = stroke.samples;
         for (const [index, [x, y]] of trace.points.entries()) {
           const sample = stroke.samples[index];
@@ -11086,7 +10915,7 @@ describe("standalone workbench host boundary", function () {
           `${trace.name} is drawn as ${drawing}`,
         );
         assert.doesNotMatch(drawing, / controls /, trace.name);
-        // Simplify refits the stroke (FR-027); the accepted curve stays within the trace's error of the samples.
+        await setPenSimplification(frame, input, "0.25");
         const curve = frame.locator(`svg [data-source-id="${ink[0].sourceIds[0]}"]`).first();
         await simplifyStroke(frame, input, curve);
         const accepted = await canvasSnapshot();
@@ -11146,13 +10975,11 @@ describe("standalone workbench host boundary", function () {
           error <= trace.error + 0.3,
           `${trace.name}: bidirectional geometric error ${error} exceeds ${trace.error} for samples ${JSON.stringify(stroke.samples.map(({ x, y }) => [x, y]))} simplified to ${recordedDrawing(accepted.source)}`,
         );
-        // Restore Original Stroke returns the source as drawn.
         await chooseTool(frame, input, "Lasso");
         const simplified = frame
           .locator(`svg [data-source-id="${accepted.originalInk[0].sourceIds[0]}"]`)
           .first();
         await input.touch([await strokePoint(page, simplified, 0.3)]);
-        // A tap that lands on an anchor of a short stroke selects that point; Done returns to the stroke.
         const whole = frame.getByRole("button", { name: "Done", exact: true });
         if (await whole.isVisible()) {
           await input.touch([await stableCenter(whole)]);
@@ -11271,8 +11098,6 @@ describe("standalone workbench host boundary", function () {
         location.origin,
       );
     });
-    // The old bridge throttles source notifications by 250 ms. Observe beyond
-    // that delivery window, then use the canvas again to catch hidden mutation.
     await page.waitForTimeout(600);
     assert.equal(await sourcePane.innerText(), authored);
     const frame = editorFrame(page);
@@ -11280,7 +11105,6 @@ describe("standalone workbench host boundary", function () {
     await expect(frame.getByRole("complementary", { name: "Properties" })).toBeVisible();
     await frame.getByRole("button", { name: "Close properties", exact: true }).click();
     await expect(frame.getByRole("complementary", { name: "Properties" })).toHaveCount(0);
-    // Properties closed the Code panel: one panel is open at a time (FR-060).
     await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
     await expect(sourcePane).toBeVisible();
     assert.equal(await sourcePane.innerText(), authored);
@@ -11341,7 +11165,6 @@ describe("standalone workbench host boundary", function () {
       await expect(frame.getByRole("complementary", { name: "Properties" })).toBeVisible();
       await page.screenshot({ path: "test-results/workbench/tablet-properties.png" });
       await expect(sourcePane).toBeHidden();
-      // Code and Properties are panels, one open at a time (FR-060).
       await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
       assert.equal(await sourcePane.innerText(), source);
       await expect(frame.getByRole("complementary", { name: "Properties" }), "Properties stayed open beside Code").toHaveCount(0);
@@ -11360,8 +11183,6 @@ describe("standalone workbench host boundary", function () {
       });
       await copyTikz();
       await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(source);
-      // Copy TikZ writes no file of the document. The panels opened above write the preferences and the
-      // view state a moment after, and a page reports its console to the launch log; none is the document.
       assert.deepEqual(
         writes.filter((url) => !/\/api\/(preferences|view-state|log)$/.test(new URL(url).pathname)),
         [],
@@ -11380,7 +11201,6 @@ describe("standalone workbench host boundary", function () {
     await author(source);
     const result = await canvasSnapshot();
     assert.equal(result.source, source);
-    // A Code edit replaces the source in the canvas's session (research R3).
     assert.equal(result.revision, initial.revision);
     assert.equal(result.revision, (await canvasSession()).revision);
     assert.ok(result.localBounds, "The accepted drawing includes its local placement bounds");
@@ -11625,7 +11445,6 @@ describe("standalone workbench host boundary", function () {
     const source = await page.evaluate(() => navigator.clipboard.readText());
     const record = /% workbench-ink:([^\r\n]+)/.exec(source);
     assert.ok(record);
-    // The record names the readings once and holds one row of values for each sample.
     const packed = JSON.parse(decodeURIComponent(record[1])).samples as { fields: string[]; rows: (number | null)[][] };
     const original = {
       samples: packed.rows.map((row) => Object.fromEntries(packed.fields.map((field, index) => [field, row[index]]))),
@@ -11817,15 +11636,9 @@ describe("standalone workbench host boundary", function () {
     await expect(barMenu("title").button).toBeVisible();
   });
 
-/** CSS px per figure centimetre at printed size: 96 CSS px per inch (FR-041). */
   const PRINTED_PX_PER_CM = 96 / 2.54;
-  /** The canvas scale at printed size: the canvas draws in TeX points, 72.27 to the inch. */
   const PRINTED_SCALE = 96 / 72.27;
 
-  /**
-   * The part of the canvas, in page coordinates, that the dock leaves: the canvas viewport
-   * less the dock on the edge it is docked to.
-   */
   async function canvasFreeArea(
     frame: FrameLocator,
   ): Promise<{ left: number; top: number; right: number; bottom: number }> {
@@ -11848,7 +11661,6 @@ describe("standalone workbench host boundary", function () {
     return area;
   }
 
-  /** Each labelled tick of a ruler, in page coordinates: its label and its position along the ruler. */
   async function rulerLabels(
     frame: FrameLocator,
     testId: "canvas-top-ruler" | "canvas-left-ruler",
@@ -11867,7 +11679,6 @@ describe("standalone workbench host boundary", function () {
     }));
   }
 
-  /** The page position of a figure point, in centimetres, read from the labelled ticks of both rulers. */
   async function figurePoint(frame: FrameLocator, x: number, y: number): Promise<Point> {
     const along = async (testId: "canvas-top-ruler" | "canvas-left-ruler", value: number) => {
       const ticks = (await rulerLabels(frame, testId)).map((tick) => ({
@@ -11881,7 +11692,6 @@ describe("standalone workbench host boundary", function () {
     return { x: await along("canvas-top-ruler", x), y: await along("canvas-left-ruler", y) };
   }
 
-  /** The canvas transform that the canvas shows. */
   async function shownTransform(frame: FrameLocator): Promise<{ scale: string; x: string; y: string }> {
     const view = frame.locator("[data-canvas-scale]");
     const [scale, x, y] = await Promise.all(
@@ -11892,7 +11702,6 @@ describe("standalone workbench host boundary", function () {
     return { scale, x, y };
   }
 
-  /** The zoom that the canvas shows, as a whole percentage of printed size. */
   const shownZoom = async (frame: FrameLocator) =>
     Math.round((Number((await shownTransform(frame)).scale) / PRINTED_SCALE) * 100);
 
@@ -11906,8 +11715,6 @@ describe("standalone workbench host boundary", function () {
       const frame = editorFrame(page);
       const content = frame.locator('[data-canvas-viewport="true"] [data-source-id="path:0"]').first();
       await expect(content).toBeVisible();
-      // A figure four times wider than high is fitted across the canvas: 44 px from its left and
-      // right edges, and at least 44 px clear of its top and of the dock (research R8).
       const fitted = async (): Promise<string> => {
         const area = await canvasFreeArea(frame);
         const box = await layoutBox(content);
@@ -11924,11 +11731,9 @@ describe("standalone workbench host boundary", function () {
       };
       await expect.poll(fitted, { timeout: 10_000 }).toBe("fitted");
 
-      // While the view is fitted, a change of window size fits it again.
       await page.setViewportSize({ width: 1000, height: 700 });
       await expect.poll(fitted, { timeout: 10_000 }).toBe("fitted");
 
-      // A zoom ends the fit: a later change of window size keeps the scale.
       const canvas = (await layoutBox(frame.locator('[data-canvas-viewport="true"]')));
       await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 3);
       const before = (await shownTransform(frame)).scale;
@@ -11943,7 +11748,6 @@ describe("standalone workbench host boundary", function () {
       await settledCenter(content);
       const shown = await placeOnCanvas(frame, content);
 
-      // After a restart the file opens at the view it was left in, and the file holds no view.
       const configHome = workbench.configHome;
       await workbench.stop();
       workbench = await startWorkbench(process.env, configHome, undefined, documentPath);
@@ -11983,7 +11787,6 @@ describe("standalone workbench host boundary", function () {
       const originLabel = frame.locator('[data-canvas-viewport="true"]').getByText("(0,0)", { exact: true });
       await expect(originLabel).toBeVisible();
 
-      // Normal Size after a zoom: one centimetre of the figure is 96 / 2.54 CSS px.
       await author(String.raw`\begin{tikzpicture}
 \draw (0,0) -- (1,0);
 \end{tikzpicture}`);
@@ -11993,7 +11796,6 @@ describe("standalone workbench host boundary", function () {
       await page.mouse.wheel(0, -180);
       await page.keyboard.up("Control");
       await expect.poll(() => shownZoom(frame)).not.toBe(100);
-      // A press on the document bar, so the key goes to the shell.
       await page.locator(".document-bar").click({ position: { x: 3, y: 3 } });
       await page.keyboard.press("Control+0");
       await expect.poll(() => shownZoom(frame)).toBe(100);
@@ -12011,7 +11813,6 @@ describe("standalone workbench host boundary", function () {
         )
         .toBe(Math.round(PRINTED_PX_PER_CM * 10) / 10);
 
-      // The ruler labels are figure numbers, without a unit, one centimetre apart in figure units.
       for (const testId of ["canvas-top-ruler", "canvas-left-ruler"] as const) {
         const labels = await rulerLabels(frame, testId);
         assert.ok(labels.length >= 2, `${testId} has fewer than two labels`);
@@ -12024,7 +11825,6 @@ describe("standalone workbench host boundary", function () {
         );
       }
 
-      // The status line reads the pointer in figure coordinates, without a unit.
       const input = await TabletInput.attach(page);
       await input.penHover(await figurePoint(frame, 1, 0));
       const status = frame.getByRole("status", { name: "Pointer position", exact: true });
@@ -12060,7 +11860,6 @@ describe("standalone workbench host boundary", function () {
       const frame = editorFrame(page);
       const input = await TabletInput.attach(page);
       const canvas = await layoutBox(frame.locator('[data-canvas-viewport="true"]'));
-      // The readout at the canvas's lower trailing corner, Zoom out and Zoom in beside it.
       const readout = frame.getByRole("button", { name: /^Zoom: \d+ %$/ });
       await expect(readout).toHaveAccessibleName("Zoom: 100 %");
       const readoutBox = await layoutBox(readout);
@@ -12074,7 +11873,6 @@ describe("standalone workbench host boundary", function () {
       await input.touch([await stableCenter(frame.getByRole("button", { name: "Zoom out", exact: true }))]);
       await expect(readout).toHaveAccessibleName("Zoom: 100 %");
 
-      // Select the rectangle with the Lasso.
       await chooseTool(frame, input, "Lasso");
       const corners = await Promise.all(
         [[-0.3, -0.3], [2.3, -0.3], [2.3, 1.3], [-0.3, 1.3], [-0.3, -0.2]].map(([x, y]) => figurePoint(frame, x, y)),
@@ -12102,7 +11900,6 @@ describe("standalone workbench host boundary", function () {
         assert.deepEqual(await selection(), ["path:0"], `${item} changed the selection`);
       }
 
-      // Snap at the lower leading corner toggles; Snapping rules opens the four rules.
       const snap = frame.getByRole("button", { name: "Snap", exact: true });
       const snapBox = await layoutBox(snap);
       assert.ok(
@@ -12187,7 +11984,6 @@ describe("standalone workbench host boundary", function () {
 \end{tikzpicture}`;
       const frame = editorFrame(page);
       const strokes = (source: string) => (source.match(/^[ \t]*% workbench-ink:/gm) ?? []).length;
-      // A bowed stroke; it stays as drawn, one history step.
       const draw = async (across: number, down: number) => {
         const bounds = (await frame.locator('[data-canvas-viewport="true"]').boundingBox())!;
         const x = bounds.x + bounds.width * across;
@@ -12209,10 +12005,8 @@ describe("standalone workbench host boundary", function () {
       await author(authored);
       const loaded = await canvasSnapshot();
       assert.equal(loaded.source, authored);
-      // A Code edit replaces the source in the canvas's session (research R3).
       assert.equal(loaded.revision, initial.revision);
 
-      // A drawn stroke reaches the source pane; every authored line stays as written.
       await chooseTool(frame, "mouse", "Pen");
       await draw(0.2, 0.25);
       await expect.poll(storedSource).toMatch(/workbench-ink-end:/);
@@ -12226,7 +12020,6 @@ describe("standalone workbench host boundary", function () {
       assert.equal(accepted.revision, loaded.revision);
       assert.notEqual(accepted.svg, loaded.svg, "The snapshot does not show the drawn stroke");
 
-      // A load of no newer revision than the session's does not replace the drawing.
       await postCanvasCommand({
         action: "load",
         sessionId: accepted.sessionId,
@@ -12240,7 +12033,6 @@ describe("standalone workbench host boundary", function () {
       assert.equal(retained.source, drawn);
       assert.equal(retained.svg, accepted.svg);
 
-      // One Undo returns the authored bytes; one Redo returns the stroke.
       await undo();
       await expect.poll(storedSource).toBe(authored);
       assert.equal((await canvasSnapshot()).svg, loaded.svg);
@@ -12252,7 +12044,6 @@ describe("standalone workbench host boundary", function () {
       assert.equal(redone.source, drawn);
       assert.equal(redone.svg, accepted.svg);
 
-      // A snapshot cancelled while its image is pending leaves the drawing ready for the next request.
       let release!: () => void;
       gate = new Promise<void>((resolve) => {
         release = resolve;
@@ -12277,7 +12068,6 @@ describe("standalone workbench host boundary", function () {
       assert.equal(saved.svg, accepted.svg);
       assert.equal(saved.state.tool, "addFreehand");
 
-      // The reopened document shows the same drawing in the same editor state and goes on editing.
       await page.reload();
       await editorReady(page);
       const code = page.getByRole("button", { name: "Code: left sidebar", exact: true });
@@ -12325,7 +12115,6 @@ describe("standalone workbench host boundary", function () {
       const drawn = await storedSource();
       const record = drawn.slice(body.length, drawn.lastIndexOf("\\end{tikzpicture}"));
       assert.ok(drawn.startsWith(body), `The authored lines changed:\n${drawn}`);
-      // The record's lines are the opening record, the scope, its drawing, and the closing record: none blank, none indented.
       const lines = record.split("\n");
       assert.equal(lines.pop(), "", "The record ends its last line");
       assert.deepEqual(
@@ -12354,7 +12143,6 @@ describe("standalone workbench host boundary", function () {
       const second = String.raw`\begin{tikzpicture}
 \draw[red] (0,0) rectangle (3,2);
 \end{tikzpicture}`;
-      // One gesture in the same view of the first figure, so both drawings record the same samples; Simplify refits it.
       const draw = async () => {
         await fitDiagram(frame, input);
         await chooseTool(frame, input, "Pen");
@@ -12368,18 +12156,17 @@ describe("standalone workbench host boundary", function () {
         );
         await expect.poll(currentSource).toMatch(/workbench-ink-end:/);
         await simplifyStroke(frame, input, lastPath(frame));
-        // The stroke stays selected, so its object menu offers its original.
         await expect(restore).toBeVisible();
       };
       await author(`${first}\n${second}`);
       await tap(frame.getByRole("button", { name: "Figure 1", exact: true }));
+      await setPenSimplification(frame, input, "0");
       await draw();
       const fittedSource = await currentSource();
       await tap(restore);
       await expect.poll(currentSource).not.toBe(fittedSource);
       const raw = await canvasSnapshot();
       const originalDrawing = recordedDrawing(raw.source);
-      // The later figure carries the recorded drawing's text without its record.
       const duplicateFigure = second.replace(
         "\\end{tikzpicture}",
         `${originalDrawing}\n\\end{tikzpicture}`,
@@ -12393,7 +12180,6 @@ describe("standalone workbench host boundary", function () {
       await draw();
       const fitted = await canvasSnapshot();
       assert.equal(fitted.state.activeFigureId, "figure:0");
-      // The later figure stays byte for byte.
       assert.equal(
         fitted.source.slice(
           fitted.source.indexOf("\\end{tikzpicture}") + "\\end{tikzpicture}".length,
@@ -12448,13 +12234,11 @@ describe("standalone workbench host boundary", function () {
         const [entry] = (await canvasSnapshot()).originalInk;
         const drawing = frame.locator(`svg [data-source-id="${entry.sourceIds[0]}"]`).first();
         await input.touch([await strokePoint(page, drawing, 0.5)]);
-        // A tap that lands on an anchor selects that point; Done returns to the stroke.
         const whole = frame.getByRole("button", { name: "Done", exact: true });
         if (await whole.isVisible()) {
           await tap(whole);
         }
       };
-      // Simplify refits the selected stroke from its recorded ink; Accept writes the refit (FR-027).
       const simplify = async () => {
         const before = await currentSource();
         await tap(frame.getByRole("button", { name: "Simplify", exact: true }));
@@ -12464,13 +12248,12 @@ describe("standalone workbench host boundary", function () {
         await expect.poll(currentSource).not.toBe(before);
       };
       await author(circleFigure);
-      // New strokes take #112233 at half opacity, from the Pen's first preset.
       await chooseTool(frame, input, "Pen");
+      await setPenSimplification(frame, input, "0");
       const colour = drawingToolbar(frame).getByRole("button", { name: /^Colour 1: / });
       await tap(colour);
       const popup = frame.getByRole("dialog", { name: "Colour options" });
       const hex = popup.getByRole("textbox", { name: "Hex", exact: true });
-      // The field puts the caret after its digits when it takes focus; a user selects them and types over them.
       await tap(hex);
       await hex.press("ControlOrMeta+a");
       await hex.pressSequentially("112233");
@@ -12490,7 +12273,6 @@ describe("standalone workbench host boundary", function () {
           y: start.y + Math.sin(i) * 0.5,
         })),
       );
-      // The Pen keeps the stroke as drawn, with its recorded ink (FR-025).
       await expect.poll(async () => (await canvasSnapshot()).originalInk.length).toBe(1);
       const raw = await currentSource();
       const [record] = (await canvasSnapshot()).originalInk;
@@ -12502,7 +12284,6 @@ describe("standalone workbench host boundary", function () {
       const refit = recordedDrawing(refitted);
       assert.match(refit, /draw opacity=0\.5/, `The refit loses the ink's opacity: ${refit}`);
       assert.match(refit, /\.\. controls/, `Simplify did not refit the ink as a curve: ${refit}`);
-      // Restore and Simplify repeat exactly from the same record.
       await selectStroke();
       await tap(restore);
       await expect.poll(currentSource).toBe(raw);
@@ -12510,7 +12291,6 @@ describe("standalone workbench host boundary", function () {
       await expect
         .poll(currentSource, { message: "Simplify refits the same ink differently" })
         .toBe(refitted);
-      // The record survives a reopened session and still drives restore and refit.
       await expect.poll(storedSource).toBe(refitted);
       await page.reload();
       await editorReady(page);
@@ -12542,7 +12322,6 @@ describe("standalone workbench host boundary", function () {
     await expect
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
       .toContain("workbench-ink-end:");
-    // The copy is the editor's complete current source, not the host pane's throttled copy of it.
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     assert.equal(copied, (await editorDebug(page)).source);
   });
@@ -12609,7 +12388,6 @@ describe("standalone workbench host boundary", function () {
         const second = await relabel(0, "D");
         assert.match(second, /^\\begin\{tikzcd\}\s*D & C\s*\\arrow\["f", from=1-1, to=1-2\]\s*\\end\{tikzcd\}$/);
 
-        // TeX compiles the edited diagram, and the edit survives the view switches.
         await page.getByRole("button", { name: "Preview: right sidebar", exact: true }).click();
         await expect(page.locator(".tikz-view-status")).toContainText("Up to date", { timeout: 40000 });
         assert.equal(await code(), second);
@@ -12617,8 +12395,6 @@ describe("standalone workbench host boundary", function () {
         await expect(vertex(0)).toContainText("D");
         await expect(vertex(1)).toContainText("C");
 
-        // The document bar's Undo walks back to the authored bytes, and its Redo walks forward to
-        // the final source.
         const bar = page.locator(".document-bar");
         const press = async (name: "Undo" | "Redo", message: string, restored: (text: string) => boolean) => {
           await input.touch([await stableCenter(bar.getByRole("button", { name, exact: true }))]);
@@ -12684,7 +12460,6 @@ describe("standalone workbench host boundary", function () {
         await input.penStroke(waveAcross(bounds, 0.45, 0.5, 100));
         await expect(page.locator(".cm-content")).toContainText("workbench-ink:");
         await expect(toolbarItem(frame, "Pen")).toHaveAttribute("aria-pressed", "true");
-        // The stroke is one step of the document's history (FR-012b): one Undo returns the authored source.
         await documentHistory("Undo").click();
         await expect.poll(() => page.locator(".cm-content").innerText()).toBe(renderSwitchAuthored);
       },
@@ -12722,9 +12497,6 @@ describe("standalone workbench host boundary", function () {
       await input.penStroke(wave(500, 450));
       await expect(strokes).toHaveCount(2);
       assert.equal((await editorDebug(page)).source.match(/% workbench-ink-end:/g)?.length, 2);
-      // The first stroke is no longer selected, so only its own paint shows it. A line is painted
-      // at least one device pixel wide at every zoom, as pdf.js paints the lines of a PDF
-      // (`getScaleForStroking`, src/display/canvas.js) and as Inkscape's Visible Hairlines mode does.
       const paintedWidths = await strokes.evaluateAll((paths) =>
         paths.map((path) => {
           const matrix = (path as SVGGraphicsElement).getScreenCTM()!;
@@ -12765,12 +12537,10 @@ describe("standalone workbench host boundary", function () {
       for (const part of ["% workbench-ink:", "% workbench-ink-end:", "\\begin{scope}", "\\end{scope}"]) {
         assert.equal(count(deleted, part), 1, `occurrences of ${part} after Delete`);
       }
-      // The canvas paints the stroke that remains.
       await expect(strokes).toHaveCount(1);
       await page.locator(".document-bar").getByRole("button", { name: "Undo", exact: true }).click();
       await expect.poll(async () => (await editorDebug(page)).source).toBe(drawn);
       await expect(strokes).toHaveCount(2);
-      // A record whose drawing is removed in the Code panel does not stop the canvas.
       const emptied = drawn.replace(/^\\draw [^\n]*\n/m, "");
       assert.equal(count(emptied, "\\draw"), 1);
       await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
@@ -12787,7 +12557,6 @@ describe("standalone workbench host boundary", function () {
       const input = await TabletInput.attach(page);
       await chooseTool(frame, input, "Pen");
       const box = (await frame.locator('[data-canvas-viewport="true"]').boundingBox())!;
-      // Samples 6 px apart: every part of the ink is within reach of a point of the stroke.
       const wave: Point[] = Array.from({ length: 40 }, (_, i) => ({
         x: box.x + 150 + i * 6,
         y: box.y + 250 + 30 * Math.sin(i / 6),
@@ -12810,15 +12579,12 @@ describe("standalone workbench host boundary", function () {
       );
       await expect.poll(async () => (await extent()).y, { message: "the drag changed nothing" }).not.toBe(before.y);
       const after = await extent();
-      // A moved stroke keeps its extent. A stroke with one point pulled away grows by the drag.
       assert.ok(
         Math.abs(after.width - before.width) < 1 && Math.abs(after.height - before.height) < 1,
         `the extent of the stroke changed from ${before.width} × ${before.height} to ${after.width} × ${after.height}`,
       );
-      // Snap rounds the move to the grid, so the displacement is within one grid step of the drag.
       assert.ok(Math.abs(after.x - before.x - 120) < 40 && Math.abs(after.y - before.y - 150) < 40);
       await expect(frame.getByRole("button", { name: "Edit Points", exact: true })).toBeVisible();
-      // A finger held by the other hand is the move modifier: the same drag then moves one point.
       const point = await strokePoint(page, stroke, 0.25);
       await input.fingerDown({ x: box.x + box.width - 60, y: box.y + box.height - 60 });
       await input.penDown(point);
@@ -12857,10 +12623,8 @@ describe("standalone workbench host boundary", function () {
           return { x, y, width, height };
         });
       const before = await extent();
-      // The lowest part of the wave: a point pulled down from there makes the stroke taller and moves no edge but the bottom.
       const point = await strokePoint(page, stroke, 0.25);
       await input.penDown(point);
-      // Past the default of "Hold to move a point" (450 ms).
       await new Promise((resolve) => setTimeout(resolve, 900));
       await expect(
         frame.locator('[data-point-target="move"]'),
@@ -12879,7 +12643,6 @@ describe("standalone workbench host boundary", function () {
         `the stroke moved or changed width: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`,
       );
       await expect(selectedPoints(frame)).toHaveCount(1);
-      // A drag with no hold still moves the stroke.
       await page.locator(".document-bar").getByRole("button", { name: "Undo", exact: true }).click();
       await expect.poll(async () => (await extent()).height).toBe(before.height);
       await input.touch([(await emptyCanvasGesture(frame, [{ x: 0, y: 0 }]))[0]]);
@@ -12932,13 +12695,11 @@ describe("standalone workbench host boundary", function () {
         const home = workbench.configHome;
         const stateDirectory = join(home, "visual-tikz-editor");
         const viewStateFile = join(stateDirectory, "view-state.json");
-        // A pan makes the page report its view, and the host then writes the view of this draft.
         const input = await TabletInput.attach(page);
         await input.touch(await emptyCanvasGesture(editorFrame(page)));
         await expect.poll(() => readdir(stateDirectory)).toContain("view-state.json");
         await page.goto("about:blank");
         await workbench.stop();
-        // An entry of an older build has no `locked` and no `hidden` (issue #80).
         const written = z.record(z.string(), z.record(z.string(), z.json())).parse(JSON.parse(await readFile(viewStateFile, "utf8")));
         const older = JSON.stringify(
           Object.fromEntries(
@@ -12961,7 +12722,6 @@ describe("standalone workbench host boundary", function () {
         assert.equal(await readFile(viewStateFile, "utf8"), older, "the start changed the file that it cannot read");
         assert.equal(await readFile(join(stateDirectory, "recovery.json"), "utf8"), recovery, "the start changed the draft");
 
-        // The person moves the file away, as the window says; the next start opens the draft.
         await page.goto("about:blank");
         await workbench.stop();
         await rename(viewStateFile, `${viewStateFile}.moved`);

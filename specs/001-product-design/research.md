@@ -60,7 +60,7 @@ GoodNotes keeps Undo and Redo in its navigation bar
 
 **Decided by the user, 2026-11-13**: one selection tool, the Lasso, with the selection shape as
 its option. A tap with the Lasso selects the object under the tap. A drag from empty canvas draws
-the selection shape that the Active Tool Menu sets: Freehand (the default), Rectangle, or Oval. A
+the selection shape that the Active Tool Menu sets: Freehand (the default), Ellipse, or Rectangle. A
 drag that starts on the selection moves it (FR-012a).
 
 **Rationale**: Notebook apps have one selection tool, a lasso with shape options. GoodNotes: its Lasso selects all content, uses freehand
