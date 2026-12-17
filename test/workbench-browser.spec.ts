@@ -5783,8 +5783,7 @@ describe("standalone workbench host boundary", function () {
       embeddedUrl.pathname = "/tikz-editor/index.html";
       const embeddedPage = await context.newPage();
       await embeddedPage.goto(embeddedUrl.toString());
-      const embeddedFrame = editorFrame(embeddedPage);
-      const embeddedRail = drawingToolbar(embeddedFrame);
+      const embeddedRail = embeddedPage.locator("[data-diagram-tools]");
       await expect(embeddedRail).toBeVisible({ timeout: 30_000 });
 
       const more = embeddedRail.getByRole("button", { name: "More", exact: true });
@@ -5799,7 +5798,7 @@ describe("standalone workbench host boundary", function () {
         await expect(embeddedRail.getByRole("button", { name, exact: true })).toHaveCount(0);
       }
       await more.click();
-      const menu = embeddedFrame.getByRole("menu", { name: "More", exact: true });
+      const menu = embeddedPage.getByRole("menu", { name: "More", exact: true });
       await expect(menu).toBeVisible();
       for (const name of ["Undo", "Redo", "Layers", "Properties", "Settings"]) {
         await expect(menu.getByRole("menuitem", { name, exact: true })).toHaveCount(1);
