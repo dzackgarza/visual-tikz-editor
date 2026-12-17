@@ -6993,7 +6993,7 @@ index 0ddde08e..20edc253 100644
 +  grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 44px); grid-auto-columns: 44px;
 +}
 diff --git a/packages/app/src/ui/Toolbar.tsx b/packages/app/src/ui/Toolbar.tsx
-index a3293df2..13bf5efd 100644
+index a3293df2..217bb5dc 100644
 --- a/packages/app/src/ui/Toolbar.tsx
 +++ b/packages/app/src/ui/Toolbar.tsx
 @@ -1,5 +1,7 @@
@@ -7229,8 +7229,7 @@ index a3293df2..13bf5efd 100644
 +        document.querySelectorAll<HTMLElement>("[data-canvas-corner]"), (corner) => corner.getBoundingClientRect().top));
 +      const next = { left: bounds.left + 8, right: bounds.right - 8, top: bounds.top + 8, bottom: cornerTop - 8 };
 +      setSafeRect((current) => current?.left === next.left && current.right === next.right && current.top === next.top && current.bottom === next.bottom ? current : next);
-     }
--  }, [bucketPopupClosePending, openPopupMode]);
++    }
 +    const observer = new ResizeObserver(measureCanvas);
 +    function attachViewport() {
 +      if (viewport?.isConnected) return;
@@ -7240,7 +7239,8 @@ index a3293df2..13bf5efd 100644
 +      observer.observe(viewport);
 +      if (viewport.parentElement) observer.observe(viewport.parentElement);
 +      measureCanvas();
-+    }
+     }
+-  }, [bucketPopupClosePending, openPopupMode]);
 +    // FlexLayout/Suspense can mount the canvas after the toolbar's own effects.
 +    const mounts = new MutationObserver(attachViewport);
 +    mounts.observe(document.getElementById("root") ?? document.body, { childList: true, subtree: true });
@@ -7419,7 +7419,7 @@ index a3293df2..13bf5efd 100644
                      }}
                      data-testid={`toolbar-matrix-picker-cell-${row}-${column}`}
                      aria-label={`${row} rows by ${column} columns`}
-@@ -170,69 +394,390 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -170,68 +394,377 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
      return null;
    };
  
@@ -7444,8 +7444,7 @@ index a3293df2..13bf5efd 100644
 +    dispatch({ type: "SET_TOOL_MODE", mode: choice.mode });
 +    closeMenu();
 +  };
- 
--    const bucketFillColorCss = cssColorForToken(bucketFillColor, namedColorLookup) ?? "transparent";
++
 +  /**
 +   * The selection takes the colour of a tapped preset (FR-021): its fill for the Fill tool; otherwise its lines as
 +   * `draw` and its text as `text` (PGF manual 17.4.1, "Text Parameters: Color and Opacity"). `draw` on a node
@@ -7513,6 +7512,30 @@ index a3293df2..13bf5efd 100644
 +    closeMenu();
 +  };
  
+-    const bucketFillColorCss = cssColorForToken(bucketFillColor, namedColorLookup) ?? "transparent";
++  const renderColourOptions = (index: number) => {
++    const colour = presets[index];
++    return <ToolbarPopupSection>
++      <ColorPicker ariaLabel={`Colour ${index + 1}`} value={colour} syntaxValue={colour} allowNone={presetTool === "fill"}
++        namedColorSwatches={projectNamedColorSwatches} onChange={(value) => { editPreset(index, value); }} />
++      <form className={css.exactColorForm} onSubmit={(event) => {
++        event.preventDefault();
++        if (exactColor.trim()) { editPreset(index, exactColor.trim()); setExactColor(""); }
++      }}>
++        <label>Exact xcolor <input type="text" value={exactColor} placeholder={colour} onChange={(event) => { setExactColor(event.currentTarget.value); }} /></label>
++        <button type="submit">Apply exact color</button>
++      </form>
++      <div className={css.presetActions}>
++        <button type="button" aria-pressed={editingPresets} onClick={() => { setEditingPresets((current) => !current); }}>Edit</button>
++        {editingPresets ? <>
++          <button type="button" disabled={index === 0} onClick={() => { movePreset(index, -1); }}>Move earlier</button>
++          <button type="button" disabled={index === presets.length - 1} onClick={() => { movePreset(index, 1); }}>Move later</button>
++          <button type="button" disabled={presets.length <= 1} onClick={() => { removePreset(index); }}>Remove colour</button>
++        </> : null}
++      </div>
++    </ToolbarPopupSection>;
++  };
+ 
 -    return (
 -      <ToolbarToolPopup
 -        key={mode}
@@ -7561,35 +7584,12 @@ index a3293df2..13bf5efd 100644
 -        </div>
 -      </ToolbarToolPopup>
 -    );
-+  const renderColourOptions = (index: number) => {
-+    const colour = presets[index];
-+    return <ToolbarPopupSection>
-+      <ColorPicker ariaLabel={`Colour ${index + 1}`} value={colour} syntaxValue={colour} allowNone={presetTool === "fill"}
-+        namedColorSwatches={projectNamedColorSwatches} onChange={(value) => { editPreset(index, value); }} />
-+      <form className={css.exactColorForm} onSubmit={(event) => {
-+        event.preventDefault();
-+        if (exactColor.trim()) { editPreset(index, exactColor.trim()); setExactColor(""); }
-+      }}>
-+        <label>Exact xcolor <input type="text" value={exactColor} placeholder={colour} onChange={(event) => { setExactColor(event.currentTarget.value); }} /></label>
-+        <button type="submit">Apply exact color</button>
-+      </form>
-+      <div className={css.presetActions}>
-+        <button type="button" aria-pressed={editingPresets} onClick={() => { setEditingPresets((current) => !current); }}>Edit</button>
-+        {editingPresets ? <>
-+          <button type="button" disabled={index === 0} onClick={() => { movePreset(index, -1); }}>Move earlier</button>
-+          <button type="button" disabled={index === presets.length - 1} onClick={() => { movePreset(index, 1); }}>Move later</button>
-+          <button type="button" disabled={presets.length <= 1} onClick={() => { removePreset(index); }}>Remove colour</button>
-+        </> : null}
-+      </div>
-+    </ToolbarPopupSection>;
-+  };
-+
 +  const penWidth = settings.toolbar.penWidth;
 +  const setPenWidth = (text: string) => {
 +    setPenWidthDraft(text);
 +    const value = Number(text);
 +    if (text.trim() !== "" && Number.isFinite(value) && value >= PEN_WIDTH_MIN_PT && value <= PEN_WIDTH_MAX_PT) updateToolbarSettings({ penWidth: value });
-+  };
+   };
 +  const { penStyle, penOpacity, penSmoothing, keepOriginalStroke, eraserMode, eraserSize } = settings.toolbar;
 +  const simplification = settings.canvas.freehandSimplificationUnits;
 +  const eraserModeLabel = ERASER_MODES.find((mode) => mode.id === eraserMode)!.label;
@@ -7747,18 +7747,6 @@ index a3293df2..13bf5efd 100644
 +    return iconFor("addBucket");
 +  };
 +
-+  const toolPhrase = (tool: DrawingTool): string => {
-+    switch (tool) {
-+      case "select": return "Select objects";
-+      case "lasso": return "Select by drawing a loop";
-+      case "pen": return "Draw freehand strokes";
-+      case "eraser": return "Erase strokes";
-+      case "shapes": return "Draw shapes";
-+      case "text": return "Place text";
-+      case "fill": return "Fill an area";
-+    }
-+  };
-+
 +  const renderToolItem = ({ tool, label }: (typeof DRAWING_TOOLS)[number]) => {
 +    const active = tool === activeTool;
 +    const open = menu?.kind === "tool" && menu.tool === tool;
@@ -7786,7 +7774,7 @@ index a3293df2..13bf5efd 100644
 +    };
 +    return <ToolbarToolPopup key={tool} label="Active Tool Menu" open={open} onClose={closeMenu} popup={open ? renderToolMenu(tool) : null}
 +      popupClassName={tool === "shapes" ? popupCss.geometryPicker : undefined}>
-+      <RenderedTooltip content={toolPhrase(tool)}>
++      <RenderedTooltip content={description ? `${label}: ${description}` : label}>
 +        <button type="button" className={[css.btn, active ? css.btnActive : ""].filter(Boolean).join(" ")}
 +          aria-label={label} aria-description={description} aria-pressed={active}
 +          aria-haspopup="dialog" aria-expanded={open}
@@ -7832,8 +7820,8 @@ index a3293df2..13bf5efd 100644
 +    const centerX = Math.max((safeRect?.left ?? 0) + width / 2, Math.min((safeRect?.right ?? window.innerWidth) - width / 2, requestedX));
 +    const centerY = Math.max((safeRect?.top ?? 0) + height / 2, Math.min((safeRect?.bottom ?? window.innerHeight) - height / 2, requestedY));
 +    updateToolbarSettings({ dock, x: Math.max(0, Math.min(1, centerX / window.innerWidth)), y: Math.max(0, Math.min(1, centerY / window.innerHeight)) });
-   };
- 
++  };
++
 +  const toolbarElement = toolbarRef.current?.closest<HTMLElement>("[data-diagram-tools]");
 +  const bounds = toolbarElement?.getBoundingClientRect();
 +  const parentBounds = toolbarElement?.offsetParent?.getBoundingClientRect();
@@ -7865,11 +7853,10 @@ index a3293df2..13bf5efd 100644
 +  const toolStripSize = safeRect ? (verticalDock
 +    ? { maxHeight: Math.max(44, safeRect.bottom - safeRect.top - 40) }
 +    : { maxWidth: Math.max(44, safeRect.right - safeRect.left - 40) }) : undefined;
-+
+ 
    const renderShapeButton = () => {
      const mode = "addShape" as const;
-     const toolDef = TOOL_BUTTONS.find((b) => b.mode === mode)!;
-@@ -257,6 +802,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -257,6 +790,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
              type="button"
              className={[css.btn, isActive ? css.btnActive : ""].filter(Boolean).join(" ")}
              aria-label={toolDef.label}
@@ -7877,7 +7864,7 @@ index a3293df2..13bf5efd 100644
              aria-haspopup="dialog"
              aria-expanded={openPopupMode === mode}
              disabled={unsupported}
-@@ -299,6 +845,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -299,6 +833,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
              type="button"
              className={[css.btn, isActive ? css.btnActive : ""].filter(Boolean).join(" ")}
              aria-label={toolDef.label}
@@ -7885,7 +7872,7 @@ index a3293df2..13bf5efd 100644
              aria-haspopup="dialog"
              aria-expanded={openPopupMode === mode}
              disabled={unsupported}
-@@ -318,10 +865,11 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -318,10 +853,11 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
      const { mode, label, title, icon: Icon } = toolDef;
      const capability = getToolCapabilityStatus(mode);
      const unsupported = capability.status === "unsupported";
@@ -7900,7 +7887,7 @@ index a3293df2..13bf5efd 100644
      const isActive = toolMode === mode;
  
      return (
-@@ -330,9 +878,10 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -330,9 +866,10 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
            type="button"
            className={[css.btn, isActive ? css.btnActive : ""].filter(Boolean).join(" ")}
            aria-label={label}
@@ -7912,7 +7899,7 @@ index a3293df2..13bf5efd 100644
              setOpenPopupMode(null);
            }}
          >
-@@ -342,8 +891,103 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -342,8 +879,103 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
      );
    };
  
@@ -8018,7 +8005,7 @@ index a3293df2..13bf5efd 100644
        {showAppTitle ? (
          <>
            <span className={css.title}>
-@@ -358,9 +1002,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -358,9 +990,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
            const separator = toolDef.separatorBefore ? <div key={`sep-${toolDef.mode}`} className={css.separator} /> : null;
            // Special handling for bucket and shape buttons
            let button;
@@ -8029,7 +8016,7 @@ index a3293df2..13bf5efd 100644
              button = renderMatrixButton();
            } else if (toolDef.mode === "addShape") {
              button = renderShapeButton();
-@@ -387,4 +1029,5 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -387,4 +1017,5 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
        ) : null}
      </div>
    );
