@@ -5842,8 +5842,10 @@ describe("standalone workbench host boundary", function () {
           ["Select", "Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill"],
           `The toolbar holds ${listed}`,
         );
-        assert.equal(names.at(-1), "Add colour", `The toolbar holds ${listed}`);
-        const presets = names.slice(7, snapIndex);
+        assert.deepEqual(names.slice(snapIndex), ["Snap", "Snapping rules"], `The toolbar holds ${listed}`);
+        const presets = names.slice(7, snapIndex - 1); // 7 tools + presets before Add colour
+        // Add colour is just before Snap
+        assert.equal(names[snapIndex - 1], "Add colour", `The toolbar holds ${listed}`);
         assert.equal(presets.length, 3, `The Pen has not three presets: ${listed}`);
         for (const preset of presets) {
           assert.match(preset, /^Colour \d+: .+$/, `The toolbar holds ${listed}`);
