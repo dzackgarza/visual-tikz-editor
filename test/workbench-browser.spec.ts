@@ -132,7 +132,7 @@ describe("standalone workbench host boundary", function () {
   async function chooseTool(
     frame: FrameLocator,
     input: TabletInput | "mouse",
-    name: "Lasso" | "Pen" | "Eraser" | "Shapes" | "Text" | "Fill",
+    name: "Select" | "Lasso" | "Pen" | "Eraser" | "Shapes" | "Text" | "Fill",
   ): Promise<void> {
     const tool = toolbarItem(frame, name);
     if ((await tool.getAttribute("aria-pressed")) !== "true") {
@@ -153,7 +153,7 @@ describe("standalone workbench host boundary", function () {
 
   async function expectToolOptions(
     menu: Locator,
-    name: "Lasso" | "Pen" | "Eraser" | "Shapes" | "Text" | "Fill",
+    name: "Select" | "Lasso" | "Pen" | "Eraser" | "Shapes" | "Text" | "Fill",
   ): Promise<void> {
     const labels = async (locator: Locator) =>
       locator.evaluateAll((nodes) =>
