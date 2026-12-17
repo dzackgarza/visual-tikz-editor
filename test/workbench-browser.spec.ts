@@ -7048,9 +7048,35 @@ describe("standalone workbench host boundary", function () {
         const source = async () => (await editorDebug(page)).source;
         const selection = async () => [...(await editorDebug(page)).selection].sort();
         const preset = (name: string) => toolbar.getByRole("button", { name, exact: true });
+        const selectRectangle = async () => {
+          const box = (await rectangle.boundingBox())!;
+          const pad = 12;
+          await input.penStroke([
+            { x: box.x - pad, y: box.y - pad },
+            { x: box.x + box.width + pad, y: box.y - pad },
+            { x: box.x + box.width + pad, y: box.y + box.height + pad },
+            { x: box.x - pad, y: box.y + box.height + pad },
+            { x: box.x - pad, y: box.y - pad },
+          ]);
+        };
+        const clearSelection = async () => {
+          await chooseTool(frame, input, "Select");
+          const [empty] = await emptyCanvasGesture(frame);
+          await input.touch([empty]);
+          await expect.poll(selection).toEqual([]);
+        };
         const noWords = async (when: string) => {
           assert.equal((await toolbar.innerText()).trim(), "", `The drawing toolbar shows words ${when}`);
           await expect(toolbar.getByRole("textbox")).toHaveCount(0);
+          const names = await toolbar
+            .getByRole("button", { name: /^Colour \d+: / })
+            .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label") ?? ""));
+          for (const name of names) {
+            assert.ok(
+              !/New strokes|Selected stroke|Selected fill|\bfill\b/i.test(name),
+              `A colour button's accessible name names a target ${when}: ${name}`,
+            );
+          }
         };
 
         await chooseTool(frame, input, "Lasso");
@@ -7060,35 +7086,69 @@ describe("standalone workbench host boundary", function () {
 
         await chooseTool(frame, input, "Lasso");
         await noWords("with nothing selected");
-        await input.penStroke([await strokePoint(page, rectangle, 0.1)]);
+        await selectRectangle();
         await expect.poll(selection).toEqual(["path:2"]);
         await noWords("with a selection");
+        // The active tool's preset changes on the same tap that recolours the selection
+        // (FR-021, Tool.activePreset[tool]). Switch to the tool that will draw next; the
+        // selection survives a tool change.
+        await chooseShape(frame, input, "Line");
+        await expect.poll(selection).toEqual(["path:2"]);
         await tap(preset("Colour 3: red"));
         await expect
-          .poll(source, { message: "A Lasso preset did not colour the selected rectangle's stroke" })
+          .poll(source, { message: "A preset did not colour the selected rectangle's stroke" })
           .toMatch(/\\draw\[(draw=)?red\] \(2,2\) rectangle \(5,4\);/);
-        await chooseTool(frame, input, "Fill");
-        await tap(preset("Colour 2: blue!20"));
-        await expect
-          .poll(source, { message: "A Fill preset did not fill the selected rectangle" })
-          .toMatch(/\\draw\[[^\]]*\bfill=blue!20\b[^\]]*\] \(2,2\) rectangle \(5,4\);/);
-
-        await chooseTool(frame, input, "Lasso");
-        await input.penStroke([at(10, 10)]);
-        await expect.poll(selection).toEqual([]);
-        await chooseShape(frame, input, "Line");
-        const written = await source();
-        await tap(preset("Colour 2: blue"));
-        await expect(preset("Colour 2: blue")).toHaveAttribute("aria-pressed", "true");
-        await canvasSettled(frame);
-        assert.equal(await source(), written, "A preset chosen with nothing selected changed the source");
+        await expect(preset("Colour 3: red")).toHaveAttribute("aria-pressed", "true");
+        await expect(preset("Colour 1: black")).toHaveAttribute("aria-pressed", "false");
+        // Clear the selection without another preset choice, then return to Shapes.
+        // The tool's active preset must survive both tool changes.
+        await clearSelection();
+        await chooseTool(frame, input, "Shapes");
+        await expect(preset("Colour 3: red")).toHaveAttribute("aria-pressed", "true");
         const [from, to] = [at(1, 8), at(6, 8)];
         await input.penStroke(
           Array.from({ length: 8 }, (_, i) => ({ x: from.x + ((to.x - from.x) * i) / 7, y: from.y })),
         );
         await expect
+          .poll(source, { message: "The line drawn after recolouring the selection is not red" })
+          .toMatch(/\\draw\[(draw=)?red\] \([-\d.]+,[-\d.]+\) -- \([-\d.]+,[-\d.]+\);/);
+
+        // No selection: picking a swatch sets the next strokes' colour without editing source.
+        await clearSelection();
+        await chooseTool(frame, input, "Shapes");
+        const written = await source();
+        await tap(preset("Colour 2: blue"));
+        await expect(preset("Colour 2: blue")).toHaveAttribute("aria-pressed", "true");
+        await canvasSettled(frame);
+        assert.equal(await source(), written, "A preset chosen with nothing selected changed the source");
+        const [from2, to2] = [at(1, 9), at(6, 9)];
+        await input.penStroke(
+          Array.from({ length: 8 }, (_, i) => ({ x: from2.x + ((to2.x - from2.x) * i) / 7, y: from2.y })),
+        );
+        await expect
           .poll(source, { message: "The line drawn after the preset is not blue" })
-          .toMatch(/\\draw\[(draw=)?blue\] \(1,8\) -- \(6,8\);/);
+          .toMatch(/\\draw\[(draw=)?blue\] \([-\d.]+,[-\d.]+\) -- \([-\d.]+,[-\d.]+\);/);
+
+        // Active preset is per tool: Lasso and Fill each keep their own presets and choice.
+        await chooseTool(frame, input, "Lasso");
+        assert.deepEqual(await presetValues(frame), ["black", "blue", "red"], "The Lasso lost its presets");
+        assert.deepEqual(
+          await preset("Colour 1: black").evaluate((button) => button.getAttribute("aria-pressed")),
+          "true",
+          "The Lasso's choice changed with the Shapes tool's",
+        );
+        await chooseTool(frame, input, "Fill");
+        assert.deepEqual(await presetValues(frame), ["yellow!30", "blue!20", "red!20"], "The Fill lost its presets");
+        await expect(preset("Colour 1: yellow!30")).toHaveAttribute("aria-pressed", "true");
+        await chooseTool(frame, input, "Lasso");
+        await selectRectangle();
+        await expect.poll(selection).toEqual(["path:2"]);
+        await chooseTool(frame, input, "Fill");
+        await tap(preset("Colour 2: blue!20"));
+        await expect
+          .poll(source, { message: "A Fill preset did not fill the selected rectangle" })
+          .toMatch(/\\draw\[[^\]]*\bfill=blue!20\b[^\]]*\] \(2,2\) rectangle \(5,4\);/);
+        await expect(preset("Colour 2: blue!20")).toHaveAttribute("aria-pressed", "true");
 
         await chooseTool(frame, input, "Pen");
         const presets = toolbar.getByRole("button", { name: /^Colour \d+: / });
