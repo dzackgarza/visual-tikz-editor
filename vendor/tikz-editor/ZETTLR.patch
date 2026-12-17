@@ -6993,7 +6993,7 @@ index 0ddde08e..20edc253 100644
 +  grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 44px); grid-auto-columns: 44px;
 +}
 diff --git a/packages/app/src/ui/Toolbar.tsx b/packages/app/src/ui/Toolbar.tsx
-index a3293df2..217bb5dc 100644
+index a3293df2..63e5f84b 100644
 --- a/packages/app/src/ui/Toolbar.tsx
 +++ b/packages/app/src/ui/Toolbar.tsx
 @@ -1,5 +1,7 @@
@@ -7006,7 +7006,7 @@ index a3293df2..217bb5dc 100644
  import { useProjectNamedColorSwatches } from "../colors/project-named-colors";
  import { useEditorStore } from "../store/store";
  import { getActiveEditorPlatform } from "../platform/current";
-@@ -7,18 +9,29 @@ import { NODE_SHAPE_OPTIONS } from "tikz-editor/edit/inspector";
+@@ -7,18 +9,31 @@ import { NODE_SHAPE_OPTIONS } from "tikz-editor/edit/inspector";
  import { ColorPicker, cssColorForToken } from "./ColorPicker";
  import { getToolCapabilityStatus } from "./capabilities";
  import { RenderedTooltip } from "./RenderedTooltip";
@@ -7030,6 +7030,8 @@ index a3293df2..217bb5dc 100644
  import popupCss from "./ToolbarToolPopup.module.css";
  import type { ToolMode } from "../store/types";
 +import { useSettingsStore } from "../settings/useSettingsStore";
++import { shortcutLabel, shortcutsFor } from "../settings/keybindings";
++import { APP_MENU_COMMAND_IDS, type AppMenuCommandId } from "../app-menu";
 +import { ERASER_SIZE_MAX_PX, ERASER_SIZE_MIN_PX, MAX_PRESETS, type EraserMode, type PenStyle, type PresetTool, type ToolbarSettings } from "../settings/types";
  import css from "./Toolbar.module.css";
 +import { useSelector } from "@xstate/react";
@@ -7040,7 +7042,7 @@ index a3293df2..217bb5dc 100644
  
  const SHAPE_POPUP_CHOICES = NODE_SHAPE_OPTIONS.map((option) => ({
    id: option.value,
-@@ -26,16 +39,72 @@ const SHAPE_POPUP_CHOICES = NODE_SHAPE_OPTIONS.map((option) => ({
+@@ -26,16 +41,82 @@ const SHAPE_POPUP_CHOICES = NODE_SHAPE_OPTIONS.map((option) => ({
    previewSvg: GENERATED_NODE_SHAPE_PREVIEWS[option.value] ?? null
  }));
  
@@ -7061,6 +7063,16 @@ index a3293df2..217bb5dc 100644
 +  { tool: "select", label: "Select" }, { tool: "lasso", label: "Lasso" }, { tool: "pen", label: "Pen" }, { tool: "eraser", label: "Eraser" },
 +  { tool: "shapes", label: "Shapes" }, { tool: "text", label: "Text" }, { tool: "fill", label: "Fill" }
 +];
++/** The command a dock tool activates: its current shortcut belongs in the hover tooltip (R11, FR-070). */
++const TOOL_SHORTCUT_COMMAND: Readonly<Record<DrawingTool, AppMenuCommandId>> = {
++  select: APP_MENU_COMMAND_IDS.TOOL_SELECT,
++  lasso: APP_MENU_COMMAND_IDS.TOOL_LASSO,
++  pen: APP_MENU_COMMAND_IDS.INSERT_FREEHAND,
++  eraser: APP_MENU_COMMAND_IDS.TOOL_ERASER,
++  shapes: APP_MENU_COMMAND_IDS.INSERT_SHAPE,
++  text: APP_MENU_COMMAND_IDS.INSERT_NODE,
++  fill: APP_MENU_COMMAND_IDS.TOOL_BUCKET,
++};
 +const LASSO_SHAPES: readonly { id: ToolbarSettings["lassoShape"]; label: string }[] = [
 +  { id: "freehand", label: "Freehand" }, { id: "ellipse", label: "Ellipse" }, { id: "rectangle", label: "Rectangle" }
 +];
@@ -7115,7 +7127,7 @@ index a3293df2..217bb5dc 100644
    const selectedAddShape = useEditorStore((s) => s.selectedAddShape);
    const selectedAddMatrixRows = useEditorStore((s) => s.selectedAddMatrixRows);
    const selectedAddMatrixColumns = useEditorStore((s) => s.selectedAddMatrixColumns);
-@@ -45,8 +114,26 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -45,8 +126,26 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
      () => new Map(projectNamedColorSwatches.map((swatch) => [swatch.token, swatch.cssColor] as const)),
      [projectNamedColorSwatches]
    );
@@ -7143,7 +7155,7 @@ index a3293df2..217bb5dc 100644
    const [matrixHoverSize, setMatrixHoverSize] = useState<{ rows: number; columns: number } | null>(null);
    const matrixPreviewRows = matrixHoverSize?.rows ?? selectedAddMatrixRows;
    const matrixPreviewColumns = matrixHoverSize?.columns ?? selectedAddMatrixColumns;
-@@ -56,70 +143,204 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -56,70 +155,204 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
      typeof navigator !== "undefined" &&
      /(mac|iphone|ipad)/i.test(navigator.platform);
    const showAppTitle = !isDesktop;
@@ -7229,7 +7241,8 @@ index a3293df2..217bb5dc 100644
 +        document.querySelectorAll<HTMLElement>("[data-canvas-corner]"), (corner) => corner.getBoundingClientRect().top));
 +      const next = { left: bounds.left + 8, right: bounds.right - 8, top: bounds.top + 8, bottom: cornerTop - 8 };
 +      setSafeRect((current) => current?.left === next.left && current.right === next.right && current.top === next.top && current.bottom === next.bottom ? current : next);
-+    }
+     }
+-  }, [bucketPopupClosePending, openPopupMode]);
 +    const observer = new ResizeObserver(measureCanvas);
 +    function attachViewport() {
 +      if (viewport?.isConnected) return;
@@ -7239,8 +7252,7 @@ index a3293df2..217bb5dc 100644
 +      observer.observe(viewport);
 +      if (viewport.parentElement) observer.observe(viewport.parentElement);
 +      measureCanvas();
-     }
--  }, [bucketPopupClosePending, openPopupMode]);
++    }
 +    // FlexLayout/Suspense can mount the canvas after the toolbar's own effects.
 +    const mounts = new MutationObserver(attachViewport);
 +    mounts.observe(document.getElementById("root") ?? document.body, { childList: true, subtree: true });
@@ -7389,7 +7401,7 @@ index a3293df2..217bb5dc 100644
              }}
              testIdPrefix="toolbar-shape-choice"
            />
-@@ -132,9 +353,11 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -132,9 +365,11 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
        const isSelected = (row: number, column: number): boolean =>
          row <= matrixPreviewRows && column <= matrixPreviewColumns;
        return (
@@ -7402,7 +7414,7 @@ index a3293df2..217bb5dc 100644
              data-testid="toolbar-matrix-picker-grid"
              onMouseLeave={() => { setMatrixHoverSize(null); }}
            >
-@@ -144,6 +367,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -144,6 +379,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
                    <button
                      key={`${row}-${column}`}
                      type="button"
@@ -7410,7 +7422,7 @@ index a3293df2..217bb5dc 100644
                      className={[
                        popupCss.matrixPickerCell,
                        isSelected(row, column) ? popupCss.matrixPickerCellSelected : ""
-@@ -154,7 +378,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -154,7 +390,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
                        dispatch({ type: "SET_ADD_MATRIX_PRESET", rows: row, columns: column });
                        dispatch({ type: "SET_TOOL_MODE", mode: "addMatrix" });
                        setMatrixHoverSize(null);
@@ -7419,7 +7431,7 @@ index a3293df2..217bb5dc 100644
                      }}
                      data-testid={`toolbar-matrix-picker-cell-${row}-${column}`}
                      aria-label={`${row} rows by ${column} columns`}
-@@ -170,68 +394,377 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -170,69 +406,380 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
      return null;
    };
  
@@ -7444,7 +7456,8 @@ index a3293df2..217bb5dc 100644
 +    dispatch({ type: "SET_TOOL_MODE", mode: choice.mode });
 +    closeMenu();
 +  };
-+
+ 
+-    const bucketFillColorCss = cssColorForToken(bucketFillColor, namedColorLookup) ?? "transparent";
 +  /**
 +   * The selection takes the colour of a tapped preset (FR-021): its fill for the Fill tool; otherwise its lines as
 +   * `draw` and its text as `text` (PGF manual 17.4.1, "Text Parameters: Color and Opacity"). `draw` on a node
@@ -7512,30 +7525,6 @@ index a3293df2..217bb5dc 100644
 +    closeMenu();
 +  };
  
--    const bucketFillColorCss = cssColorForToken(bucketFillColor, namedColorLookup) ?? "transparent";
-+  const renderColourOptions = (index: number) => {
-+    const colour = presets[index];
-+    return <ToolbarPopupSection>
-+      <ColorPicker ariaLabel={`Colour ${index + 1}`} value={colour} syntaxValue={colour} allowNone={presetTool === "fill"}
-+        namedColorSwatches={projectNamedColorSwatches} onChange={(value) => { editPreset(index, value); }} />
-+      <form className={css.exactColorForm} onSubmit={(event) => {
-+        event.preventDefault();
-+        if (exactColor.trim()) { editPreset(index, exactColor.trim()); setExactColor(""); }
-+      }}>
-+        <label>Exact xcolor <input type="text" value={exactColor} placeholder={colour} onChange={(event) => { setExactColor(event.currentTarget.value); }} /></label>
-+        <button type="submit">Apply exact color</button>
-+      </form>
-+      <div className={css.presetActions}>
-+        <button type="button" aria-pressed={editingPresets} onClick={() => { setEditingPresets((current) => !current); }}>Edit</button>
-+        {editingPresets ? <>
-+          <button type="button" disabled={index === 0} onClick={() => { movePreset(index, -1); }}>Move earlier</button>
-+          <button type="button" disabled={index === presets.length - 1} onClick={() => { movePreset(index, 1); }}>Move later</button>
-+          <button type="button" disabled={presets.length <= 1} onClick={() => { removePreset(index); }}>Remove colour</button>
-+        </> : null}
-+      </div>
-+    </ToolbarPopupSection>;
-+  };
- 
 -    return (
 -      <ToolbarToolPopup
 -        key={mode}
@@ -7584,12 +7573,35 @@ index a3293df2..217bb5dc 100644
 -        </div>
 -      </ToolbarToolPopup>
 -    );
++  const renderColourOptions = (index: number) => {
++    const colour = presets[index];
++    return <ToolbarPopupSection>
++      <ColorPicker ariaLabel={`Colour ${index + 1}`} value={colour} syntaxValue={colour} allowNone={presetTool === "fill"}
++        namedColorSwatches={projectNamedColorSwatches} onChange={(value) => { editPreset(index, value); }} />
++      <form className={css.exactColorForm} onSubmit={(event) => {
++        event.preventDefault();
++        if (exactColor.trim()) { editPreset(index, exactColor.trim()); setExactColor(""); }
++      }}>
++        <label>Exact xcolor <input type="text" value={exactColor} placeholder={colour} onChange={(event) => { setExactColor(event.currentTarget.value); }} /></label>
++        <button type="submit">Apply exact color</button>
++      </form>
++      <div className={css.presetActions}>
++        <button type="button" aria-pressed={editingPresets} onClick={() => { setEditingPresets((current) => !current); }}>Edit</button>
++        {editingPresets ? <>
++          <button type="button" disabled={index === 0} onClick={() => { movePreset(index, -1); }}>Move earlier</button>
++          <button type="button" disabled={index === presets.length - 1} onClick={() => { movePreset(index, 1); }}>Move later</button>
++          <button type="button" disabled={presets.length <= 1} onClick={() => { removePreset(index); }}>Remove colour</button>
++        </> : null}
++      </div>
++    </ToolbarPopupSection>;
+   };
+ 
 +  const penWidth = settings.toolbar.penWidth;
 +  const setPenWidth = (text: string) => {
 +    setPenWidthDraft(text);
 +    const value = Number(text);
 +    if (text.trim() !== "" && Number.isFinite(value) && value >= PEN_WIDTH_MIN_PT && value <= PEN_WIDTH_MAX_PT) updateToolbarSettings({ penWidth: value });
-   };
++  };
 +  const { penStyle, penOpacity, penSmoothing, keepOriginalStroke, eraserMode, eraserSize } = settings.toolbar;
 +  const simplification = settings.canvas.freehandSimplificationUnits;
 +  const eraserModeLabel = ERASER_MODES.find((mode) => mode.id === eraserMode)!.label;
@@ -7755,6 +7767,8 @@ index a3293df2..217bb5dc 100644
 +    const description = tool === "shapes" ? geometryChoiceLabel(shownGeometry)
 +      : tool === "eraser" ? eraserModeLabel
 +        : undefined;
++    const [shortcut] = shortcutsFor(TOOL_SHORTCUT_COMMAND[tool], settings.keybindings);
++    const tooltip = `${label}${description ? `: ${description}` : ""}${shortcut ? ` (${shortcutLabel(shortcut)})` : ""}`;
 +    const startHold = (event: ReactPointerEvent<HTMLButtonElement>) => {
 +      if (event.button !== 0) return;
 +      suppressToolClick.current = false;
@@ -7774,7 +7788,7 @@ index a3293df2..217bb5dc 100644
 +    };
 +    return <ToolbarToolPopup key={tool} label="Active Tool Menu" open={open} onClose={closeMenu} popup={open ? renderToolMenu(tool) : null}
 +      popupClassName={tool === "shapes" ? popupCss.geometryPicker : undefined}>
-+      <RenderedTooltip content={description ? `${label}: ${description}` : label}>
++      <RenderedTooltip content={tooltip}>
 +        <button type="button" className={[css.btn, active ? css.btnActive : ""].filter(Boolean).join(" ")}
 +          aria-label={label} aria-description={description} aria-pressed={active}
 +          aria-haspopup="dialog" aria-expanded={open}
@@ -7853,10 +7867,11 @@ index a3293df2..217bb5dc 100644
 +  const toolStripSize = safeRect ? (verticalDock
 +    ? { maxHeight: Math.max(44, safeRect.bottom - safeRect.top - 40) }
 +    : { maxWidth: Math.max(44, safeRect.right - safeRect.left - 40) }) : undefined;
- 
++
    const renderShapeButton = () => {
      const mode = "addShape" as const;
-@@ -257,6 +790,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+     const toolDef = TOOL_BUTTONS.find((b) => b.mode === mode)!;
+@@ -257,6 +804,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
              type="button"
              className={[css.btn, isActive ? css.btnActive : ""].filter(Boolean).join(" ")}
              aria-label={toolDef.label}
@@ -7864,7 +7879,7 @@ index a3293df2..217bb5dc 100644
              aria-haspopup="dialog"
              aria-expanded={openPopupMode === mode}
              disabled={unsupported}
-@@ -299,6 +833,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -299,6 +847,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
              type="button"
              className={[css.btn, isActive ? css.btnActive : ""].filter(Boolean).join(" ")}
              aria-label={toolDef.label}
@@ -7872,7 +7887,7 @@ index a3293df2..217bb5dc 100644
              aria-haspopup="dialog"
              aria-expanded={openPopupMode === mode}
              disabled={unsupported}
-@@ -318,10 +853,11 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -318,10 +867,11 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
      const { mode, label, title, icon: Icon } = toolDef;
      const capability = getToolCapabilityStatus(mode);
      const unsupported = capability.status === "unsupported";
@@ -7887,7 +7902,7 @@ index a3293df2..217bb5dc 100644
      const isActive = toolMode === mode;
  
      return (
-@@ -330,9 +866,10 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -330,9 +880,10 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
            type="button"
            className={[css.btn, isActive ? css.btnActive : ""].filter(Boolean).join(" ")}
            aria-label={label}
@@ -7899,7 +7914,7 @@ index a3293df2..217bb5dc 100644
              setOpenPopupMode(null);
            }}
          >
-@@ -342,8 +879,103 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -342,8 +893,103 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
      );
    };
  
@@ -8005,7 +8020,7 @@ index a3293df2..217bb5dc 100644
        {showAppTitle ? (
          <>
            <span className={css.title}>
-@@ -358,9 +990,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -358,9 +1004,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
            const separator = toolDef.separatorBefore ? <div key={`sep-${toolDef.mode}`} className={css.separator} /> : null;
            // Special handling for bucket and shape buttons
            let button;
@@ -8016,7 +8031,7 @@ index a3293df2..217bb5dc 100644
              button = renderMatrixButton();
            } else if (toolDef.mode === "addShape") {
              button = renderShapeButton();
-@@ -387,4 +1017,5 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -387,4 +1031,5 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
        ) : null}
      </div>
    );

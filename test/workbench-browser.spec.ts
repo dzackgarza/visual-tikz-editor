@@ -5778,6 +5778,21 @@ describe("standalone workbench host boundary", function () {
         assert.equal(item.words, "", `${item.name} renders text "${item.words}"`);
       }
 
+      // Every labelled dock control has a pointer tooltip; the name is its accessible name.
+      const labelledControls = rail.locator("button[aria-label]");
+      const controlCount = await labelledControls.count();
+      assert.ok(controlCount > 0, "no labelled dock controls found");
+      for (let index = 0; index < controlCount; index++) {
+        const control = labelledControls.nth(index);
+        const name = await control.getAttribute("aria-label");
+        const box = (await control.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        const tooltip = frame.getByRole("tooltip");
+        await expect(tooltip, `${name} has no pointer tooltip`).toBeVisible();
+        await page.mouse.move(2, 2);
+        await expect(tooltip).toHaveCount(0);
+      }
+
       // Layers, Properties, and Settings are absent from the dock in the standalone app.
       for (const name of ["Layers", "Properties", "Settings", "Undo", "Redo"]) {
         await expect(rail.getByRole("button", { name, exact: true })).toHaveCount(0);
@@ -5798,6 +5813,10 @@ describe("standalone workbench host boundary", function () {
         .locator('button[aria-label]')
         .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? ""));
       assert.equal(controlNames.at(-1), "More", `More is not last: ${controlNames.join(", ")}`);
+      const moreBox = (await more.boundingBox())!;
+      await embeddedPage.mouse.move(moreBox.x + moreBox.width / 2, moreBox.y + moreBox.height / 2);
+      await expect(embeddedPage.getByRole("tooltip")).toBeVisible();
+      await embeddedPage.mouse.move(2, 2);
 
       for (const name of ["Layers", "Properties", "Settings", "Undo", "Redo"]) {
         await expect(embeddedRail.getByRole("button", { name, exact: true })).toHaveCount(0);
@@ -5815,7 +5834,7 @@ describe("standalone workbench host boundary", function () {
   for (const tablet of TABLET_VIEWPORTS) {
     story(
       { viewport: tablet },
-      `the drawing toolbar holds Lasso, Pen, Eraser, Shapes, Text, Fill, the active tool's presets, and Add colour, all as symbols, and nothing else, in ${tablet.name}`,
+      `the drawing toolbar holds Select, Lasso, Pen, Eraser, Shapes, Text, Fill, the active tool's presets, Add colour, Snap and Snapping rules, all as symbols, and nothing else, in ${tablet.name}`,
       async function () {
         await editorReady(page);
         const frame = editorFrame(page);
@@ -9335,23 +9354,37 @@ describe("standalone workbench host boundary", function () {
 
   story(
     { viewport: { width: 768, height: 1024 } },
-    "names no key in the tooltips a hovering pen shows on the drawing toolbar",
+    "names each assigned shortcut in its tool tooltip and runs it from the drawing toolbar",
     async function () {
       await editorReady(page);
       const frame = editorFrame(page);
       const input = await TabletInput.attach(page);
       const rail = drawingToolbar(frame);
-      for (const name of ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill"]) {
+      const tools: readonly [name: string, shortcut: string | null, tool: string | null][] = [
+        ["Select", "V", "select"],
+        ["Lasso", null, null],
+        ["Pen", "F", "addFreehand"],
+        ["Eraser", null, null],
+        ["Shapes", "S", "addShape"],
+        ["Text", "N", "addNode"],
+        ["Fill", null, null],
+      ];
+      for (const [name, shortcut, tool] of tools) {
         const box = (await rail.getByRole("button", { name, exact: true }).boundingBox())!;
         await input.penHover({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
         const tooltip = frame.getByRole("tooltip");
         await expect(tooltip).toBeVisible();
-        assert.doesNotMatch(
-          await tooltip.innerText(),
-          /\([A-Z]\)|Ctrl|Cmd|Shift|Alt|Esc/,
-          `${name} tooltip`,
-        );
+        const text = await tooltip.innerText();
+        if (shortcut === null) {
+          assert.doesNotMatch(text, /\([A-Z]\)|Ctrl|Cmd|Shift|Alt|Esc/, `${name} tooltip`);
+        } else {
+          assert.ok(text.includes(`(${shortcut})`), `${name} tooltip lacks ${shortcut}: ${text}`);
+        }
         await input.penHover({ x: 2, y: 2 });
+        if (tool !== null) {
+          await page.keyboard.press(shortcut!);
+          await expect.poll(async () => (await editorDebug(page)).tool).toBe(tool);
+        }
       }
     },
   );
