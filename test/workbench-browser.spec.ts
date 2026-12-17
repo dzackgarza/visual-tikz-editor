@@ -7068,6 +7068,15 @@ describe("standalone workbench host boundary", function () {
         const noWords = async (when: string) => {
           assert.equal((await toolbar.innerText()).trim(), "", `The drawing toolbar shows words ${when}`);
           await expect(toolbar.getByRole("textbox")).toHaveCount(0);
+          const names = await toolbar
+            .getByRole("button", { name: /^Colour \d+: / })
+            .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label") ?? ""));
+          for (const name of names) {
+            assert.ok(
+              !/New strokes|Selected stroke|Selected fill|\bfill\b/i.test(name),
+              `A colour button's accessible name names a target ${when}: ${name}`,
+            );
+          }
         };
 
         await chooseTool(frame, input, "Lasso");
