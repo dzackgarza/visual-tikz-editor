@@ -158,7 +158,7 @@ function savePreference(key: string, value: string): Promise<void> {
 }
 function editorPageUrl(view: { view?: "settings" }): string {
   const url = new URL("/tikz-editor/index.html", window.location.href);
-  url.hash = new URLSearchParams({ storage: JSON.stringify(preferences), ...view }).toString();
+  url.hash = new URLSearchParams({ storage: JSON.stringify(preferences), shell: "1", ...view }).toString();
   return url.href;
 }
 const settingsUrl = ref<string | null>(null);

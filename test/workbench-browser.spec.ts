@@ -126,13 +126,18 @@ describe("standalone workbench host boundary", function () {
   const documentPanelButton = (name: "Layers" | "Properties") => documentBarButton(name);
   const sidePanel = (frame: FrameLocator, name: "Layers" | "Properties") =>
     frame.getByRole("complementary", { name, exact: true });
-  const snapToggle = (frame: FrameLocator) => frame.getByRole("button", { name: "Snap", exact: true });
+  // The dock now has its own Snap control; these stories exercise the canvas control.
+  const canvasControls = (frame: FrameLocator) => frame.locator("[data-canvas-corner]");
+  const snapToggle = (frame: FrameLocator) =>
+    canvasControls(frame).getByRole("button", { name: "Snap", exact: true });
+  const snappingRules = (frame: FrameLocator) =>
+    canvasControls(frame).getByRole("button", { name: "Snapping rules", exact: true });
   const zoomControl = (frame: FrameLocator) => frame.getByRole("button", { name: "Zoom and display", exact: true });
 
   async function chooseTool(
     frame: FrameLocator,
     input: TabletInput | "mouse",
-    name: "Lasso" | "Pen" | "Eraser" | "Shapes" | "Text" | "Fill",
+    name: "Select" | "Lasso" | "Pen" | "Eraser" | "Shapes" | "Text" | "Fill",
   ): Promise<void> {
     const tool = toolbarItem(frame, name);
     if ((await tool.getAttribute("aria-pressed")) !== "true") {
@@ -153,7 +158,7 @@ describe("standalone workbench host boundary", function () {
 
   async function expectToolOptions(
     menu: Locator,
-    name: "Lasso" | "Pen" | "Eraser" | "Shapes" | "Text" | "Fill",
+    name: "Select" | "Lasso" | "Pen" | "Eraser" | "Shapes" | "Text" | "Fill",
   ): Promise<void> {
     const labels = async (locator: Locator) =>
       locator.evaluateAll((nodes) =>
@@ -251,7 +256,7 @@ describe("standalone workbench host boundary", function () {
     rule: SnapRule,
     on: boolean,
   ): Promise<void> {
-    const trigger = frame.getByRole("button", { name: "Snapping rules", exact: true });
+    const trigger = snappingRules(frame);
     await input.touch([await stableCenter(trigger)]);
     const popup = frame.getByRole("dialog", { name: "Tool options" });
     const toggle = popup.getByRole("button", { name: rule, exact: true });
@@ -1161,7 +1166,7 @@ describe("standalone workbench host boundary", function () {
           return [...added.matchAll(/-?\d+(?:\.\d+)?/g)].map((match) => Number(match[0]));
         };
         const snapping = snapToggle(frame);
-        const rulesButton = frame.getByRole("button", { name: "Snapping rules", exact: true });
+        const rulesButton = snappingRules(frame);
         const popup = frame.getByRole("dialog", { name: "Tool options" });
         const rules = ["Lattice", "Objects", "Alignment", "Angle"] as const;
         const ruleStates = async () => {
@@ -1238,7 +1243,7 @@ describe("standalone workbench host boundary", function () {
         const rail = drawingToolbar(frame);
         const popup = frame.getByRole("dialog", { name: "Tool options" });
         await expect(snapToggle(frame)).toHaveAttribute("aria-pressed", "true");
-        const snap = frame.getByRole("button", { name: "Snapping rules", exact: true });
+        const snap = snappingRules(frame);
         await expect(
           rail.getByRole("button", { name: "Lock to lattice", exact: true }),
         ).toHaveCount(0);
@@ -5151,7 +5156,7 @@ describe("standalone workbench host boundary", function () {
             horizontal: element.scrollWidth - element.clientWidth,
           }));
           assert.deepEqual(overflow, { vertical: 0, horizontal: 0 });
-          for (const name of ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill", "Add colour"]) {
+          for (const name of ["Select", "Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill", "Add colour"]) {
             await expect(rail.getByRole("button", { name, exact: true })).toBeInViewport({
               ratio: 1,
             });
@@ -5714,7 +5719,7 @@ describe("standalone workbench host boundary", function () {
         await chooseTool(frame, input, "Pen");
         await editorReady(page);
 
-        for (const name of ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill", "Add colour"]) {
+        for (const name of ["Select", "Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill", "Add colour"]) {
           await expect(toolbarItem(frame, name)).toBeVisible();
         }
         await expect(drawingToolbar(frame).getByRole("button", { name: /^Colour \d+: / })).toHaveCount(3);
@@ -5740,10 +5745,96 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
+  story(
+    { viewport: { width: 1280, height: 800 } },
+    "shows every dock control by accessible name with no text, and keeps Layers, Properties, and Settings off the standalone dock but in the embedded host More menu",
+    async function () {
+      await editorReady(page);
+      const frame = editorFrame(page);
+      const rail = drawingToolbar(frame);
+      await expect(rail).toBeVisible();
+
+      const requiredNames = [
+        "Select", "Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill",
+        "Add colour", "Snap", "Snapping rules",
+      ];
+      for (const name of requiredNames) {
+        await expect(rail.getByRole("button", { name, exact: true })).toHaveCount(1);
+      }
+      const swatches = rail.getByRole("button", { name: /^Colour \d+: / });
+      assert.ok((await swatches.count()) >= 1, "no colour swatches found");
+
+      // Every dock control is an icon, with no words.
+      const items = await rail
+        .locator('button, input, select, textarea, [role="button"], [role="slider"], [role="option"], [tabindex]:not([tabindex="-1"])')
+        .evaluateAll((elements) =>
+          elements.map((element) => ({
+            name: element.getAttribute("aria-label") ?? "",
+            words: (element as HTMLElement).innerText.trim(),
+          })),
+        );
+      assert.ok(items.length > 0, "no dock controls found");
+      for (const item of items) {
+        assert.equal(item.words, "", `${item.name} renders text "${item.words}"`);
+      }
+
+      // Every labelled dock control has a pointer tooltip; the name is its accessible name.
+      const labelledControls = rail.locator("button[aria-label]");
+      const controlCount = await labelledControls.count();
+      assert.ok(controlCount > 0, "no labelled dock controls found");
+      for (let index = 0; index < controlCount; index++) {
+        const control = labelledControls.nth(index);
+        const name = await control.getAttribute("aria-label");
+        const box = (await control.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        const tooltip = frame.getByRole("tooltip");
+        await expect(tooltip, `${name} has no pointer tooltip`).toBeVisible();
+        await page.mouse.move(2, 2);
+        await expect(tooltip).toHaveCount(0);
+      }
+
+      // Layers, Properties, and Settings are absent from the dock in the standalone app.
+      for (const name of ["Layers", "Properties", "Settings", "Undo", "Redo"]) {
+        await expect(rail.getByRole("button", { name, exact: true })).toHaveCount(0);
+      }
+
+      // In the embedded host (no shell document bar), they sit in a More (ellipsis) button at the end of the dock.
+      const embeddedUrl = new URL(url);
+      embeddedUrl.pathname = "/tikz-editor/index.html";
+      const embeddedPage = await context.newPage();
+      await embeddedPage.goto(embeddedUrl.toString());
+      const embeddedRail = embeddedPage.locator("[data-diagram-tools]");
+      await expect(embeddedRail).toBeVisible({ timeout: 30_000 });
+
+      const more = embeddedRail.getByRole("button", { name: "More", exact: true });
+      await expect(more).toHaveCount(1);
+      // More is at the end of the dock.
+      const controlNames = await embeddedRail
+        .locator('button[aria-label]')
+        .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? ""));
+      assert.equal(controlNames.at(-1), "More", `More is not last: ${controlNames.join(", ")}`);
+      const moreBox = (await more.boundingBox())!;
+      await embeddedPage.mouse.move(moreBox.x + moreBox.width / 2, moreBox.y + moreBox.height / 2);
+      await expect(embeddedPage.getByRole("tooltip")).toBeVisible();
+      await embeddedPage.mouse.move(2, 2);
+
+      for (const name of ["Layers", "Properties", "Settings", "Undo", "Redo"]) {
+        await expect(embeddedRail.getByRole("button", { name, exact: true })).toHaveCount(0);
+      }
+      await more.click();
+      const menu = embeddedPage.getByRole("menu", { name: "More", exact: true });
+      await expect(menu).toBeVisible();
+      for (const name of ["Undo", "Redo", "Layers", "Properties", "Settings"]) {
+        await expect(menu.getByRole("menuitem", { name, exact: true })).toHaveCount(1);
+      }
+      await embeddedPage.close();
+    },
+  );
+
   for (const tablet of TABLET_VIEWPORTS) {
     story(
       { viewport: tablet },
-      `the drawing toolbar holds Lasso, Pen, Eraser, Shapes, Text, Fill, the active tool's presets, and Add colour, all as symbols, and nothing else, in ${tablet.name}`,
+      `the drawing toolbar holds Select, Lasso, Pen, Eraser, Shapes, Text, Fill, the active tool's presets, Add colour, Snap and Snapping rules, all as symbols, and nothing else, in ${tablet.name}`,
       async function () {
         await editorReady(page);
         const frame = editorFrame(page);
@@ -5766,13 +5857,19 @@ describe("standalone workbench host boundary", function () {
           );
         const names = items.map((item) => item.name);
         const listed = names.join(", ");
+        const snapIndex = names.indexOf("Snap");
+        const snapRulesIndex = names.indexOf("Snapping rules");
+        assert.ok(snapIndex > -1, `Snap missing from toolbar: ${listed}`);
+        assert.ok(snapRulesIndex === snapIndex + 1, `Snapping rules missing after Snap: ${listed}`);
         assert.deepEqual(
-          names.slice(0, 6),
-          ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill"],
+          names.slice(0, 7),
+          ["Select", "Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill"],
           `The toolbar holds ${listed}`,
         );
-        assert.equal(names.at(-1), "Add colour", `The toolbar holds ${listed}`);
-        const presets = names.slice(6, -1);
+        assert.deepEqual(names.slice(snapIndex), ["Snap", "Snapping rules"], `The toolbar holds ${listed}`);
+        const presets = names.slice(7, snapIndex - 1); // 7 tools + presets before Add colour
+        // Add colour is just before Snap
+        assert.equal(names[snapIndex - 1], "Add colour", `The toolbar holds ${listed}`);
         assert.equal(presets.length, 3, `The Pen has not three presets: ${listed}`);
         for (const preset of presets) {
           assert.match(preset, /^Colour \d+: .+$/, `The toolbar holds ${listed}`);
@@ -7005,7 +7102,7 @@ describe("standalone workbench host boundary", function () {
           await expect(options).toHaveCount(0);
         }
         await expect(add, "Add colour is available at 12 presets").toBeDisabled();
-        for (const name of ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill", "Add colour"]) {
+        for (const name of ["Select", "Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill", "Add colour"]) {
           await expect(toolbarItem(frame, name), `${name} is out of view at 12 presets`).toBeInViewport({ ratio: 1 });
         }
         await tap(presets.nth(4));
@@ -7457,7 +7554,7 @@ describe("standalone workbench host boundary", function () {
             }
             return runs.map((run) => run.text.trim()).filter(Boolean);
           }, outside);
-        const snap = frame.getByRole("button", { name: "Snapping rules", exact: true });
+        const snap = snappingRules(frame);
         const snapping = frame.getByRole("dialog", { name: "Tool options" });
         await tap(snap);
         await expect(snapping).toBeVisible();
@@ -7772,7 +7869,7 @@ describe("standalone workbench host boundary", function () {
         await page.reload();
         await editorReady(page);
         const reopened = editorFrame(page);
-        const reopenedRules = reopened.getByRole("button", { name: "Snapping rules", exact: true });
+        const reopenedRules = snappingRules(reopened);
         await tap(reopenedRules);
         const snapPopup = reopened.getByRole("dialog", { name: "Tool options" });
         for (const rule of ["Lattice", "Objects", "Alignment"]) {
@@ -8399,7 +8496,7 @@ describe("standalone workbench host boundary", function () {
         const options = frame.getByRole("dialog", {
           name: /^(Tool options|Active Tool Menu|Colour options)$/,
         });
-        const snap = frame.getByRole("button", { name: "Snapping rules", exact: true });
+        const snap = snappingRules(frame);
         const color = drawingToolbar(frame).getByRole("button", { name: /^Colour 1: / });
         for (const trigger of [
           snap,
@@ -8428,7 +8525,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const name of ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill"] as const) {
+  for (const name of ["Select", "Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill"] as const) {
     for (const tablet of TABLET_VIEWPORTS) {
       story(
         { viewport: tablet },
@@ -9257,23 +9354,37 @@ describe("standalone workbench host boundary", function () {
 
   story(
     { viewport: { width: 768, height: 1024 } },
-    "names no key in the tooltips a hovering pen shows on the drawing toolbar",
+    "names each assigned shortcut in its tool tooltip and runs it from the drawing toolbar",
     async function () {
       await editorReady(page);
       const frame = editorFrame(page);
       const input = await TabletInput.attach(page);
       const rail = drawingToolbar(frame);
-      for (const name of ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill"]) {
+      const tools: readonly [name: string, shortcut: string | null, tool: string | null][] = [
+        ["Select", "V", "select"],
+        ["Lasso", null, null],
+        ["Pen", "F", "addFreehand"],
+        ["Eraser", null, null],
+        ["Shapes", "S", "addShape"],
+        ["Text", "N", "addNode"],
+        ["Fill", null, null],
+      ];
+      for (const [name, shortcut, tool] of tools) {
         const box = (await rail.getByRole("button", { name, exact: true }).boundingBox())!;
         await input.penHover({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
         const tooltip = frame.getByRole("tooltip");
         await expect(tooltip).toBeVisible();
-        assert.doesNotMatch(
-          await tooltip.innerText(),
-          /\([A-Z]\)|Ctrl|Cmd|Shift|Alt|Esc/,
-          `${name} tooltip`,
-        );
+        const text = await tooltip.innerText();
+        if (shortcut === null) {
+          assert.doesNotMatch(text, /\([A-Z]\)|Ctrl|Cmd|Shift|Alt|Esc/, `${name} tooltip`);
+        } else {
+          assert.ok(text.includes(`(${shortcut})`), `${name} tooltip lacks ${shortcut}: ${text}`);
+        }
         await input.penHover({ x: 2, y: 2 });
+        if (tool !== null) {
+          await page.keyboard.press(shortcut!);
+          await expect.poll(async () => (await editorDebug(page)).tool).toBe(tool);
+        }
       }
     },
   );
@@ -11900,7 +12011,7 @@ describe("standalone workbench host boundary", function () {
         assert.deepEqual(await selection(), ["path:0"], `${item} changed the selection`);
       }
 
-      const snap = frame.getByRole("button", { name: "Snap", exact: true });
+      const snap = snapToggle(frame);
       const snapBox = await layoutBox(snap);
       assert.ok(
         snapBox.x - canvas.x < 120 && canvas.y + canvas.height - (snapBox.y + snapBox.height) < 120,
@@ -11909,7 +12020,7 @@ describe("standalone workbench host boundary", function () {
       const pressed = await snap.getAttribute("aria-pressed");
       await input.touch([await stableCenter(snap)]);
       await expect(snap).toHaveAttribute("aria-pressed", pressed === "true" ? "false" : "true");
-      await input.touch([await stableCenter(frame.getByRole("button", { name: "Snapping rules", exact: true }))]);
+      await input.touch([await stableCenter(snappingRules(frame))]);
       const rules = frame.getByRole("dialog").filter({ has: frame.getByRole("button", { name: "Lattice", exact: true }) });
       for (const rule of ["Lattice", "Objects", "Alignment", "Angle"]) {
         await expect(rules.getByRole("button", { name: rule, exact: true })).toHaveAttribute("aria-pressed", /true|false/);
