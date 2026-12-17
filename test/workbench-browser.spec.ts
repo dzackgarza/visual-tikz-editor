@@ -5151,7 +5151,7 @@ describe("standalone workbench host boundary", function () {
             horizontal: element.scrollWidth - element.clientWidth,
           }));
           assert.deepEqual(overflow, { vertical: 0, horizontal: 0 });
-          for (const name of ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill", "Add colour"]) {
+          for (const name of ["Select", "Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill", "Add colour"]) {
             await expect(rail.getByRole("button", { name, exact: true })).toBeInViewport({
               ratio: 1,
             });
@@ -5714,7 +5714,7 @@ describe("standalone workbench host boundary", function () {
         await chooseTool(frame, input, "Pen");
         await editorReady(page);
 
-        for (const name of ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill", "Add colour"]) {
+        for (const name of ["Select", "Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill", "Add colour"]) {
           await expect(toolbarItem(frame, name)).toBeVisible();
         }
         await expect(drawingToolbar(frame).getByRole("button", { name: /^Colour \d+: / })).toHaveCount(3);
@@ -5739,6 +5739,74 @@ describe("standalone workbench host boundary", function () {
       },
     );
   }
+
+  story(
+    { viewport: { width: 1280, height: 800 } },
+    "shows every dock control by accessible name with no text, and keeps Layers, Properties, and Settings off the standalone dock but in the embedded host More menu",
+    async function () {
+      await editorReady(page);
+      const frame = editorFrame(page);
+      const rail = drawingToolbar(frame);
+      await expect(rail).toBeVisible();
+
+      const requiredNames = [
+        "Select", "Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill",
+        "Add colour", "Snap", "Snapping rules",
+      ];
+      for (const name of requiredNames) {
+        await expect(rail.getByRole("button", { name, exact: true })).toHaveCount(1);
+      }
+      const swatches = rail.getByRole("button", { name: /^Colour \d+: / });
+      assert.ok((await swatches.count()) >= 1, "no colour swatches found");
+
+      // Every dock control is an icon, with no words.
+      const items = await rail
+        .locator('button, input, select, textarea, [role="button"], [role="slider"], [role="option"], [tabindex]:not([tabindex="-1"])')
+        .evaluateAll((elements) =>
+          elements.map((element) => ({
+            name: element.getAttribute("aria-label") ?? "",
+            words: (element as HTMLElement).innerText.trim(),
+          })),
+        );
+      assert.ok(items.length > 0, "no dock controls found");
+      for (const item of items) {
+        assert.equal(item.words, "", `${item.name} renders text "${item.words}"`);
+      }
+
+      // Layers, Properties, and Settings are absent from the dock in the standalone app.
+      for (const name of ["Layers", "Properties", "Settings", "Undo", "Redo"]) {
+        await expect(rail.getByRole("button", { name, exact: true })).toHaveCount(0);
+      }
+
+      // In the embedded host (no shell document bar), they sit in a More (ellipsis) button at the end of the dock.
+      const embeddedUrl = new URL(url);
+      embeddedUrl.pathname = "/tikz-editor/index.html";
+      const embeddedPage = await context.newPage();
+      await embeddedPage.goto(embeddedUrl.toString());
+      const embeddedFrame = editorFrame(embeddedPage);
+      const embeddedRail = drawingToolbar(embeddedFrame);
+      await expect(embeddedRail).toBeVisible({ timeout: 30_000 });
+
+      const more = embeddedRail.getByRole("button", { name: "More", exact: true });
+      await expect(more).toHaveCount(1);
+      // More is at the end of the dock.
+      const controlNames = await embeddedRail
+        .locator('button[aria-label]')
+        .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? ""));
+      assert.equal(controlNames.at(-1), "More", `More is not last: ${controlNames.join(", ")}`);
+
+      for (const name of ["Layers", "Properties", "Settings", "Undo", "Redo"]) {
+        await expect(embeddedRail.getByRole("button", { name, exact: true })).toHaveCount(0);
+      }
+      await more.click();
+      const menu = embeddedFrame.getByRole("menu", { name: "More", exact: true });
+      await expect(menu).toBeVisible();
+      for (const name of ["Undo", "Redo", "Layers", "Properties", "Settings"]) {
+        await expect(menu.getByRole("menuitem", { name, exact: true })).toHaveCount(1);
+      }
+      await embeddedPage.close();
+    },
+  );
 
   for (const tablet of TABLET_VIEWPORTS) {
     story(
@@ -5766,13 +5834,17 @@ describe("standalone workbench host boundary", function () {
           );
         const names = items.map((item) => item.name);
         const listed = names.join(", ");
+        const snapIndex = names.indexOf("Snap");
+        const snapRulesIndex = names.indexOf("Snapping rules");
+        assert.ok(snapIndex > -1, `Snap missing from toolbar: ${listed}`);
+        assert.ok(snapRulesIndex === snapIndex + 1, `Snapping rules missing after Snap: ${listed}`);
         assert.deepEqual(
-          names.slice(0, 6),
-          ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill"],
+          names.slice(0, 7),
+          ["Select", "Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill"],
           `The toolbar holds ${listed}`,
         );
         assert.equal(names.at(-1), "Add colour", `The toolbar holds ${listed}`);
-        const presets = names.slice(6, -1);
+        const presets = names.slice(7, snapIndex);
         assert.equal(presets.length, 3, `The Pen has not three presets: ${listed}`);
         for (const preset of presets) {
           assert.match(preset, /^Colour \d+: .+$/, `The toolbar holds ${listed}`);
@@ -7005,7 +7077,7 @@ describe("standalone workbench host boundary", function () {
           await expect(options).toHaveCount(0);
         }
         await expect(add, "Add colour is available at 12 presets").toBeDisabled();
-        for (const name of ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill", "Add colour"]) {
+        for (const name of ["Select", "Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill", "Add colour"]) {
           await expect(toolbarItem(frame, name), `${name} is out of view at 12 presets`).toBeInViewport({ ratio: 1 });
         }
         await tap(presets.nth(4));
@@ -8428,7 +8500,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const name of ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill"] as const) {
+  for (const name of ["Select", "Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill"] as const) {
     for (const tablet of TABLET_VIEWPORTS) {
       story(
         { viewport: tablet },

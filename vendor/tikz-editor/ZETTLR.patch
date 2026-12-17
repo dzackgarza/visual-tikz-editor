@@ -6625,15 +6625,17 @@ index 00000000..24d32e13
 +.rule:disabled { opacity: 0.5; }
 diff --git a/packages/app/src/ui/SnapControl.tsx b/packages/app/src/ui/SnapControl.tsx
 new file mode 100644
-index 00000000..408a421f
+index 00000000..1ec39beb
 --- /dev/null
 +++ b/packages/app/src/ui/SnapControl.tsx
-@@ -0,0 +1,46 @@
+@@ -0,0 +1,52 @@
 +import { useState } from "react";
 +import type { SnapRuleKey } from "../settings/types";
 +import { useSettingsStore } from "../settings/useSettingsStore";
 +import { ToolbarToolPopup, ToolbarPopupSection } from "./ToolbarToolPopup";
 +import css from "./SnapControl.module.css";
++import { Magnet } from "lucide-react";
++import { RenderedTooltip } from "./RenderedTooltip";
 +
 +/** The snapping rules in precedence order. */
 +const SNAP_RULES: readonly { key: SnapRuleKey; label: string }[] = [
@@ -6655,10 +6657,12 @@ index 00000000..408a421f
 +  const updateCanvasSettings = useSettingsStore((state) => state.updateCanvasSettings);
 +
 +  return <>
++    <RenderedTooltip content="Toggle snapping">
 +    <button type="button" className={`${triggerClassName} ${canvas.snapping ? activeClassName : ""}`}
-+      aria-pressed={canvas.snapping} onClick={() => updateCanvasSettings({ snapping: !canvas.snapping })}>
-+      Snap
++      aria-label="Snap" aria-pressed={canvas.snapping} onClick={() => updateCanvasSettings({ snapping: !canvas.snapping })}>
++      <Magnet size={18} />
 +    </button>
++    </RenderedTooltip>
 +    <ToolbarToolPopup open={open} onClose={() => setOpen(false)} popup={
 +      <ToolbarPopupSection title="Snapping">
 +        <div className={css.rules}>{SNAP_RULES.map((rule) => (
@@ -6668,10 +6672,12 @@ index 00000000..408a421f
 +          </button>
 +        ))}</div>
 +      </ToolbarPopupSection>}>
++      <RenderedTooltip content="Show snapping rules">
 +      <button type="button" className={triggerClassName} aria-label="Snapping rules"
 +        aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
-+        <span aria-hidden="true">▾</span>
++        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
 +      </button>
++      </RenderedTooltip>
 +    </ToolbarToolPopup>
 +  </>;
 +}
@@ -6987,7 +6993,7 @@ index 0ddde08e..20edc253 100644
 +  grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 44px); grid-auto-columns: 44px;
 +}
 diff --git a/packages/app/src/ui/Toolbar.tsx b/packages/app/src/ui/Toolbar.tsx
-index a3293df2..e480894d 100644
+index a3293df2..13bf5efd 100644
 --- a/packages/app/src/ui/Toolbar.tsx
 +++ b/packages/app/src/ui/Toolbar.tsx
 @@ -1,5 +1,7 @@
@@ -6995,14 +7001,16 @@ index a3293df2..e480894d 100644
 -import { RiDownloadCloudLine } from "@remixicon/react";
 +import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 +import { createPortal } from "react-dom";
-+import { RiAddLine, RiDownloadCloudLine } from "@remixicon/react";
++import { RiAddLine, RiDownloadCloudLine, RiMoreLine, RiArrowGoBackLine, RiArrowGoForwardLine, RiStackLine, RiSettings3Line, RiListSettingsLine } from "@remixicon/react";
 +import { Type } from "lucide-react";
  import { useProjectNamedColorSwatches } from "../colors/project-named-colors";
  import { useEditorStore } from "../store/store";
  import { getActiveEditorPlatform } from "../platform/current";
-@@ -8,17 +10,27 @@ import { ColorPicker, cssColorForToken } from "./ColorPicker";
+@@ -7,18 +9,29 @@ import { NODE_SHAPE_OPTIONS } from "tikz-editor/edit/inspector";
+ import { ColorPicker, cssColorForToken } from "./ColorPicker";
  import { getToolCapabilityStatus } from "./capabilities";
  import { RenderedTooltip } from "./RenderedTooltip";
++import { SnapControl } from "./SnapControl";
  import {
 -  resolveToolbarToolMode,
    TOOL_BUTTONS,
@@ -7032,7 +7040,7 @@ index a3293df2..e480894d 100644
  
  const SHAPE_POPUP_CHOICES = NODE_SHAPE_OPTIONS.map((option) => ({
    id: option.value,
-@@ -26,16 +38,71 @@ const SHAPE_POPUP_CHOICES = NODE_SHAPE_OPTIONS.map((option) => ({
+@@ -26,16 +39,72 @@ const SHAPE_POPUP_CHOICES = NODE_SHAPE_OPTIONS.map((option) => ({
    previewSvg: GENERATED_NODE_SHAPE_PREVIEWS[option.value] ?? null
  }));
  
@@ -7048,9 +7056,9 @@ index a3293df2..e480894d 100644
 +}
 +
 +/** The drawing toolbar's tools, in its order (FR-007, surfaces contract). */
-+type DrawingTool = "lasso" | "pen" | "eraser" | "shapes" | "text" | "fill";
++type DrawingTool = "select" | "lasso" | "pen" | "eraser" | "shapes" | "text" | "fill";
 +const DRAWING_TOOLS: readonly { tool: DrawingTool; label: string }[] = [
-+  { tool: "lasso", label: "Lasso" }, { tool: "pen", label: "Pen" }, { tool: "eraser", label: "Eraser" },
++  { tool: "select", label: "Select" }, { tool: "lasso", label: "Lasso" }, { tool: "pen", label: "Pen" }, { tool: "eraser", label: "Eraser" },
 +  { tool: "shapes", label: "Shapes" }, { tool: "text", label: "Text" }, { tool: "fill", label: "Fill" }
 +];
 +const LASSO_SHAPES: readonly { id: ToolbarSettings["lassoShape"]; label: string }[] = [
@@ -7072,7 +7080,8 @@ index a3293df2..e480894d 100644
 +
 +/** The toolbar tool a canvas tool mode belongs to; the Lasso is the one selection tool (FR-012a). */
 +function drawingToolFor(mode: ToolMode, geometry: GeometryChoice | null): DrawingTool | null {
-+  if (mode === "select" || mode === "lasso") return "lasso";
++  if (mode === "select") return "select";
++  if (mode === "lasso") return "lasso";
 +  if (mode === "addFreehand") return "pen";
 +  if (mode === "erase") return "eraser";
 +  if (mode === "addNode") return "text";
@@ -7106,7 +7115,7 @@ index a3293df2..e480894d 100644
    const selectedAddShape = useEditorStore((s) => s.selectedAddShape);
    const selectedAddMatrixRows = useEditorStore((s) => s.selectedAddMatrixRows);
    const selectedAddMatrixColumns = useEditorStore((s) => s.selectedAddMatrixColumns);
-@@ -45,8 +112,26 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -45,8 +114,26 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
      () => new Map(projectNamedColorSwatches.map((swatch) => [swatch.token, swatch.cssColor] as const)),
      [projectNamedColorSwatches]
    );
@@ -7134,24 +7143,29 @@ index a3293df2..e480894d 100644
    const [matrixHoverSize, setMatrixHoverSize] = useState<{ rows: number; columns: number } | null>(null);
    const matrixPreviewRows = matrixHoverSize?.rows ?? selectedAddMatrixRows;
    const matrixPreviewColumns = matrixHoverSize?.columns ?? selectedAddMatrixColumns;
-@@ -56,70 +141,199 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -56,70 +143,204 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
      typeof navigator !== "undefined" &&
      /(mac|iphone|ipad)/i.test(navigator.platform);
    const showAppTitle = !isDesktop;
 +  const embedded = getActiveEditorPlatform().id === "zettlr-embed";
++  // The standalone shell provides Undo/Redo/Layers/Properties/Settings in its document bar (#22).
++  // An embedded host with no shell reaches them through the dock's More menu (#28).
++  const shellChrome = embedded && new URLSearchParams(window.location.hash.slice(1)).get("shell") === "1";
++  const dockMore = embedded && !shellChrome;
 +  const toolbarRef = useRef<HTMLDivElement>(null);
 +  const [safeRect, setSafeRect] = useState<{ left: number; right: number; top: number; bottom: number } | null>(null);
  
 -  // Close popup when tool mode changes (unless it's a popup that can be used independently)
 +  const activeTool = drawingToolFor(toolMode, activeGeometry);
-+  const presetTool: PresetTool | null = activeTool === null || activeTool === "eraser" ? null : activeTool;
++  const presetTool: PresetTool | null = activeTool === null || activeTool === "eraser" || activeTool === "select" ? null : activeTool;
 +  const presets = presetTool ? settings.toolbar.presets[presetTool] : [];
 +  const activePresetIndex = presetTool ? settings.toolbar.activePreset[presetTool] : -1;
 +  const presetColour = presetTool ? presets[activePresetIndex] : undefined;
 +  const [menu, setMenu] = useState<RailMenu | null>(null);
 +  // Edit in the colour options shows the commands that reorder and remove presets.
 +  const [editingPresets, setEditingPresets] = useState(false);
-+  const closeMenu = useCallback(() => { setMenu(null); setExactColor(""); setEditingPresets(false); }, []);
++  const [moreOpen, setMoreOpen] = useState(false);
++  const closeMenu = useCallback(() => { setMenu(null); setExactColor(""); setEditingPresets(false); setMoreOpen(false); }, []);
 +  const [lastTextKind, setLastTextKind] = useState<"text" | "equation">("text");
 +  const [penWidthDraft, setPenWidthDraft] = useState<string | null>(null);
 +  // A tool change closes the open menu (FR-003), except the menu a hold opened for the tool it activated.
@@ -7215,7 +7229,8 @@ index a3293df2..e480894d 100644
 +        document.querySelectorAll<HTMLElement>("[data-canvas-corner]"), (corner) => corner.getBoundingClientRect().top));
 +      const next = { left: bounds.left + 8, right: bounds.right - 8, top: bounds.top + 8, bottom: cornerTop - 8 };
 +      setSafeRect((current) => current?.left === next.left && current.right === next.right && current.top === next.top && current.bottom === next.bottom ? current : next);
-+    }
+     }
+-  }, [bucketPopupClosePending, openPopupMode]);
 +    const observer = new ResizeObserver(measureCanvas);
 +    function attachViewport() {
 +      if (viewport?.isConnected) return;
@@ -7225,8 +7240,7 @@ index a3293df2..e480894d 100644
 +      observer.observe(viewport);
 +      if (viewport.parentElement) observer.observe(viewport.parentElement);
 +      measureCanvas();
-     }
--  }, [bucketPopupClosePending, openPopupMode]);
++    }
 +    // FlexLayout/Suspense can mount the canvas after the toolbar's own effects.
 +    const mounts = new MutationObserver(attachViewport);
 +    mounts.observe(document.getElementById("root") ?? document.body, { childList: true, subtree: true });
@@ -7375,7 +7389,7 @@ index a3293df2..e480894d 100644
              }}
              testIdPrefix="toolbar-shape-choice"
            />
-@@ -132,9 +346,11 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -132,9 +353,11 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
        const isSelected = (row: number, column: number): boolean =>
          row <= matrixPreviewRows && column <= matrixPreviewColumns;
        return (
@@ -7388,7 +7402,7 @@ index a3293df2..e480894d 100644
              data-testid="toolbar-matrix-picker-grid"
              onMouseLeave={() => { setMatrixHoverSize(null); }}
            >
-@@ -144,6 +360,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -144,6 +367,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
                    <button
                      key={`${row}-${column}`}
                      type="button"
@@ -7396,7 +7410,7 @@ index a3293df2..e480894d 100644
                      className={[
                        popupCss.matrixPickerCell,
                        isSelected(row, column) ? popupCss.matrixPickerCellSelected : ""
-@@ -154,7 +371,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -154,7 +378,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
                        dispatch({ type: "SET_ADD_MATRIX_PRESET", rows: row, columns: column });
                        dispatch({ type: "SET_TOOL_MODE", mode: "addMatrix" });
                        setMatrixHoverSize(null);
@@ -7405,7 +7419,7 @@ index a3293df2..e480894d 100644
                      }}
                      data-testid={`toolbar-matrix-picker-cell-${row}-${column}`}
                      aria-label={`${row} rows by ${column} columns`}
-@@ -170,69 +387,373 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -170,69 +394,390 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
      return null;
    };
  
@@ -7672,6 +7686,7 @@ index a3293df2..e480894d 100644
 +  // Each tool's Active Tool Menu holds that tool's options (data model, Tool).
 +  const renderToolMenu = (tool: DrawingTool) => {
 +    switch (tool) {
++      case "select": return <ToolbarPopupSection><div>Select objects on the canvas.</div></ToolbarPopupSection>;
 +      case "lasso": return <ToolbarPopupSection><ToolbarPopupChoiceList
 +        label="Selection shape"
 +        choices={LASSO_SHAPES}
@@ -7689,7 +7704,8 @@ index a3293df2..e480894d 100644
 +  /** Activates a tool with its last options, without opening its menu. */
 +  const activateTool = (tool: DrawingTool) => {
 +    closeMenu();
-+    if (tool === "lasso") dispatch({ type: "SET_TOOL_MODE", mode: "select" });
++    if (tool === "select") dispatch({ type: "SET_TOOL_MODE", mode: "select" });
++    else if (tool === "lasso") dispatch({ type: "SET_TOOL_MODE", mode: "lasso" });
 +    else if (tool === "pen") dispatch({ type: "SET_TOOL_MODE", mode: "addFreehand" });
 +    else if (tool === "eraser") dispatch({ type: "SET_TOOL_MODE", mode: "erase" });
 +    else if (tool === "fill") dispatch({ type: "SET_TOOL_MODE", mode: "addBucket" });
@@ -7705,8 +7721,8 @@ index a3293df2..e480894d 100644
 +    setGeometryPage("families");
 +    setExactColor("");
 +    setMenu({ kind: "tool", tool });
-   };
- 
++  };
++
 +  /** A first tap activates a tool; a second tap on the active tool opens its Active Tool Menu, and a further tap closes it (FR-009). */
 +  const tapTool = (tool: DrawingTool) => {
 +    if (tool === activeTool) {
@@ -7721,6 +7737,7 @@ index a3293df2..e480894d 100644
 +
 +  const toolIcon = (tool: DrawingTool) => {
 +    const iconFor = (mode: ToolMode) => TOOL_BUTTONS.find((button) => button.mode === mode)!.icon;
++    if (tool === "select") return iconFor("select");
 +    if (tool === "lasso") return iconFor("lasso");
 +    if (tool === "pen") return iconFor("addFreehand");
 +    if (tool === "eraser") return iconFor("erase");
@@ -7728,6 +7745,18 @@ index a3293df2..e480894d 100644
 +    // A drawn symbol: NodeIcon's SVG letter would read as a word (FR-008).
 +    if (tool === "text") return Type;
 +    return iconFor("addBucket");
++  };
++
++  const toolPhrase = (tool: DrawingTool): string => {
++    switch (tool) {
++      case "select": return "Select objects";
++      case "lasso": return "Select by drawing a loop";
++      case "pen": return "Draw freehand strokes";
++      case "eraser": return "Erase strokes";
++      case "shapes": return "Draw shapes";
++      case "text": return "Place text";
++      case "fill": return "Fill an area";
++    }
 +  };
 +
 +  const renderToolItem = ({ tool, label }: (typeof DRAWING_TOOLS)[number]) => {
@@ -7757,7 +7786,7 @@ index a3293df2..e480894d 100644
 +    };
 +    return <ToolbarToolPopup key={tool} label="Active Tool Menu" open={open} onClose={closeMenu} popup={open ? renderToolMenu(tool) : null}
 +      popupClassName={tool === "shapes" ? popupCss.geometryPicker : undefined}>
-+      <RenderedTooltip content={description ? `${label}: ${description}` : label}>
++      <RenderedTooltip content={toolPhrase(tool)}>
 +        <button type="button" className={[css.btn, active ? css.btnActive : ""].filter(Boolean).join(" ")}
 +          aria-label={label} aria-description={description} aria-pressed={active}
 +          aria-haspopup="dialog" aria-expanded={open}
@@ -7777,11 +7806,13 @@ index a3293df2..e480894d 100644
 +    const active = index === activePresetIndex;
 +    const open = menu?.kind === "colour" && menu.index === index;
 +    return <ToolbarToolPopup key={`preset-${index}`} label="Colour options" open={open} onClose={closeMenu} popup={open ? renderColourOptions(index) : null}>
-+      <button type="button" className={[css.btn, css.presetButton].join(" ")} title={colour}
++      <RenderedTooltip content={`Choose colour ${index + 1}`}>
++      <button type="button" className={[css.btn, css.presetButton].join(" ")}
 +        aria-label={`Colour ${index + 1}: ${colour}`} aria-pressed={active} aria-haspopup="dialog" aria-expanded={open}
 +        onClick={() => { tapPreset(index); }}>
 +        <span className={css.colorSwatch} style={{ background: cssColorForToken(colour, namedColorLookup) ?? "transparent" }} />
 +      </button>
++      </RenderedTooltip>
 +    </ToolbarToolPopup>;
 +  };
 +
@@ -7801,8 +7832,8 @@ index a3293df2..e480894d 100644
 +    const centerX = Math.max((safeRect?.left ?? 0) + width / 2, Math.min((safeRect?.right ?? window.innerWidth) - width / 2, requestedX));
 +    const centerY = Math.max((safeRect?.top ?? 0) + height / 2, Math.min((safeRect?.bottom ?? window.innerHeight) - height / 2, requestedY));
 +    updateToolbarSettings({ dock, x: Math.max(0, Math.min(1, centerX / window.innerWidth)), y: Math.max(0, Math.min(1, centerY / window.innerHeight)) });
-+  };
-+
+   };
+ 
 +  const toolbarElement = toolbarRef.current?.closest<HTMLElement>("[data-diagram-tools]");
 +  const bounds = toolbarElement?.getBoundingClientRect();
 +  const parentBounds = toolbarElement?.offsetParent?.getBoundingClientRect();
@@ -7838,7 +7869,7 @@ index a3293df2..e480894d 100644
    const renderShapeButton = () => {
      const mode = "addShape" as const;
      const toolDef = TOOL_BUTTONS.find((b) => b.mode === mode)!;
-@@ -257,6 +778,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -257,6 +802,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
              type="button"
              className={[css.btn, isActive ? css.btnActive : ""].filter(Boolean).join(" ")}
              aria-label={toolDef.label}
@@ -7846,7 +7877,7 @@ index a3293df2..e480894d 100644
              aria-haspopup="dialog"
              aria-expanded={openPopupMode === mode}
              disabled={unsupported}
-@@ -299,6 +821,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -299,6 +845,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
              type="button"
              className={[css.btn, isActive ? css.btnActive : ""].filter(Boolean).join(" ")}
              aria-label={toolDef.label}
@@ -7854,7 +7885,7 @@ index a3293df2..e480894d 100644
              aria-haspopup="dialog"
              aria-expanded={openPopupMode === mode}
              disabled={unsupported}
-@@ -318,10 +841,11 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -318,10 +865,11 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
      const { mode, label, title, icon: Icon } = toolDef;
      const capability = getToolCapabilityStatus(mode);
      const unsupported = capability.status === "unsupported";
@@ -7869,7 +7900,7 @@ index a3293df2..e480894d 100644
      const isActive = toolMode === mode;
  
      return (
-@@ -330,9 +854,10 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -330,9 +878,10 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
            type="button"
            className={[css.btn, isActive ? css.btnActive : ""].filter(Boolean).join(" ")}
            aria-label={label}
@@ -7881,7 +7912,7 @@ index a3293df2..e480894d 100644
              setOpenPopupMode(null);
            }}
          >
-@@ -342,8 +867,58 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -342,8 +891,103 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
      );
    };
  
@@ -7901,6 +7932,7 @@ index a3293df2..e480894d 100644
 +          dragReady.current = true;
 +          event.currentTarget.setPointerCapture(event.pointerId);
 +          closeMenu();
++          setMoreOpen(false);
 +          setDragPoint({ x: event.clientX + dragOffset.current.x, y: event.clientY + dragOffset.current.y });
 +          setDockPreview({ dock: dockAt(event.clientX, event.clientY), x: event.clientX, y: event.clientY });
 +        }}
@@ -7923,11 +7955,55 @@ index a3293df2..e480894d 100644
 +        {presetTool ? <>
 +          <div className={css.toolSeparator} aria-hidden="true" />
 +          {presets.map(renderPreset)}
-+          <RenderedTooltip content="Add colour">
++          <RenderedTooltip content="Add a colour preset">
 +            <button type="button" className={css.btn} aria-label="Add colour" disabled={presets.length >= MAX_PRESETS} onClick={addPreset}>
 +              <RiAddLine size={18} />
 +            </button>
 +          </RenderedTooltip>
++        </> : null}
++        <div className={css.toolSeparator} aria-hidden="true" />
++        <SnapControl triggerClassName={css.btn} activeClassName={css.btnActive} />
++        {dockMore ? <>
++          <div className={css.toolSeparator} aria-hidden="true" />
++          <ToolbarToolPopup label="More" open={moreOpen} onClose={() => { setMoreOpen(false); }} popup={moreOpen ? <ToolbarPopupSection>
++            <div role="menu" aria-label="More" className={popupCss.choiceList}>
++              {([
++                ["undo", "Undo", RiArrowGoBackLine],
++                ["redo", "Redo", RiArrowGoForwardLine],
++                ["layers", "Layers", RiStackLine],
++                ["properties", "Properties", RiListSettingsLine],
++                ["settings", "Settings", RiSettings3Line],
++              ] as const).map(([id, label, Icon]) => (
++                <button key={id} type="button" role="menuitem" aria-label={label} className={css.btn} style={{ width: 44, height: 44 }}
++                  onClick={() => {
++                    setMoreOpen(false);
++                    if (id === "undo") {
++                      window.dispatchEvent(new Event("tikz-embed-undo-request"));
++                    } else if (id === "redo") {
++                      window.dispatchEvent(new Event("tikz-embed-redo-request"));
++                    } else if (id === "layers") {
++                      document.documentElement.dataset.embedPanel = document.documentElement.dataset.embedPanel === "layers" ? "" : "layers";
++                      window.dispatchEvent(new Event("tikz-embed-panel"));
++                    } else if (id === "properties") {
++                      document.documentElement.dataset.embedPanel = document.documentElement.dataset.embedPanel === "properties" ? "" : "properties";
++                      window.dispatchEvent(new Event("tikz-embed-panel"));
++                    } else if (id === "settings") {
++                      window.dispatchEvent(new Event("tikz-embed-settings-request"));
++                    }
++                  }}>
++                  <Icon size={18} />
++                </button>
++              ))}
++            </div>
++          </ToolbarPopupSection> : null}>
++            <RenderedTooltip content="Show more controls">
++              <button type="button" className={[css.btn, moreOpen ? css.btnActive : ""].filter(Boolean).join(" ")}
++                aria-label="More" aria-haspopup="dialog" aria-expanded={moreOpen}
++                onClick={() => { closeMenu(); setMoreOpen((open) => !open); }}>
++                <RiMoreLine size={18} />
++              </button>
++            </RenderedTooltip>
++          </ToolbarToolPopup>
 +        </> : null}
 +      </div>
 +    </div>
@@ -7942,7 +8018,7 @@ index a3293df2..e480894d 100644
        {showAppTitle ? (
          <>
            <span className={css.title}>
-@@ -358,9 +933,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -358,9 +1002,7 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
            const separator = toolDef.separatorBefore ? <div key={`sep-${toolDef.mode}`} className={css.separator} /> : null;
            // Special handling for bucket and shape buttons
            let button;
@@ -7953,7 +8029,7 @@ index a3293df2..e480894d 100644
              button = renderMatrixButton();
            } else if (toolDef.mode === "addShape") {
              button = renderShapeButton();
-@@ -387,4 +960,5 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
+@@ -387,4 +1029,5 @@ export function Toolbar({ updateChip = null }: ToolbarProps) {
        ) : null}
      </div>
    );
