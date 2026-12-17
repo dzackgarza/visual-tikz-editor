@@ -126,7 +126,12 @@ describe("standalone workbench host boundary", function () {
   const documentPanelButton = (name: "Layers" | "Properties") => documentBarButton(name);
   const sidePanel = (frame: FrameLocator, name: "Layers" | "Properties") =>
     frame.getByRole("complementary", { name, exact: true });
-  const snapToggle = (frame: FrameLocator) => frame.getByRole("button", { name: "Snap", exact: true });
+  // The dock now has its own Snap control; these stories exercise the canvas control.
+  const canvasControls = (frame: FrameLocator) => frame.locator("[data-canvas-corner]");
+  const snapToggle = (frame: FrameLocator) =>
+    canvasControls(frame).getByRole("button", { name: "Snap", exact: true });
+  const snappingRules = (frame: FrameLocator) =>
+    canvasControls(frame).getByRole("button", { name: "Snapping rules", exact: true });
   const zoomControl = (frame: FrameLocator) => frame.getByRole("button", { name: "Zoom and display", exact: true });
 
   async function chooseTool(
@@ -251,7 +256,7 @@ describe("standalone workbench host boundary", function () {
     rule: SnapRule,
     on: boolean,
   ): Promise<void> {
-    const trigger = frame.getByRole("button", { name: "Snapping rules", exact: true });
+    const trigger = snappingRules(frame);
     await input.touch([await stableCenter(trigger)]);
     const popup = frame.getByRole("dialog", { name: "Tool options" });
     const toggle = popup.getByRole("button", { name: rule, exact: true });
@@ -1161,7 +1166,7 @@ describe("standalone workbench host boundary", function () {
           return [...added.matchAll(/-?\d+(?:\.\d+)?/g)].map((match) => Number(match[0]));
         };
         const snapping = snapToggle(frame);
-        const rulesButton = frame.getByRole("button", { name: "Snapping rules", exact: true });
+        const rulesButton = snappingRules(frame);
         const popup = frame.getByRole("dialog", { name: "Tool options" });
         const rules = ["Lattice", "Objects", "Alignment", "Angle"] as const;
         const ruleStates = async () => {
@@ -1238,7 +1243,7 @@ describe("standalone workbench host boundary", function () {
         const rail = drawingToolbar(frame);
         const popup = frame.getByRole("dialog", { name: "Tool options" });
         await expect(snapToggle(frame)).toHaveAttribute("aria-pressed", "true");
-        const snap = frame.getByRole("button", { name: "Snapping rules", exact: true });
+        const snap = snappingRules(frame);
         await expect(
           rail.getByRole("button", { name: "Lock to lattice", exact: true }),
         ).toHaveCount(0);
@@ -7530,7 +7535,7 @@ describe("standalone workbench host boundary", function () {
             }
             return runs.map((run) => run.text.trim()).filter(Boolean);
           }, outside);
-        const snap = frame.getByRole("button", { name: "Snapping rules", exact: true });
+        const snap = snappingRules(frame);
         const snapping = frame.getByRole("dialog", { name: "Tool options" });
         await tap(snap);
         await expect(snapping).toBeVisible();
@@ -7845,7 +7850,7 @@ describe("standalone workbench host boundary", function () {
         await page.reload();
         await editorReady(page);
         const reopened = editorFrame(page);
-        const reopenedRules = reopened.getByRole("button", { name: "Snapping rules", exact: true });
+        const reopenedRules = snappingRules(reopened);
         await tap(reopenedRules);
         const snapPopup = reopened.getByRole("dialog", { name: "Tool options" });
         for (const rule of ["Lattice", "Objects", "Alignment"]) {
@@ -8472,7 +8477,7 @@ describe("standalone workbench host boundary", function () {
         const options = frame.getByRole("dialog", {
           name: /^(Tool options|Active Tool Menu|Colour options)$/,
         });
-        const snap = frame.getByRole("button", { name: "Snapping rules", exact: true });
+        const snap = snappingRules(frame);
         const color = drawingToolbar(frame).getByRole("button", { name: /^Colour 1: / });
         for (const trigger of [
           snap,
@@ -11973,7 +11978,7 @@ describe("standalone workbench host boundary", function () {
         assert.deepEqual(await selection(), ["path:0"], `${item} changed the selection`);
       }
 
-      const snap = frame.getByRole("button", { name: "Snap", exact: true });
+      const snap = snapToggle(frame);
       const snapBox = await layoutBox(snap);
       assert.ok(
         snapBox.x - canvas.x < 120 && canvas.y + canvas.height - (snapBox.y + snapBox.height) < 120,
@@ -11982,7 +11987,7 @@ describe("standalone workbench host boundary", function () {
       const pressed = await snap.getAttribute("aria-pressed");
       await input.touch([await stableCenter(snap)]);
       await expect(snap).toHaveAttribute("aria-pressed", pressed === "true" ? "false" : "true");
-      await input.touch([await stableCenter(frame.getByRole("button", { name: "Snapping rules", exact: true }))]);
+      await input.touch([await stableCenter(snappingRules(frame))]);
       const rules = frame.getByRole("dialog").filter({ has: frame.getByRole("button", { name: "Lattice", exact: true }) });
       for (const rule of ["Lattice", "Objects", "Alignment", "Angle"]) {
         await expect(rules.getByRole("button", { name: rule, exact: true })).toHaveAttribute("aria-pressed", /true|false/);
