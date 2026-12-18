@@ -5067,10 +5067,10 @@ index 4d4cfa95..6d6ab39f 100644
    const replacer = (_key: string, current: unknown): unknown => {
      if (current instanceof Map) {
 diff --git a/packages/app/src/ui/DockLayout.css b/packages/app/src/ui/DockLayout.css
-index 67578882..96a8ac95 100644
+index 67578882..1521ae10 100644
 --- a/packages/app/src/ui/DockLayout.css
 +++ b/packages/app/src/ui/DockLayout.css
-@@ -1,6 +1,91 @@
+@@ -1,6 +1,108 @@
  /* ── FlexLayout theme overrides ─────────────────────────────────────────────── */
  /* Built on top of flexlayout-react/style/gray.css imported in DockLayout.tsx  */
  
@@ -5100,28 +5100,48 @@ index 67578882..96a8ac95 100644
 +  overflow: hidden;
 +}
 +
-+/* A portrait sheet spans the canvas above the dock and stays in its lower half,
-+   which starts below the canvas header and ruler band; expanded, it takes the
-+   canvas height the rail leaves. An open keyboard raises it and caps its height. */
++/* A portrait sheet spans the canvas above the dock; medium and large detents
++   (HIG Sheets) with a grabber. An open keyboard raises it and caps its height. */
 +.embed-inspector[data-placement="sheet"] {
 +  top: auto;
 +  left: calc(var(--rail-inset-left) + 8px);
 +  right: calc(var(--rail-inset-right) + 8px);
 +  bottom: calc(max(var(--rail-inset-bottom), var(--keyboard-inset-bottom)) + 8px);
 +  width: auto;
-+  height: calc(50% - var(--rail-inset-bottom) - 48px);
++  height: min(42vh, calc(100% - var(--rail-inset-top) - max(var(--rail-inset-bottom), var(--keyboard-inset-bottom)) - 56px));
 +  max-height: calc(100% - var(--rail-inset-top) - max(var(--rail-inset-bottom), var(--keyboard-inset-bottom)) - 56px);
++  border-radius: 16px 16px 12px 12px;
 +}
 +
-+.embed-inspector[data-placement="sheet"][data-expanded="true"] {
-+  height: calc(100% - var(--rail-inset-top) - var(--rail-inset-bottom) - 24px);
++.embed-inspector[data-placement="sheet"][data-detent="large"] {
++  height: calc(100% - var(--rail-inset-top) - max(var(--rail-inset-bottom), var(--keyboard-inset-bottom)) - 24px);
++}
++
++.embed-inspector-grabber {
++  display: flex;
++  align-items: center;
++  justify-content: center;
++  width: 100%;
++  min-height: 28px;
++  padding: 8px 0 0;
++  border: 0;
++  background: transparent;
++  cursor: ns-resize;
++  touch-action: none;
++}
++
++.embed-inspector-grabber-pill {
++  width: 36px;
++  height: 5px;
++  border-radius: 999px;
++  background: color-mix(in srgb, var(--text) 28%, transparent);
 +}
 +
 +.embed-inspector-header {
 +  display: flex;
 +  align-items: center;
 +  gap: 4px;
-+  padding: 6px 6px 6px 12px;
++  padding: 2px 6px 6px 12px;
 +  border-bottom: 1px solid var(--border);
 +  background: var(--bg-header);
 +}
@@ -5145,9 +5165,6 @@ index 67578882..96a8ac95 100644
 +  cursor: pointer;
 +}
 +
-+.embed-inspector-header .embed-inspector-expand {
-+  font-size: 20px;
-+}
 +
 +.embed-inspector-header .embed-inspector-close {
 +  font-size: 24px;
@@ -5163,7 +5180,7 @@ index 67578882..96a8ac95 100644
    /* Map to app design tokens */
    --color-text: var(--text);
 diff --git a/packages/app/src/ui/DockLayout.tsx b/packages/app/src/ui/DockLayout.tsx
-index ba28ddb9..0e7c2c4e 100644
+index ba28ddb9..0d992606 100644
 --- a/packages/app/src/ui/DockLayout.tsx
 +++ b/packages/app/src/ui/DockLayout.tsx
 @@ -1,4 +1,5 @@
@@ -5287,7 +5304,7 @@ index ba28ddb9..0e7c2c4e 100644
    try {
      return Model.fromJson(json);
    } catch {
-@@ -404,9 +420,81 @@ function createInitialModel(): Model {
+@@ -404,9 +420,134 @@ function createInitialModel(): Model {
    }
  }
  
@@ -5324,8 +5341,9 @@ index ba28ddb9..0e7c2c4e 100644
 +  const inspectorOpen = embedPanel !== null;
 +  // Properties is a side panel in landscape and a bottom sheet in portrait, as in iPadOS apps.
 +  const portrait = useSyncExternalStore(subscribePortrait, isPortrait);
-+  const [sheetExpanded, setSheetExpanded] = useState(false);
++  const [sheetDetent, setSheetDetent] = useState<"medium" | "large">("medium");
 +  const inspectorRef = useRef<HTMLElement | null>(null);
++  const sheetDragRef = useRef<{ pointerId: number; startY: number; startHeight: number; height: number; moved: boolean } | null>(null);
 +
 +  // The panel takes its edge from the canvas the way the rail does, so fitted
 +  // views, popups, and the selected subject stay in the space it leaves.
@@ -5351,7 +5369,7 @@ index ba28ddb9..0e7c2c4e 100644
 +      observer.disconnect();
 +      window.removeEventListener(OCCUPIED_INSETS_EVENT, publish);
 +    };
-+  }, [inspectorOpen, portrait, sheetExpanded]);
++  }, [inspectorOpen, portrait, sheetDetent]);
 +
 +  useEffect(() => {
 +    if (!embedded) return;
@@ -5367,10 +5385,62 @@ index ba28ddb9..0e7c2c4e 100644
 +    window.dispatchEvent(new Event("tikz-embed-panel-changed"));
 +  }, []);
 +  const closeInspector = useCallback(() => setEmbedPanel(null), [setEmbedPanel]);
++
++  // A portrait sheet uses medium and large detents; the grabber drags, taps to
++  // cycle, and a downward swipe closes the sheet (HIG Sheets).
++  const setSheetHeight = useCallback((height: number | null) => {
++    const panel = inspectorRef.current;
++    if (!panel) return;
++    panel.style.height = height === null ? "" : `${Math.max(120, height)}px`;
++    // The layout changed without a resize observer tick in some browsers.
++    const bounds = panel.getBoundingClientRect();
++    publishOccupiedInsets({
++      "--panel-inset-right": 0,
++      "--panel-inset-bottom": window.innerHeight - bounds.top
++    });
++  }, []);
++  const onSheetGrabberPointerDown = useCallback((event: React.PointerEvent<HTMLButtonElement>) => {
++    const panel = inspectorRef.current;
++    if (!panel) return;
++    event.currentTarget.setPointerCapture(event.pointerId);
++    sheetDragRef.current = { pointerId: event.pointerId, startY: event.clientY, startHeight: panel.getBoundingClientRect().height, height: panel.getBoundingClientRect().height, moved: false };
++  }, []);
++  const onSheetGrabberPointerMove = useCallback((event: React.PointerEvent<HTMLButtonElement>) => {
++    const drag = sheetDragRef.current;
++    if (!drag || drag.pointerId !== event.pointerId) return;
++    const delta = drag.startY - event.clientY;
++    if (Math.abs(delta) > 6) drag.moved = true;
++    if (!drag.moved) return;
++    drag.height = drag.startHeight + delta;
++    setSheetHeight(drag.height);
++  }, [setSheetHeight]);
++  const finishSheetDrag = useCallback((event: React.PointerEvent<HTMLButtonElement>) => {
++    const drag = sheetDragRef.current;
++    if (!drag || drag.pointerId !== event.pointerId) return;
++    sheetDragRef.current = null;
++    const delta = event.clientY - drag.startY;
++    if (!drag.moved) {
++      // Tap cycles the detents.
++      setSheetHeight(null);
++      setSheetDetent((current) => (current === "medium" ? "large" : "medium"));
++      return;
++    }
++    const viewportHeight = window.innerHeight;
++    const largeHeight = viewportHeight * 0.82;
++    const mediumHeight = viewportHeight * 0.42;
++    if (delta > 80 && drag.height < mediumHeight * 0.85) {
++      setSheetHeight(null);
++      closeInspector();
++      return;
++    }
++    const next = drag.height > (mediumHeight + largeHeight) / 2 ? "large" : "medium";
++    setSheetHeight(null);
++    setSheetDetent(next);
++  }, [closeInspector, setSheetHeight]);
  
    // Factory — renders panel content for each tab
    const factory = useCallback(
-@@ -422,7 +510,7 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
+@@ -422,7 +563,7 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
          case "canvas":
            return (
              <Suspense fallback={<div style={{ display: "grid", placeItems: "center", height: "100%" }}>Loading canvas…</div>}>
@@ -5379,7 +5449,7 @@ index ba28ddb9..0e7c2c4e 100644
              </Suspense>
            );
          case "figure-navigator":
-@@ -445,7 +533,7 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
+@@ -445,7 +586,7 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
            return <div>Unknown panel: {component}</div>;
        }
      },
@@ -5388,7 +5458,7 @@ index ba28ddb9..0e7c2c4e 100644
    );
  
    // On model change: persist + sync to Zustand
-@@ -471,7 +559,16 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
+@@ -471,7 +612,16 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
    const handle = useMemo<DockLayoutHandle>(() => ({
      getModel: () => modelRef.current,
      getCurrentJson: () => modelRef.current.toJson(),
@@ -5405,7 +5475,7 @@ index ba28ddb9..0e7c2c4e 100644
        const m = modelRef.current;
        const existing = m.getNodeById(panelId);
        if (existing) {
-@@ -482,8 +579,8 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
+@@ -482,8 +632,8 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
            source: "Source",
            canvas: "Canvas",
            "figure-navigator": "Figures",
@@ -5416,7 +5486,7 @@ index ba28ddb9..0e7c2c4e 100644
            styles: "Styles",
            assistant: "Assistant",
          };
-@@ -522,11 +619,22 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
+@@ -522,11 +672,22 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
        saveDockLayout(m.toJson());
        syncLayoutStateToStore(m, dispatchRef.current);
      },
@@ -5439,7 +5509,7 @@ index ba28ddb9..0e7c2c4e 100644
        const sanitized = sanitizeLayout(json);
        const newModel = Model.fromJson(sanitized);
        saveDockLayout(sanitized);
-@@ -536,7 +644,7 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
+@@ -536,7 +697,7 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
      resetLayout() {
        this.applyPreset("default");
      },
@@ -5448,7 +5518,7 @@ index ba28ddb9..0e7c2c4e 100644
  
    useEffect(() => {
      activeDockHandle = handle;
-@@ -590,11 +698,28 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
+@@ -590,11 +751,28 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
    }, [figureCount]);
  
    return (
@@ -5468,11 +5538,11 @@ index ba28ddb9..0e7c2c4e 100644
 +      {embedded && embedPanel !== null && (
 +        // Layers and Properties are separate panels, each with its title and close button (FR-060).
 +        <aside key={embedPanel} ref={inspectorRef} className="embed-inspector" aria-labelledby="embed-panel-title"
-+          data-placement={portrait ? "sheet" : "side"} data-expanded={portrait && sheetExpanded}>
++          data-placement={portrait ? "sheet" : "side"} data-detent={portrait ? sheetDetent : undefined}>
++          {portrait ? <button type="button" className="embed-inspector-grabber" aria-label={`Resize ${embedPanel}`} aria-expanded={sheetDetent === "large"}
++            onPointerDown={onSheetGrabberPointerDown} onPointerMove={onSheetGrabberPointerMove} onPointerUp={finishSheetDrag} onPointerCancel={finishSheetDrag}><span className="embed-inspector-grabber-pill" /></button> : null}
 +          <div className="embed-inspector-header">
 +            <h2 id="embed-panel-title">{EMBED_PANEL_TITLES[embedPanel]}</h2>
-+            {portrait ? <button type="button" className="embed-inspector-expand" aria-label={`Expand ${embedPanel}`} aria-expanded={sheetExpanded}
-+              onClick={() => setSheetExpanded(!sheetExpanded)}>{sheetExpanded ? "⌄" : "⌃"}</button> : null}
 +            <button type="button" className="embed-inspector-close" aria-label={`Close ${embedPanel}`} onClick={closeInspector}>×</button>
 +          </div>
 +          <div className="embed-inspector-content">
