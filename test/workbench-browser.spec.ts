@@ -9260,7 +9260,7 @@ describe("standalone workbench host boundary", function () {
         } else {
           assert.ok(
             box.width > viewport.width * 0.9 &&
-              box.height < viewport.height * 0.5 &&
+              box.height < viewport.height * 0.55 &&
               box.y > viewport.y + viewport.height / 2,
             `Properties is not a shallow bottom sheet: ${JSON.stringify({ box, viewport })}`,
           );
@@ -9270,17 +9270,53 @@ describe("standalone workbench host boundary", function () {
             "The bottom sheet covers the dock",
           );
           await clearOfSubject("the bottom sheet");
-          const expand = panel.getByRole("button", { name: "Expand properties", exact: true });
-          await expect(expand).toHaveAttribute("aria-expanded", "false");
-          await tap(expand);
-          await expect(expand).toHaveAttribute("aria-expanded", "true");
+          const grabber = panel.getByRole("button", { name: "Resize Properties", exact: true });
+          await expect(grabber).toBeVisible();
+          await expect(grabber).toHaveAttribute("aria-expanded", "false");
+          // Drag the grabber to the large detent.
+          const grab = await stableCenter(grabber);
+          await input.touch([
+            { x: grab.x, y: grab.y },
+            { x: grab.x, y: grab.y - 40 },
+            { x: grab.x, y: grab.y - 120 },
+            { x: grab.x, y: grab.y - 220 },
+          ]);
+          await expect(grabber).toHaveAttribute("aria-expanded", "true");
           await expect(async () => {
             expect((await layoutBox(panel)).height).toBeGreaterThan(viewport.height * 0.6);
           }).toPass({ timeout: 5_000 });
-          await tap(expand);
+          await clearOfSubject("the large-detent sheet");
+          // The canvas stays editable while the sheet is open.
+          const sourceBefore = (await editorDebug(page)).source;
+          const xField = panel.getByRole("spinbutton", { name: "X shift", exact: true });
+          await tap(xField);
+          await page.keyboard.type("1");
+          await page.keyboard.press("Enter");
+          await expect.poll(async () => (await editorDebug(page)).source).not.toBe(sourceBefore);
+          await expect(grabber).toBeVisible();
+          // Tap cycles the detents.
+          await tap(grabber);
+          await expect(grabber).toHaveAttribute("aria-expanded", "false");
           await expect(async () => {
-            expect((await layoutBox(panel)).height).toBeLessThan(viewport.height * 0.5);
+            expect((await layoutBox(panel)).height).toBeLessThan(viewport.height * 0.55);
           }).toPass({ timeout: 5_000 });
+          await clearOfSubject("the medium-detent sheet");
+          // Opening the other panel replaces it.
+          await tap(documentPanelButton("Layers"));
+          const layers = frame.getByRole("complementary", { name: "Layers", exact: true });
+          await expect(layers).toBeVisible();
+          await expect(panel).toHaveCount(0);
+          // Swipe down closes it.
+          const sourceAfterEdit = (await editorDebug(page)).source;
+          const layerGrab = await stableCenter(layers.getByRole("button", { name: "Resize Layers", exact: true }));
+          await input.touch([
+            { x: layerGrab.x, y: layerGrab.y },
+            { x: layerGrab.x, y: layerGrab.y + 60 },
+            { x: layerGrab.x, y: layerGrab.y + 160 },
+            { x: layerGrab.x, y: layerGrab.y + 280 },
+          ]);
+          await expect(layers).toHaveCount(0);
+          assert.equal((await editorDebug(page)).source, sourceAfterEdit, "Swiping the sheet closed changed the canvas");
         }
         await storyScreenshot(page, `properties-space-${tablet.name}`);
       },
