@@ -8497,6 +8497,83 @@ describe("standalone workbench host boundary", function () {
   for (const tablet of TABLET_VIEWPORTS) {
     story(
       { viewport: tablet },
+      `Properties then Layers: each docks at the canvas edge, narrows the canvas, and stays open through a canvas tap and Escape, in ${tablet.name}`,
+      async function () {
+        await author(String.raw`\begin{tikzpicture}
+\draw (0,0) -- (4,2);
+\path[use as bounding box] (-2,-2) rectangle (8,6);
+\end{tikzpicture}`);
+        const frame = editorFrame(page);
+        const input = await TabletInput.attach(page);
+        const tap = async (locator: Locator) => input.touch([await stableCenter(locator)]);
+        await fitDiagram(frame, input);
+        await chooseTool(frame, input, "Select");
+        const line = frame.locator('svg [data-source-id="path:0"]').first();
+        await input.penStroke([await strokePoint(page, line, 0.5)]);
+        await expect.poll(async () => (await editorDebug(page)).selection).toEqual(["path:0"]);
+        const source = (await editorDebug(page)).source;
+        const viewport = (await frame.locator('[data-canvas-viewport="true"]').boundingBox())!;
+        const rail = drawingToolbar(frame);
+        const overlap = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+          Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
+          Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+
+        for (const title of ["Properties", "Layers"] as const) {
+          await tap(documentPanelButton(title));
+          const panel = sidePanel(frame, title);
+          await expect(panel).toBeVisible();
+          const box = (await panel.boundingBox())!;
+          if (tablet.name === "landscape") {
+            assert.ok(
+              box.x > viewport.x + viewport.width / 2 && box.height > box.width,
+              `${title} is not a side pane at the trailing edge: ${JSON.stringify(box)}`,
+            );
+          } else {
+            assert.ok(
+              box.width > viewport.width * 0.9 &&
+                box.height < viewport.height * 0.5 &&
+                box.y > viewport.y + viewport.height / 2,
+              `${title} is not a shallow bottom sheet: ${JSON.stringify({ box, viewport })}`,
+            );
+          }
+          assert.equal(overlap(box, (await rail.boundingBox())!), 0, `${title} covers the dock`);
+          await expect(async () => {
+            expect(
+              overlap(await layoutBox(panel), await layoutBox(line)),
+              `${title} covers the selected line`,
+            ).toBe(0);
+          }).toPass({ timeout: 5_000 });
+          const lineBox = (await line.boundingBox())!;
+          assert.ok(
+            lineBox.x >= viewport.x &&
+              lineBox.y >= viewport.y &&
+              lineBox.x + lineBox.width <= viewport.x + viewport.width &&
+              lineBox.y + lineBox.height <= viewport.y + viewport.height,
+            `${title} pushed the selected line off the canvas`,
+          );
+
+          const [empty] = await emptyCanvasGesture(frame);
+          await input.touch([empty]);
+          await expect(panel, `A canvas tap closed ${title}`).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(panel, `Escape closed ${title}`).toBeVisible();
+          assert.equal(
+            (await editorDebug(page)).source,
+            source,
+            `The canvas tap beside ${title} changed the source`,
+          );
+
+          await tap(documentPanelButton(title));
+          await expect(panel, `A second press did not close ${title}`).toHaveCount(0);
+        }
+        await storyScreenshot(page, `docked-panels-${tablet.name}`);
+      },
+    );
+  }
+
+  for (const tablet of TABLET_VIEWPORTS) {
+    story(
+      { viewport: tablet },
       `Properties shows the figure with nothing selected and the object after a selection, in ${tablet.name}`,
       async function () {
         await author(String.raw`\begin{tikzpicture}
