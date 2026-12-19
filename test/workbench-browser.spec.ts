@@ -9075,6 +9075,157 @@ describe("standalone workbench host boundary", function () {
   for (const tablet of TABLET_VIEWPORTS) {
     story(
       { viewport: tablet },
+      `adds a layer from the header icon and filters the tree through Layers settings in ${tablet.name}`,
+      async function () {
+        await editorReady(page);
+        await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
+        await pasteCode(page, String.raw`\begin{tikzpicture}
+\begin{scope}[name=Backdrop]
+\draw (0,0) circle (1cm);
+\end{scope}
+\draw (2,0) -- (4,0);
+\end{tikzpicture}`);
+        await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
+        const frame = editorFrame(page);
+        const input = await TabletInput.attach(page);
+        const tap = async (locator: Locator) => input.touch([await stableCenter(locator)]);
+        const source = async () => (await editorDebug(page)).source;
+        await tap(documentPanelButton("Layers"));
+        const panel = sidePanel(frame, "Layers");
+        const header = panel.getByRole("toolbar", { name: "Layers header", exact: true });
+        await expect(header).toBeVisible();
+
+        const headerNames = await header.getByRole("button").evaluateAll((buttons) =>
+          buttons.map((button) => button.getAttribute("aria-label")),
+        );
+        // Reconciled header: add-layer icon, settings popover and only the two
+        // one-step moves. Endpoint moves live in More › Reorder; Group/Ungroup
+        // and the superseded direct Layers/Objects toggle are not here.
+        for (const name of [
+          "New layer",
+          "Layers settings",
+          "Lower one step",
+          "Raise one step",
+        ]) {
+          assert.ok(headerNames.includes(name), `The Layers header lacks ${name}: ${headerNames}`);
+        }
+        for (const name of [
+          "Group selection",
+          "Ungroup selection",
+          "Layers view",
+          "Objects view",
+          "Send to back",
+          "Bring to front",
+        ]) {
+          assert.ok(!headerNames.includes(name), `${name} is still in the Layers header`);
+        }
+        const panelBox = (await panel.boundingBox())!;
+        for (const button of await header.getByRole("button").all()) {
+          const box = (await button.boundingBox())!;
+          assert.ok(
+            box.x >= panelBox.x && box.x + box.width <= panelBox.x + panelBox.width &&
+              box.y >= panelBox.y && box.y + box.height <= panelBox.y + panelBox.height,
+            `${await button.getAttribute("aria-label")} at ${JSON.stringify(box)} is outside the Layers panel at ${JSON.stringify(panelBox)}`,
+          );
+          assert.ok(
+            box.width >= 44 && box.height >= 44,
+            `${await button.getAttribute("aria-label")} is ${box.width}x${box.height} px, under a fingertip`,
+          );
+        }
+
+        const layerRows = () => panel.locator('[data-objects-row="layer"]');
+        const objectRows = () => panel.locator('[data-objects-row="object"]');
+        const allRows = () => panel.locator("[data-objects-row]");
+        const layerNames = () =>
+          layerRows().evaluateAll((rows) => rows.map((row) => row.getAttribute("data-layer-name")));
+        await expect.poll(() => objectRows().count()).toBeGreaterThan(0);
+        assert.ok((await layerRows().count()) >= 1, "The authored scope is not a layer row");
+        await tap(header.getByRole("button", { name: "New layer", exact: true }));
+        // A layer stays a top-level `scope` with a `name=` option.
+        await expect.poll(source).toMatch(/\\begin\{scope\}\[name=Layer \d+\]/);
+        await expect.poll(() => layerRows().count()).toBe(2);
+
+        // The full tree is the normal view; Only show layers lives in settings.
+        const fullTree = await allRows().count();
+        const fullLayers = await layerNames();
+        const fullObjects = await objectRows().count();
+        await tap(header.getByRole("button", { name: "Layers settings", exact: true }));
+        const settings = panel.getByRole("dialog", { name: "Layers settings", exact: true });
+        await expect(settings).toBeVisible();
+        await tap(settings.getByRole("checkbox", { name: "Only show layers", exact: true }));
+        await expect.poll(() => objectRows().count()).toBe(0);
+        await expect.poll(() => allRows().count()).toBe(fullLayers.length);
+        expect(await layerNames()).toEqual(fullLayers);
+        await tap(settings.getByRole("checkbox", { name: "Only show layers", exact: true }));
+        await expect.poll(() => allRows().count()).toBe(fullTree);
+        await expect.poll(() => objectRows().count()).toBe(fullObjects);
+        expect(await layerNames()).toEqual(fullLayers);
+        await storyScreenshot(page, `layers-header-filter-${tablet.name}`);
+      },
+    );
+  }
+
+  for (const tablet of TABLET_VIEWPORTS) {
+    story(
+      { viewport: tablet },
+      `reorders layers one step from the header and to both ends through More › Reorder in ${tablet.name}`,
+      async function () {
+        await editorReady(page);
+        await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
+        await pasteCode(page, String.raw`\begin{tikzpicture}
+\begin{scope}[name=Bottom]
+\draw (0,0) circle (0.4cm);
+\end{scope}
+\begin{scope}[name=Middle]
+\draw (2,0) circle (0.4cm);
+\end{scope}
+\begin{scope}[name=Top]
+\draw (4,0) circle (0.4cm);
+\end{scope}
+\end{tikzpicture}`);
+        await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
+        const frame = editorFrame(page);
+        const input = await TabletInput.attach(page);
+        const tap = async (locator: Locator) => input.touch([await stableCenter(locator)]);
+        // The object menu belongs to the selection tools.
+        await chooseTool(frame, input, "Lasso");
+        await tap(documentPanelButton("Layers"));
+        const panel = sidePanel(frame, "Layers");
+        const header = panel.getByRole("toolbar", { name: "Layers header", exact: true });
+        const layers = () =>
+          panel.locator('[data-objects-row="layer"]').evaluateAll((rows) =>
+            rows.map((row) => row.getAttribute("data-layer-name")),
+          );
+        const pen = async (locator: Locator) => input.penStroke([await stableCenter(locator)]);
+        const strip = frame.getByRole("toolbar", { name: "Selection", exact: true });
+        const reorder = async (name: string) => {
+          await pen(strip.getByRole("button", { name: "More", exact: true }));
+          await pen(frame.getByRole("menuitem", { name: /^Reorder/ }));
+          await pen(frame.getByRole("menuitem", { name, exact: true }));
+        };
+        await expect.poll(layers).toEqual(["Top", "Middle", "Bottom"]);
+        await tap(panel.getByRole("button", { name: "Bottom Layer", exact: true }));
+        await expect.poll(async () => (await editorDebug(page)).selection.length).toBe(1);
+
+        // One-step moves in the header, asserted by the resulting source order.
+        await tap(header.getByRole("button", { name: "Raise one step", exact: true }));
+        await expect.poll(layers).toEqual(["Top", "Bottom", "Middle"]);
+        await tap(header.getByRole("button", { name: "Lower one step", exact: true }));
+        await expect.poll(layers).toEqual(["Top", "Middle", "Bottom"]);
+
+        // Endpoint moves on the reconciled surface: selected object's More › Reorder.
+        await reorder("Bring to Front");
+        await expect.poll(layers).toEqual(["Bottom", "Top", "Middle"]);
+        await reorder("Send to Back");
+        await expect.poll(layers).toEqual(["Top", "Middle", "Bottom"]);
+        await storyScreenshot(page, `layers-header-order-${tablet.name}`);
+      },
+    );
+  }
+
+  for (const tablet of TABLET_VIEWPORTS) {
+    story(
+      { viewport: tablet },
       `keeps selection actions usable beside Layers when the selection fills the canvas in ${tablet.name}`,
       async function () {
         await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
