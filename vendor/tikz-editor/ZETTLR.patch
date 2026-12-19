@@ -21494,10 +21494,25 @@ index b1b97bcf..c03be67f 100644
        return {
          value: "",
 diff --git a/packages/app/src/ui/objects-panel/ObjectsPanel.module.css b/packages/app/src/ui/objects-panel/ObjectsPanel.module.css
-index 3e120bf3..c4a7c206 100644
+index 3e120bf3..10507743 100644
 --- a/packages/app/src/ui/objects-panel/ObjectsPanel.module.css
 +++ b/packages/app/src/ui/objects-panel/ObjectsPanel.module.css
-@@ -69,9 +69,11 @@
+@@ -7,10 +7,12 @@
+ }
+ 
+ .toolbar {
++  position: relative;
+   display: flex;
+   align-items: center;
+-  justify-content: space-between;
+-  gap: 8px;
++  flex-wrap: wrap;
++  justify-content: flex-start;
++  gap: 4px;
+   padding: 0 10px 8px;
+ }
+ 
+@@ -69,9 +71,11 @@
    gap: 2px;
  }
  
@@ -21511,7 +21526,7 @@ index 3e120bf3..c4a7c206 100644
    align-items: center;
    gap: 3px;
    min-height: 30px;
-@@ -92,6 +94,9 @@
+@@ -92,6 +96,9 @@
    margin-right: -1px;
  }
  
@@ -21521,7 +21536,7 @@ index 3e120bf3..c4a7c206 100644
  .rowMain {
    display: flex;
    align-items: center;
-@@ -118,11 +123,6 @@
+@@ -118,11 +125,6 @@
    background: color-mix(in srgb, var(--btn-hover-bg) 45%, transparent);
  }
  
@@ -21533,7 +21548,7 @@ index 3e120bf3..c4a7c206 100644
  
  .title {
    min-width: 0;
-@@ -174,4 +174,15 @@
+@@ -174,4 +176,30 @@
  
  .dropAfter {
    box-shadow: inset 0 -2px 0 var(--accent), inset 2px 0 0 color-mix(in srgb, var(--accent) 25%, transparent);
@@ -21551,18 +21566,34 @@ index 3e120bf3..c4a7c206 100644
 +.titleButton { width: 100%; }
 +
 +.row > .objectActions { display: flex; flex: 1 0 100%; justify-content: flex-end; gap: 3px; }
++
++.settingsWrap { display: inline-flex; }
++.settingsPopover {
++  position: absolute;
++  top: 100%;
++  right: 10px;
++  z-index: 10;
++  min-width: 200px;
++  padding: 10px;
++  border: 1px solid var(--border);
++  border-radius: 8px;
++  background: var(--bg-elevated);
++  box-shadow: 0 8px 24px color-mix(in srgb, black 24%, transparent);
++}
++.settingsOption { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; color: var(--text); }
 diff --git a/packages/app/src/ui/objects-panel/ObjectsPanel.tsx b/packages/app/src/ui/objects-panel/ObjectsPanel.tsx
-index 0118d46c..e1d8994c 100644
+index 0118d46c..5a8137b6 100644
 --- a/packages/app/src/ui/objects-panel/ObjectsPanel.tsx
 +++ b/packages/app/src/ui/objects-panel/ObjectsPanel.tsx
-@@ -1,9 +1,15 @@
+@@ -1,12 +1,18 @@
  import {
++  RiAddLine,
 +  RiArrowDownLine,
    RiArrowDownSLine,
 +  RiArrowUpLine,
    RiArrowRightSLine,
    RiBringForward,
-   RiBringToFront,
+-  RiBringToFront,
 +  RiDeleteBinLine,
    RiEyeLine,
 +  RiLockLine,
@@ -21570,8 +21601,12 @@ index 0118d46c..e1d8994c 100644
 +  RiEditLine,
    RiEyeOffLine,
    RiSendBackward,
-   RiSendToBack
-@@ -19,6 +25,7 @@ import {
+-  RiSendToBack
++  RiSettings3Line
+ } from "@remixicon/react";
+ import {
+   useEffect,
+@@ -19,13 +25,12 @@ import {
    type MouseEvent as ReactMouseEvent
  } from "react";
  import { getSharedEditAnalysisView } from "../../edit-analysis-manager";
@@ -21579,7 +21614,24 @@ index 0118d46c..e1d8994c 100644
  import { useEditorStore } from "../../store/store";
  import { SidePanel } from "../SidePanel";
  import {
-@@ -59,6 +66,8 @@ export function ObjectsPanel() {
+   actionAvailability,
+-  groupSelection,
+-  reorderSelection,
+-  ungroupSelection
++  reorderSelection
+ } from "../editor-commands";
+ import { RenderedTooltip } from "../RenderedTooltip";
+ import { buildObjectsPanelModel, type ObjectsPanelNode } from "./model";
+@@ -44,7 +49,7 @@ type FlatRow = {
+ };
+ 
+ type ObjectsAction = {
+-  id: "group" | "ungroup" | "sendToBack" | "sendBackward" | "bringForward" | "bringToFront";
++  id: "sendToBack" | "sendBackward" | "bringForward" | "bringToFront";
+   label: string;
+   enabled: boolean;
+   reason?: string | null;
+@@ -59,6 +64,8 @@ export function ObjectsPanel() {
    const sourceRevision = useEditorStore((s) => s.sourceRevision);
    const source = useEditorStore((s) => s.source);
    const snapshot = useEditorStore((s) => s.snapshot);
@@ -21588,7 +21640,7 @@ index 0118d46c..e1d8994c 100644
    const selectedIds = useEditorStore((s) => s.selectedElementIds);
    const dispatch = useEditorStore((s) => s.dispatch);
  
-@@ -77,12 +86,17 @@ export function ObjectsPanel() {
+@@ -77,13 +84,34 @@ export function ObjectsPanel() {
      [analysisView, selectedIds, snapshot.scene]
    );
  
@@ -21603,10 +21655,112 @@ index 0118d46c..e1d8994c 100644
    const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
    const [selectionAnchorId, setSelectionAnchorId] = useState<string | null>(null);
 +  const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
++  const [layersOnly, setLayersOnly] = useState(false);
++  const [settingsOpen, setSettingsOpen] = useState(false);
    const inputRef = useRef<HTMLInputElement | null>(null);
++  const settingsRef = useRef<HTMLDivElement | null>(null);
++
++  useEffect(() => {
++    if (!settingsOpen) {
++      return;
++    }
++    const closeOutside = (event: PointerEvent) => {
++      if (!settingsRef.current?.contains(event.target as Node)) {
++        setSettingsOpen(false);
++      }
++    };
++    window.addEventListener("pointerdown", closeOutside, true);
++    return () => window.removeEventListener("pointerdown", closeOutside, true);
++  }, [settingsOpen]);
  
    useEffect(() => {
-@@ -222,19 +236,18 @@ export function ObjectsPanel() {
+     if (editingId) {
+@@ -98,7 +126,12 @@ export function ObjectsPanel() {
+     }
+   }, [selectedIds]);
+ 
+-  const rows = useMemo(() => flattenNodes(model.nodes, collapsedIds), [collapsedIds, model.nodes]);
++  const treeRows = useMemo(() => flattenNodes(model.nodes, collapsedIds), [collapsedIds, model.nodes]);
++  // Layers view keeps only the top-level named scopes; Objects view is the full tree.
++  const rows = useMemo(
++    () => layersOnly ? treeRows.filter(({ node }) => node.isLayer) : treeRows,
++    [layersOnly, treeRows]
++  );
+   const visibleIds = useMemo(() => rows.map(({ node }) => node.id), [rows]);
+   const siblingOrder = useMemo(() => buildSiblingOrder(model.byId), [model.byId]);
+   const commandContext = useMemo<Parameters<typeof actionAvailability>[0]>(
+@@ -131,42 +164,12 @@ export function ObjectsPanel() {
+     ]
+   );
+   const availability = useMemo(() => actionAvailability(commandContext), [commandContext]);
+-  const groupActions = useMemo<readonly ObjectsAction[]>(() => [
+-    {
+-      id: "group",
+-      label: "Group selection",
+-      enabled: availability.group.enabled,
+-      reason: availability.group.reason,
+-      icon: ObjectsGroupIcon,
+-      run: () => {
+-        groupSelection(commandContext);
+-      }
+-    },
+-    {
+-      id: "ungroup",
+-      label: "Ungroup selection",
+-      enabled: availability.ungroup.enabled,
+-      reason: availability.ungroup.reason,
+-      icon: ObjectsUngroupIcon,
+-      run: () => {
+-        ungroupSelection(commandContext);
+-      }
+-    }
+-  ], [availability.group.enabled, availability.group.reason, availability.ungroup.enabled, availability.ungroup.reason, commandContext]);
++  // Inkscape 1.4.4 keeps only the one-step moves in the header. The endpoint
++  // moves (Send to back / Bring to front) live in the selection's More › Reorder.
+   const reorderActions = useMemo<readonly ObjectsAction[]>(() => [
+-    {
+-      id: "sendToBack",
+-      label: "Send to back",
+-      enabled: availability["reorder-sendToBack"].enabled,
+-      reason: availability["reorder-sendToBack"].reason,
+-      icon: () => <RiSendToBack size={15} />,
+-      run: () => {
+-        reorderSelection(commandContext, "sendToBack");
+-      }
+-    },
+     {
+       id: "sendBackward",
+-      label: "Send backward",
++      label: "Lower one step",
+       enabled: availability["reorder-sendBackward"].enabled,
+       reason: availability["reorder-sendBackward"].reason,
+       icon: () => <RiSendBackward size={15} />,
+@@ -176,23 +179,13 @@ export function ObjectsPanel() {
+     },
+     {
+       id: "bringForward",
+-      label: "Bring forward",
++      label: "Raise one step",
+       enabled: availability["reorder-bringForward"].enabled,
+       reason: availability["reorder-bringForward"].reason,
+       icon: () => <RiBringForward size={15} />,
+       run: () => {
+         reorderSelection(commandContext, "bringForward");
+       }
+-    },
+-    {
+-      id: "bringToFront",
+-      label: "Bring to front",
+-      enabled: availability["reorder-bringToFront"].enabled,
+-      reason: availability["reorder-bringToFront"].reason,
+-      icon: () => <RiBringToFront size={15} />,
+-      run: () => {
+-        reorderSelection(commandContext, "bringToFront");
+-      }
+     }
+   ], [availability, commandContext]);
+ 
+@@ -222,19 +215,18 @@ export function ObjectsPanel() {
    };
  
    const toggleVisibility = (node: ObjectsPanelNode) => {
@@ -21638,37 +21792,84 @@ index 0118d46c..e1d8994c 100644
    };
  
    const handleDrop = (targetNode: ObjectsPanelNode, placement: DropPlacement) => {
-@@ -261,8 +274,8 @@ export function ObjectsPanel() {
+@@ -258,11 +250,45 @@ export function ObjectsPanel() {
+     }
+   };
+ 
++  const header = (
++    <div className={css.toolbar} role="toolbar" aria-label="Layers header">
++      <button type="button" className={css.iconButton} aria-label="New layer" onClick={createLayer}>
++        <RiAddLine size={18} />
++      </button>
++      <div className={css.settingsWrap} ref={settingsRef}>
++        <button
++          type="button"
++          className={css.iconButton}
++          aria-label="Layers settings"
++          aria-expanded={settingsOpen}
++          onClick={() => setSettingsOpen((open) => !open)}
++        >
++          <RiSettings3Line size={18} />
++        </button>
++        {settingsOpen ? (
++          <div className={css.settingsPopover} role="dialog" aria-label="Layers settings">
++            <label className={css.settingsOption}>
++              <input
++                type="checkbox"
++                checked={layersOnly}
++                onChange={(event) => setLayersOnly(event.target.checked)}
++              />
++              Only show layers
++            </label>
++          </div>
++        ) : null}
++      </div>
++      <div className={css.multiArrangeGroup} role="group" aria-label="Reorder selection actions">
++        {reorderActions.map((action) => renderActionButton(action))}
++      </div>
++    </div>
++  );
++
    if (rows.length === 0) {
      return (
-       <SidePanel className={css.panel}>
+-      <SidePanel className={css.panel}>
 -        <SidePanel.Header>Objects</SidePanel.Header>
++      <SidePanel className={css.panel} data-testid="objects-panel">
          <SidePanel.Content className={css.content}>
-+          <div className={css.toolbar}><button type="button" className={css.newLayer} onClick={createLayer}>New layer</button></div>
++          {header}
            <div className={css.empty}>No scene objects in the current figure.</div>
          </SidePanel.Content>
        </SidePanel>
-@@ -271,9 +284,9 @@ export function ObjectsPanel() {
+@@ -271,16 +297,8 @@ export function ObjectsPanel() {
  
    return (
      <SidePanel className={css.panel} data-testid="objects-panel">
 -      <SidePanel.Header>Objects</SidePanel.Header>
        <SidePanel.Content className={css.content}>
-         <div className={css.toolbar}>
-+          <button type="button" className={css.newLayer} onClick={createLayer}>New layer</button>
-           <div className={css.multiArrangeGroup} role="group" aria-label="Group selection actions">
-             {groupActions.map((action) => renderActionButton(action))}
-           </div>
-@@ -294,6 +307,8 @@ export function ObjectsPanel() {
+-        <div className={css.toolbar}>
+-          <div className={css.multiArrangeGroup} role="group" aria-label="Group selection actions">
+-            {groupActions.map((action) => renderActionButton(action))}
+-          </div>
+-          <div className={css.multiArrangeGroup} role="group" aria-label="Reorder selection actions">
+-            {reorderActions.map((action) => renderActionButton(action))}
+-          </div>
+-        </div>
++        {header}
+         <div className={css.tree}>
+           {rows.map(({ node, depth }) => {
+             const isEditing = editingId === node.id;
+@@ -294,6 +312,10 @@ export function ObjectsPanel() {
                <div
                  key={node.id}
                  className={rowClasses}
 +                role={node.isLayer ? "group" : undefined}
 +                aria-label={node.isLayer ? `${node.title} layer` : undefined}
++                data-objects-row={node.isLayer ? "layer" : "object"}
++                data-layer-name={node.isLayer ? node.title : undefined}
                  draggable={node.canDragReorder}
                  onClick={(event) => {
                    if (event.shiftKey) {
-@@ -342,21 +357,19 @@ export function ObjectsPanel() {
+@@ -342,21 +364,19 @@ export function ObjectsPanel() {
                  onDrop={(event) => {
                    event.preventDefault();
                    const placement = dropTarget?.id === node.id ? dropTarget.placement : resolvePlacement(event);
@@ -21680,7 +21881,7 @@ index 0118d46c..e1d8994c 100644
                  }}
                >
 -                <div className={css.treeCell} style={{ paddingLeft: depth * 16 }}>
-+                {node.childCount > 0 ? <div className={css.treeCell}>
++                {node.childCount > 0 && !layersOnly ? <div className={css.treeCell}>
                    <RenderedTooltip content={collapsedIds.has(node.id) ? `Expand ${node.title}` : `Collapse ${node.title}`}>
                      <button
                        type="button"
@@ -21694,7 +21895,7 @@ index 0118d46c..e1d8994c 100644
                          setCollapsedIds((current) => {
                            const next = new Set(current);
                            if (next.has(node.id)) {
-@@ -369,30 +382,15 @@ export function ObjectsPanel() {
+@@ -369,30 +389,15 @@ export function ObjectsPanel() {
                        }}
                        aria-label={collapsedIds.has(node.id) ? `Expand ${node.title}` : `Collapse ${node.title}`}
                      >
@@ -21729,7 +21930,7 @@ index 0118d46c..e1d8994c 100644
                        className={css.titleInput}
                        value={editingValue}
                        onChange={(event) => { setEditingValue(event.target.value); }}
-@@ -415,11 +413,51 @@ export function ObjectsPanel() {
+@@ -415,11 +420,51 @@ export function ObjectsPanel() {
                          startRename(node);
                        }}
                      >
@@ -21782,10 +21983,29 @@ index 0118d46c..e1d8994c 100644
                </div>
              );
            })}
-@@ -468,13 +506,14 @@ function ObjectsUngroupIcon() {
+@@ -449,32 +494,14 @@ function renderActionButton(action: ObjectsAction) {
    );
  }
  
+-function ObjectsGroupIcon() {
+-  return (
+-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+-      <path d="M3 7V5c0-1.1.9-2 2-2h2m10 0h2c1.1 0 2 .9 2 2v2m0 10v2c0 1.1-.9 2-2 2h-2M7 21H5c-1.1 0-2-.9-2-2v-2" />
+-      <rect width="7" height="5" x="7" y="7" rx="1" />
+-      <rect width="7" height="5" x="10" y="12" rx="1" />
+-    </svg>
+-  );
+-}
+-
+-function ObjectsUngroupIcon() {
+-  return (
+-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+-      <rect width="8" height="6" x="5" y="4" rx="1" />
+-      <rect width="8" height="6" x="11" y="14" rx="1" />
+-    </svg>
+-  );
+-}
+-
 +/** Rows front first, like Inkscape and Photoshop: the statement drawn last is listed first. */
  function flattenNodes(
    nodes: readonly ObjectsPanelNode[],

@@ -9075,7 +9075,7 @@ describe("standalone workbench host boundary", function () {
   for (const tablet of TABLET_VIEWPORTS) {
     story(
       { viewport: tablet },
-      `adds a layer from the header icon and filters the tree to layer rows in ${tablet.name}`,
+      `adds a layer from the header icon and filters the tree through Layers settings in ${tablet.name}`,
       async function () {
         await editorReady(page);
         await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
@@ -9098,19 +9098,25 @@ describe("standalone workbench host boundary", function () {
         const headerNames = await header.getByRole("button").evaluateAll((buttons) =>
           buttons.map((button) => button.getAttribute("aria-label")),
         );
+        // Reconciled header: add-layer icon, settings popover and only the two
+        // one-step moves. Endpoint moves live in More › Reorder; Group/Ungroup
+        // and the superseded direct Layers/Objects toggle are not here.
         for (const name of [
           "New layer",
-          "Layers view",
-          "Objects view",
           "Layers settings",
-          "Send to back",
-          "Send backward",
-          "Bring forward",
-          "Bring to front",
+          "Lower one step",
+          "Raise one step",
         ]) {
           assert.ok(headerNames.includes(name), `The Layers header lacks ${name}: ${headerNames}`);
         }
-        for (const name of ["Group selection", "Ungroup selection"]) {
+        for (const name of [
+          "Group selection",
+          "Ungroup selection",
+          "Layers view",
+          "Objects view",
+          "Send to back",
+          "Bring to front",
+        ]) {
           assert.ok(!headerNames.includes(name), `${name} is still in the Layers header`);
         }
         const panelBox = (await panel.boundingBox())!;
@@ -9127,35 +9133,34 @@ describe("standalone workbench host boundary", function () {
           );
         }
 
-        const layers = () => panel.locator('[data-objects-row="layer"]').count();
-        const objects = () => panel.locator('[data-objects-row="object"]').count();
-        await expect.poll(objects).toBeGreaterThan(0);
-        assert.ok((await layers()) >= 1, "The authored scope is not a layer row");
+        const layerRows = () => panel.locator('[data-objects-row="layer"]');
+        const objectRows = () => panel.locator('[data-objects-row="object"]');
+        const allRows = () => panel.locator("[data-objects-row]");
+        const layerNames = () =>
+          layerRows().evaluateAll((rows) => rows.map((row) => row.getAttribute("data-layer-name")));
+        await expect.poll(() => objectRows().count()).toBeGreaterThan(0);
+        assert.ok((await layerRows().count()) >= 1, "The authored scope is not a layer row");
         await tap(header.getByRole("button", { name: "New layer", exact: true }));
-        await expect.poll(source).toMatch(/\\begin\{scope\}\[name=Layer 1\]/);
-        await expect.poll(layers).toBe(2);
+        // A layer stays a top-level `scope` with a `name=` option.
+        await expect.poll(source).toMatch(/\\begin\{scope\}\[name=Layer \d+\]/);
+        await expect.poll(() => layerRows().count()).toBe(2);
 
-        await tap(header.getByRole("button", { name: "Layers view", exact: true }));
-        await expect(header.getByRole("button", { name: "Layers view", exact: true })).toHaveAttribute(
-          "aria-pressed",
-          "true",
-        );
-        await expect.poll(objects).toBe(0);
-        await expect(panel.getByRole("button", { name: "Circle", exact: true })).toHaveCount(0);
-        await expect(panel.getByRole("button", { name: "Line", exact: true })).toHaveCount(0);
-        await tap(header.getByRole("button", { name: "Objects view", exact: true }));
-        await expect.poll(objects).toBeGreaterThan(0);
-        await expect(panel.getByRole("button", { name: "Circle", exact: true })).toBeVisible();
-        await expect(panel.getByRole("button", { name: "Line", exact: true })).toBeVisible();
-
+        // The full tree is the normal view; Only show layers lives in settings.
+        const fullTree = await allRows().count();
+        const fullLayers = await layerNames();
+        const fullObjects = await objectRows().count();
         await tap(header.getByRole("button", { name: "Layers settings", exact: true }));
         const settings = panel.getByRole("dialog", { name: "Layers settings", exact: true });
         await expect(settings).toBeVisible();
         await tap(settings.getByRole("checkbox", { name: "Only show layers", exact: true }));
-        await expect.poll(objects).toBe(0);
+        await expect.poll(() => objectRows().count()).toBe(0);
+        await expect.poll(() => allRows().count()).toBe(fullLayers.length);
+        expect(await layerNames()).toEqual(fullLayers);
         await tap(settings.getByRole("checkbox", { name: "Only show layers", exact: true }));
-        await expect.poll(objects).toBeGreaterThan(0);
-        await storyScreenshot(page, `layers-header-view-${tablet.name}`);
+        await expect.poll(() => allRows().count()).toBe(fullTree);
+        await expect.poll(() => objectRows().count()).toBe(fullObjects);
+        expect(await layerNames()).toEqual(fullLayers);
+        await storyScreenshot(page, `layers-header-filter-${tablet.name}`);
       },
     );
   }
@@ -9163,7 +9168,7 @@ describe("standalone workbench host boundary", function () {
   for (const tablet of TABLET_VIEWPORTS) {
     story(
       { viewport: tablet },
-      `reorders layers one step and to both ends from the header in ${tablet.name}`,
+      `reorders layers one step from the header and to both ends through More › Reorder in ${tablet.name}`,
       async function () {
         await editorReady(page);
         await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
@@ -9182,6 +9187,8 @@ describe("standalone workbench host boundary", function () {
         const frame = editorFrame(page);
         const input = await TabletInput.attach(page);
         const tap = async (locator: Locator) => input.touch([await stableCenter(locator)]);
+        // The object menu belongs to the selection tools.
+        await chooseTool(frame, input, "Lasso");
         await tap(documentPanelButton("Layers"));
         const panel = sidePanel(frame, "Layers");
         const header = panel.getByRole("toolbar", { name: "Layers header", exact: true });
@@ -9189,18 +9196,27 @@ describe("standalone workbench host boundary", function () {
           panel.locator('[data-objects-row="layer"]').evaluateAll((rows) =>
             rows.map((row) => row.getAttribute("data-layer-name")),
           );
-        await tap(header.getByRole("button", { name: "Layers view", exact: true }));
+        const pen = async (locator: Locator) => input.penStroke([await stableCenter(locator)]);
+        const strip = frame.getByRole("toolbar", { name: "Selection", exact: true });
+        const reorder = async (name: string) => {
+          await pen(strip.getByRole("button", { name: "More", exact: true }));
+          await pen(frame.getByRole("menuitem", { name: /^Reorder/ }));
+          await pen(frame.getByRole("menuitem", { name, exact: true }));
+        };
         await expect.poll(layers).toEqual(["Top", "Middle", "Bottom"]);
         await tap(panel.getByRole("button", { name: "Bottom Layer", exact: true }));
         await expect.poll(async () => (await editorDebug(page)).selection.length).toBe(1);
 
-        await tap(header.getByRole("button", { name: "Bring forward", exact: true }));
+        // One-step moves in the header, asserted by the resulting source order.
+        await tap(header.getByRole("button", { name: "Raise one step", exact: true }));
         await expect.poll(layers).toEqual(["Top", "Bottom", "Middle"]);
-        await tap(header.getByRole("button", { name: "Bring to front", exact: true }));
+        await tap(header.getByRole("button", { name: "Lower one step", exact: true }));
+        await expect.poll(layers).toEqual(["Top", "Middle", "Bottom"]);
+
+        // Endpoint moves on the reconciled surface: selected object's More › Reorder.
+        await reorder("Bring to Front");
         await expect.poll(layers).toEqual(["Bottom", "Top", "Middle"]);
-        await tap(header.getByRole("button", { name: "Send backward", exact: true }));
-        await expect.poll(layers).toEqual(["Top", "Bottom", "Middle"]);
-        await tap(header.getByRole("button", { name: "Send to back", exact: true }));
+        await reorder("Send to Back");
         await expect.poll(layers).toEqual(["Top", "Middle", "Bottom"]);
         await storyScreenshot(page, `layers-header-order-${tablet.name}`);
       },
