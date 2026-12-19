@@ -3449,7 +3449,7 @@ index 0e491d69..63f9d9a9 100644
        data-testid="canvas-context-menu"
      >
 diff --git a/packages/app/src/ui/ColorPicker.module.css b/packages/app/src/ui/ColorPicker.module.css
-index dd74530a..a4711fc5 100644
+index dd74530a..7dbc0f6f 100644
 --- a/packages/app/src/ui/ColorPicker.module.css
 +++ b/packages/app/src/ui/ColorPicker.module.css
 @@ -99,26 +99,14 @@
@@ -3495,7 +3495,7 @@ index dd74530a..a4711fc5 100644
  .customHueTrack {
    position: relative;
    width: 100%;
-@@ -521,3 +516,17 @@
+@@ -521,3 +516,53 @@
    flex: 1;
    text-align: center;
  }
@@ -3513,8 +3513,44 @@ index dd74530a..a4711fc5 100644
 +.customRow button { flex: 1; }
 +.opacity { display: grid; gap: 4px; }
 +.opacity input[type="range"] { width: 100%; }
++
++.exactColorForm {
++  display: flex;
++  align-items: end;
++  gap: 8px;
++}
++
++.exactColorLabel {
++  display: flex;
++  flex-direction: column;
++  gap: 4px;
++  flex: 1;
++  min-width: 0;
++  font-size: 12px;
++  color: var(--text-muted);
++}
++
++.exactColorInput {
++  min-width: 0;
++  width: 100%;
++  border: 1px solid var(--border-light);
++  border-radius: 4px;
++  background: var(--bg-pane);
++  color: var(--text);
++  padding: 4px 6px;
++  font: inherit;
++}
++
++.exactColorForm button {
++  border: 1px solid var(--border-light);
++  border-radius: 4px;
++  background: var(--bg-pane);
++  color: var(--text);
++  padding: 4px 8px;
++  font: inherit;
++}
 diff --git a/packages/app/src/ui/ColorPicker.tsx b/packages/app/src/ui/ColorPicker.tsx
-index 49a2d341..ffda0422 100644
+index 49a2d341..d8ce74fb 100644
 --- a/packages/app/src/ui/ColorPicker.tsx
 +++ b/packages/app/src/ui/ColorPicker.tsx
 @@ -1,43 +1,30 @@
@@ -3663,11 +3699,11 @@ index 49a2d341..ffda0422 100644
              aria-hidden="true"
            />
 -          <span className={[css.triggerLabel, triggerLabelClassName ?? ""].filter(Boolean).join(" ")}>{displayLabel}</span>
-+          <span className={[css.triggerLabel, triggerLabelClassName ?? ""].filter(Boolean).join(" ")}>{mixed ? "Mixed colors" : displayLabel === "none" ? "No color" : "Color"}</span>
++          <span className={[css.triggerLabel, triggerLabelClassName ?? ""].filter(Boolean).join(" ")}>{mixed ? "Mixed" : displayLabel === "none" ? "None" : displayLabel}</span>
          </span>
          <span className={css.triggerCaret} aria-hidden="true">
            <svg className={css.triggerCaretIcon} viewBox="0 0 12 8" focusable="false">
-@@ -201,802 +182,98 @@ export function ColorPickerField({
+@@ -201,802 +182,109 @@ export function ColorPickerField({
            </svg>
          </span>
        </button>
@@ -3825,6 +3861,7 @@ index 49a2d341..ffda0422 100644
 +  const token = value && /^rgba?\(/i.test(value) ? value : syntaxValue ?? value ?? "black";
 +  // The picker keeps its own HSVA so a hue survives zero saturation or brightness; a value it did not emit resets it.
 +  const [hsva, setHsva] = useState(() => hsvaForToken(token, lookup));
++  const [exactColor, setExactColor] = useState(() => syntaxValue ?? value ?? "");
 +  const emitted = useRef<string | null>(null);
    useEffect(() => {
 -    const previousTab = previousTabRef.current;
@@ -3835,7 +3872,9 @@ index 49a2d341..ffda0422 100644
 -    }
 -  }, [driverValue, namedColorLookup, syncCustomStateFromDriver, tab]);
 -
--  useEffect(() => {
++    if (token !== emitted.current) setHsva(hsvaForToken(token, lookup));
++  }, [token, lookup]);
+   useEffect(() => {
 -    setCustomExpression(
 -      rgbToXcolorExpression(customRgb, resolveRgbToXcolorOptions("drag", colorPickerAccuracy)).expression
 -    );
@@ -4437,27 +4476,8 @@ index 49a2d341..ffda0422 100644
 -          ) : null}
 -        </div>
 -      )}
--    </div>
--  );
--}
--
--function resolveRgbToXcolorOptions(
--  mode: RgbToXcolorMode,
--  accuracy: ColorPickerAccuracy
--): { mode: RgbToXcolorMode; maxMixes: 2 | 3; exact?: true; threeMixWhiteTail?: true } {
--  if (accuracy === "exact") {
--    return {
--      mode,
--      maxMixes: 3,
--      exact: true,
--      threeMixWhiteTail: true
--    };
--  }
--  return {
--    mode,
--    maxMixes: 2
-+    if (token !== emitted.current) setHsva(hsvaForToken(token, lookup));
-+  }, [token, lookup]);
++    setExactColor(syntaxValue ?? value ?? "");
++  }, [syntaxValue, value]);
 +  const emit = (next: HsvaColor) => {
 +    const color = { ...next, a: Math.round(next.a * 100) / 100 };
 +    const { r, g, b } = hsvaToRgba(color);
@@ -4465,13 +4485,15 @@ index 49a2d341..ffda0422 100644
 +    setHsva(color);
 +    emitted.current = emittedValue;
 +    onChange(emittedValue);
-   };
++  };
 +  const colors = [...new Set([...palette, ...namedColorSwatches.map((swatch) => swatch.token), ...(allowNone ? ["none"] : [])])];
 +  return <div className={css.coherentPicker} role="group" aria-label={ariaLabel}>
 +    <div className={css.savedSwatches} role="group" aria-label="Palette">
 +      {colors.map((color) => <button key={color} type="button" disabled={disabled} aria-label={color}
 +        aria-pressed={token === color} style={{ background: cssColorForToken(color, lookup) ?? "transparent" }} onClick={() => { onChange(color); }}>{color === "none" ? "∅" : ""}</button>)}
-+    </div>
+     </div>
+-  );
+-}
 +    <div className={css.wheelRow}>
 +      {/* The wheel shows hue and saturation at full brightness; the Shade slider beside it owns brightness. */}
 +      <Wheel aria-label="Colour wheel" color={{ ...hsva, v: 100 }} width={WHEEL_SIZE_PX} height={WHEEL_SIZE_PX}
@@ -4489,7 +4511,44 @@ index 49a2d341..ffda0422 100644
 +        onChange={(_event, hex) => { if (typeof hex === "string") emit({ ...hexToHsva(hex), a: hsva.a }); }} />
 +      <button type="button" disabled={disabled || palette.includes(token)} onClick={() => { setActivePalette([...palette, token]); }}>Save color</button>
 +    </div>
++    <form className={css.exactColorForm} onSubmit={(event) => { event.preventDefault(); const next = exactColor.trim(); if (next) { onChange(next); setExactColor(next); } }}>
++      <label className={css.exactColorLabel}>
++        <span>Exact xcolor</span>
++        <input className={css.exactColorInput} aria-label="Exact xcolor" type="text" value={exactColor} disabled={disabled} onChange={(event) => { setExactColor(event.currentTarget.value); }} />
++      </label>
++      <button type="submit" disabled={disabled || exactColor.trim().length === 0}>Apply</button>
++    </form>
 +  </div>;
++}
++
++const WHEEL_SIZE_PX = 200;
++const SLIDER_THICKNESS_PX = 44;
++/** The Hex field takes the picker's text size and theme colours in place of the library's 11 px grey. */
++const HEX_FIELD_STYLE: CSSProperties & Record<"--editable-input-label-color" | "--editable-input-color", string> = {
++  fontSize: 14,
++  "--editable-input-label-color": "var(--text-muted)",
++  "--editable-input-color": "var(--text)",
++};
+ 
+-function resolveRgbToXcolorOptions(
+-  mode: RgbToXcolorMode,
+-  accuracy: ColorPickerAccuracy
+-): { mode: RgbToXcolorMode; maxMixes: 2 | 3; exact?: true; threeMixWhiteTail?: true } {
+-  if (accuracy === "exact") {
+-    return {
+-      mode,
+-      maxMixes: 3,
+-      exact: true,
+-      threeMixWhiteTail: true
+-    };
+-  }
+-  return {
+-    mode,
+-    maxMixes: 2
+-  };
++/** The slider role and value of a colour library's drag surface, which renders a plain focusable div. */
++function sliderProps(label: string, now: number, min: number, max: number): HTMLAttributes<HTMLDivElement> {
++  return { role: "slider", "aria-label": label, "aria-valuemin": min, "aria-valuemax": max, "aria-valuenow": Math.round(now * 100) / 100 };
  }
  
 -function isStandardTabColorSupported(
@@ -4512,24 +4571,12 @@ index 49a2d341..ffda0422 100644
 -  if (darkMatch && toneSelectableTokens.has(darkMatch[1])) {
 -    return true;
 -  }
-+const WHEEL_SIZE_PX = 200;
-+const SLIDER_THICKNESS_PX = 44;
-+/** The Hex field takes the picker's text size and theme colours in place of the library's 11 px grey. */
-+const HEX_FIELD_STYLE: CSSProperties & Record<"--editable-input-label-color" | "--editable-input-color", string> = {
-+  fontSize: 14,
-+  "--editable-input-label-color": "var(--text-muted)",
-+  "--editable-input-color": "var(--text)",
-+};
- 
+-
 -  const lightMatch = driverValue.match(LIGHT_MIX_RE);
 -  if (lightMatch && toneSelectableTokens.has(lightMatch[1])) {
 -    return true;
 -  }
-+/** The slider role and value of a colour library's drag surface, which renders a plain focusable div. */
-+function sliderProps(label: string, now: number, min: number, max: number): HTMLAttributes<HTMLDivElement> {
-+  return { role: "slider", "aria-label": label, "aria-valuemin": min, "aria-valuemax": max, "aria-valuenow": Math.round(now * 100) / 100 };
-+}
- 
+-
 -  return false;
 +function hsvaForToken(token: string, lookup: ReadonlyMap<string, string>): HsvaColor {
 +  const resolved = cssColorForToken(token, lookup) ?? "#000000";
@@ -4539,7 +4586,7 @@ index 49a2d341..ffda0422 100644
  }
  
  function resolveCustomRgbFromDriver(
-@@ -1041,20 +318,6 @@ function normalizeColorToken(value: string | null): string | null {
+@@ -1041,20 +329,6 @@ function normalizeColorToken(value: string | null): string | null {
    return normalized.length === 0 ? null : normalized;
  }
  
@@ -4560,7 +4607,7 @@ index 49a2d341..ffda0422 100644
  function normalizeNamedColorSwatches(swatches: readonly NamedColorSwatch[]): NamedColorSwatch[] {
    const normalized: NamedColorSwatch[] = [];
    const seen = new Set<string>();
-@@ -1083,190 +346,6 @@ function buildNamedColorLookup(swatches: readonly NamedColorSwatch[]): ReadonlyM
+@@ -1083,190 +357,6 @@ function buildNamedColorLookup(swatches: readonly NamedColorSwatch[]): ReadonlyM
    return lookup;
  }
  
@@ -4751,7 +4798,7 @@ index 49a2d341..ffda0422 100644
  export function cssColorForToken(token: string, namedColorLookup: ReadonlyMap<string, string> | null = null): string | null {
    const normalizedToken = normalizeColorToken(token);
    if (!normalizedToken || normalizedToken === "none") {
-@@ -1392,134 +471,6 @@ function rgbToHex(rgb: { r: number; g: number; b: number }): string {
+@@ -1392,134 +482,6 @@ function rgbToHex(rgb: { r: number; g: number; b: number }): string {
    );
  }
  
@@ -20374,7 +20421,7 @@ index e3ffc872..3a088d9c 100644
        const browserWrite = await writeClipboardPayload(nextPayload, { svgText });
        if (!browserWrite) {
 diff --git a/packages/app/src/ui/inspector-panel/InspectorPanel.module.css b/packages/app/src/ui/inspector-panel/InspectorPanel.module.css
-index 3173d35f..86a8c9c9 100644
+index 3173d35f..7dd83797 100644
 --- a/packages/app/src/ui/inspector-panel/InspectorPanel.module.css
 +++ b/packages/app/src/ui/inspector-panel/InspectorPanel.module.css
 @@ -21,6 +21,13 @@
@@ -20408,7 +20455,7 @@ index 3173d35f..86a8c9c9 100644
  
  .toolSliderRow {
    display: flex;
-@@ -874,3 +871,8 @@
+@@ -874,3 +871,51 @@
    -webkit-user-select: text;
    user-select: text;
  }
@@ -20417,8 +20464,51 @@ index 3173d35f..86a8c9c9 100644
 +.namedStyleButtons { flex-wrap: wrap; }
 +.namedStyleButtons input { flex: 1 1 8em; width: auto; }
 +.namedStyleButtons button { flex: 0 0 auto; white-space: nowrap; }
++
++.fillTypeRow {
++  display: inline-flex;
++  align-items: center;
++  gap: 4px;
++  flex-wrap: wrap;
++}
++
++.fillTypeButton {
++  width: 28px;
++  height: 24px;
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  border: 1px solid var(--border-light);
++  border-radius: 3px;
++  background: var(--bg-pane);
++  color: var(--text-muted);
++  padding: 0;
++  cursor: pointer;
++}
++
++.fillTypeButton:hover:not(:disabled) {
++  color: var(--text);
++  background: color-mix(in srgb, var(--bg-header) 64%, var(--bg-pane));
++}
++
++.fillTypeButtonActive {
++  color: var(--text);
++  border-color: var(--border);
++  background: color-mix(in srgb, var(--accent, #4a7) 14%, var(--bg-pane));
++}
++
++.fillTypeButton:disabled {
++  opacity: 0.5;
++  cursor: default;
++}
++
++.fillTypeButton:focus-visible,
++.moreOptionsToggle:focus-visible {
++  outline: 1px solid var(--border);
++  outline-offset: 1px;
++}
 diff --git a/packages/app/src/ui/inspector-panel/InspectorPanel.tsx b/packages/app/src/ui/inspector-panel/InspectorPanel.tsx
-index d5c65582..843512a6 100644
+index d5c65582..048c6418 100644
 --- a/packages/app/src/ui/inspector-panel/InspectorPanel.tsx
 +++ b/packages/app/src/ui/inspector-panel/InspectorPanel.tsx
 @@ -1,3 +1,4 @@
@@ -20570,6 +20660,24 @@ index d5c65582..843512a6 100644
          className={withValueProvenanceClass(css.numberInput, provenance)}
          type="number"
          step={property.step}
+@@ -1627,7 +1636,7 @@ export function InspectorPanel() {
+       return;
+     }
+     setFillAdvancedOptionsOpen(true);
+-    applyFillModeValue(singleFillModeProperty.write, "gradient", singleFillModeProperty.context);
++    applyFillModeValue(singleFillModeProperty.write, "linear-gradient", singleFillModeProperty.context);
+   }, [singleFillModeProperty, fillModeSingleCanWrite, applyFillModeValue]);
+   const onEnablePatternFillSingle = useCallback(() => {
+     if (!singleFillModeProperty || !fillModeSingleCanWrite) {
+@@ -1655,7 +1664,7 @@ export function InspectorPanel() {
+       return;
+     }
+     setFillAdvancedOptionsOpen(true);
+-    applyFillModeValueMany(multiFillModeProperty.writes, "gradient", multiFillModeProperty.contexts);
++    applyFillModeValueMany(multiFillModeProperty.writes, "linear-gradient", multiFillModeProperty.contexts);
+   }, [multiFillModeProperty, fillModeMultiCanWrite, applyFillModeValueMany]);
+   const onEnablePatternFillMulti = useCallback(() => {
+     if (!multiFillModeProperty || !fillModeMultiCanWrite) {
 @@ -1689,21 +1698,46 @@ export function InspectorPanel() {
      };
    }
@@ -20819,7 +20927,7 @@ index d5c65582..843512a6 100644
        </>
      );
    }
-@@ -1972,20 +1935,17 @@ export function InspectorPanel() {
+@@ -1972,18 +1935,14 @@ export function InspectorPanel() {
  
    return (
      <SidePanel className={css.panel}>
@@ -20837,15 +20945,28 @@ index d5c65582..843512a6 100644
          ) : (
            <>
 -            <SidePanel.Header>{renderedDescriptor.elementKind}</SidePanel.Header>
-+            <SidePanel.Header>{selectedKind}</SidePanel.Header>
++            <SidePanel.Header>Properties</SidePanel.Header>
              <SidePanel.Content className={css.content}>
                <div className={css.elementInfo}>
-+                <div className={css.scopeLabel}>Selected {selectedKind.toLowerCase()}</div>
                  {renderedDescriptor.readOnlyReason ? (
-                   <div className={css.globalNote}>{renderedDescriptor.readOnlyReason}</div>
+@@ -1993,7 +1952,9 @@ export function InspectorPanel() {
+                   <div className={css.globalNote}>{renderedDescriptor.infoNote}</div>
                  ) : null}
-@@ -2012,17 +1972,19 @@ export function InspectorPanel() {
-                     fillModeSingleCanWrite={fillModeSingleCanWrite}
+ 
+-                {renderedDescriptor.sections.map((section) => (
++                {renderedDescriptor.sections
++                  .filter((section) => section.id !== "transform")
++                  .map((section) => (
+                   <InspectorSingleSection
+                     key={section.id}
+                     section={section}
+@@ -2007,19 +1968,17 @@ export function InspectorPanel() {
+                     renderSingleNumberPair={renderSingleNumberPair}
+                     renderSingleLengthPair={renderSingleLengthPair}
+                     renderProperty={renderProperty}
+-                    onEnableGradientFillSingle={onEnableGradientFillSingle}
+-                    onEnablePatternFillSingle={onEnablePatternFillSingle}
+-                    fillModeSingleCanWrite={fillModeSingleCanWrite}
                    />
                  ))}
 +                {renderNamedStyleSection(selectedSourceIds[0])}
@@ -20862,11 +20983,27 @@ index d5c65582..843512a6 100644
            </SidePanel.Header>
            <SidePanel.Content className={css.content}>
              <div className={css.elementInfo}>
-+              <div className={css.scopeLabel}>Selected objects</div>
-               {renderMultiArrangeQuickActions()}
+@@ -2027,7 +1986,9 @@ export function InspectorPanel() {
                {!renderedMultiModel || renderedMultiModel.sections.length === 0 ? (
                  <p className={css.hint}>No shared editable properties were found across the selected elements.</p>
-@@ -2050,7 +2012,7 @@ export function InspectorPanel() {
+               ) : (
+-                renderedMultiModel.sections.map((section) => (
++                renderedMultiModel.sections
++                  .filter((section) => section.id !== "transform")
++                  .map((section) => (
+                   <InspectorMultiSection
+                     key={section.id}
+                     section={section}
+@@ -2041,16 +2002,13 @@ export function InspectorPanel() {
+                     renderMultiNumberPair={renderMultiNumberPair}
+                     renderMultiLengthPair={renderMultiLengthPair}
+                     renderMultiProperty={renderMultiProperty}
+-                    onEnableGradientFillMulti={onEnableGradientFillMulti}
+-                    onEnablePatternFillMulti={onEnablePatternFillMulti}
+-                    fillModeMultiCanWrite={fillModeMultiCanWrite}
+                   />
+                 ))
+               )}
              </div>
            </SidePanel.Content>
          </>
@@ -20875,8 +21012,212 @@ index d5c65582..843512a6 100644
      </SidePanel>
    );
  }
+diff --git a/packages/app/src/ui/inspector-panel/InspectorSections.tsx b/packages/app/src/ui/inspector-panel/InspectorSections.tsx
+index 212da9b5..dd2567d8 100644
+--- a/packages/app/src/ui/inspector-panel/InspectorSections.tsx
++++ b/packages/app/src/ui/inspector-panel/InspectorSections.tsx
+@@ -38,9 +38,6 @@ export function InspectorSingleSection(props: {
+     rightProvenance: InspectorPropertyProvenance | null
+   ) => JSX.Element;
+   renderProperty: (property: InspectorProperty) => JSX.Element;
+-  onEnableGradientFillSingle: () => void;
+-  onEnablePatternFillSingle: () => void;
+-  fillModeSingleCanWrite: boolean;
+ }) {
+   const {
+     section,
+@@ -54,9 +51,6 @@ export function InspectorSingleSection(props: {
+     renderSingleNumberPair,
+     renderSingleLengthPair,
+     renderProperty,
+-    onEnableGradientFillSingle,
+-    onEnablePatternFillSingle,
+-    fillModeSingleCanWrite
+   } = props;
+ 
+   const strokeMoreOptionsProperties =
+@@ -79,10 +73,6 @@ export function InspectorSingleSection(props: {
+     section.id === "fill"
+       ? section.properties.filter((property) => isFillAdvancedPropertyId(property.id))
+       : [];
+-  const fillModeProperty =
+-    section.id === "fill"
+-      ? section.properties.find((property): property is Extract<InspectorProperty, { kind: "fillMode" }> => property.kind === "fillMode")
+-      : undefined;
+   const forceShowFillAdvancedOptions = fillAdvancedProperties.some((property) =>
+     shouldAutoShowFillAdvancedOptions(property)
+   );
+@@ -94,7 +84,6 @@ export function InspectorSingleSection(props: {
+         ? section.properties.filter((property) => {
+             if (!showFillMoreOptions && isFillMoreOptionsPropertyId(property.id)) return false;
+             if (!showFillAdvancedOptions && isFillAdvancedPropertyId(property.id)) return false;
+-            if (showFillAdvancedOptions && property.id === "fill-color") return false;
+             return true;
+           })
+         : section.properties;
+@@ -148,9 +137,10 @@ export function InspectorSingleSection(props: {
+           <button
+             type="button"
+             className={css.moreOptionsToggle}
++            aria-expanded={showStrokeMoreOptions}
+             onClick={() => { setStrokeMoreOptionsOpen((current) => !current); }}
+           >
+-            {showStrokeMoreOptions ? "fewer options.." : "more options.."}
++            {showStrokeMoreOptions ? "Fewer options" : "More options"}
+           </button>
+         ) : null}
+         {section.id === "fill" &&
+@@ -159,46 +149,12 @@ export function InspectorSingleSection(props: {
+           <button
+             type="button"
+             className={css.moreOptionsToggle}
++            aria-expanded={showFillMoreOptions}
+             onClick={() => { setFillMoreOptionsOpen((current) => !current); }}
+           >
+-            {showFillMoreOptions ? "fewer options.." : "more options.."}
++            {showFillMoreOptions ? "Fewer options" : "More options"}
+           </button>
+         ) : null}
+-        {section.id === "fill" &&
+-        fillAdvancedProperties.length > 0 &&
+-        !showFillAdvancedOptions &&
+-        fillModeProperty ? (
+-          <div className={css.fillQuickActions}>
+-            <button
+-              type="button"
+-              className={css.moreOptionsToggle}
+-              disabled={!fillModeSingleCanWrite}
+-              onClick={() => {
+-                if (!fillModeSingleCanWrite) {
+-                  return;
+-                }
+-                setFillAdvancedOptionsOpen(true);
+-                onEnableGradientFillSingle();
+-              }}
+-            >
+-              + gradient
+-            </button>
+-            <button
+-              type="button"
+-              className={css.moreOptionsToggle}
+-              disabled={!fillModeSingleCanWrite}
+-              onClick={() => {
+-                if (!fillModeSingleCanWrite) {
+-                  return;
+-                }
+-                setFillAdvancedOptionsOpen(true);
+-                onEnablePatternFillSingle();
+-              }}
+-            >
+-              + pattern
+-            </button>
+-          </div>
+-        ) : null}
+       </SidePanel.SectionBody>
+     </SidePanel.Section>
+   );
+@@ -226,9 +182,6 @@ export function InspectorMultiSection(props: {
+     rightProvenance: InspectorPropertyProvenance | null
+   ) => JSX.Element;
+   renderMultiProperty: (property: MultiInspectorProperty) => JSX.Element | null;
+-  onEnableGradientFillMulti: () => void;
+-  onEnablePatternFillMulti: () => void;
+-  fillModeMultiCanWrite: boolean;
+ }) {
+   const {
+     section,
+@@ -242,9 +195,6 @@ export function InspectorMultiSection(props: {
+     renderMultiNumberPair,
+     renderMultiLengthPair,
+     renderMultiProperty,
+-    onEnableGradientFillMulti,
+-    onEnablePatternFillMulti,
+-    fillModeMultiCanWrite
+   } = props;
+ 
+   const strokeMoreOptionsProperties =
+@@ -267,10 +217,6 @@ export function InspectorMultiSection(props: {
+     section.id === "fill"
+       ? section.properties.filter((property) => isFillAdvancedPropertyId(property.id))
+       : [];
+-  const fillModeProperty =
+-    section.id === "fill"
+-      ? section.properties.find((property): property is Extract<MultiInspectorProperty, { kind: "fillMode" }> => property.kind === "fillMode")
+-      : undefined;
+   const forceShowFillAdvancedOptions = fillAdvancedProperties.some((property) =>
+     shouldAutoShowFillAdvancedOptions(property)
+   );
+@@ -282,7 +228,6 @@ export function InspectorMultiSection(props: {
+         ? section.properties.filter((property) => {
+             if (!showFillMoreOptions && isFillMoreOptionsPropertyId(property.id)) return false;
+             if (!showFillAdvancedOptions && isFillAdvancedPropertyId(property.id)) return false;
+-            if (showFillAdvancedOptions && property.id === "fill-color") return false;
+             return true;
+           })
+         : section.properties;
+@@ -336,9 +281,10 @@ export function InspectorMultiSection(props: {
+           <button
+             type="button"
+             className={css.moreOptionsToggle}
++            aria-expanded={showStrokeMoreOptions}
+             onClick={() => { setStrokeMoreOptionsOpen((current) => !current); }}
+           >
+-            {showStrokeMoreOptions ? "fewer options.." : "more options.."}
++            {showStrokeMoreOptions ? "Fewer options" : "More options"}
+           </button>
+         ) : null}
+         {section.id === "fill" &&
+@@ -347,46 +293,12 @@ export function InspectorMultiSection(props: {
+           <button
+             type="button"
+             className={css.moreOptionsToggle}
++            aria-expanded={showFillMoreOptions}
+             onClick={() => { setFillMoreOptionsOpen((current) => !current); }}
+           >
+-            {showFillMoreOptions ? "fewer options.." : "more options.."}
++            {showFillMoreOptions ? "Fewer options" : "More options"}
+           </button>
+         ) : null}
+-        {section.id === "fill" &&
+-        fillAdvancedProperties.length > 0 &&
+-        !showFillAdvancedOptions &&
+-        fillModeProperty ? (
+-          <div className={css.fillQuickActions}>
+-            <button
+-              type="button"
+-              className={css.moreOptionsToggle}
+-              disabled={!fillModeMultiCanWrite}
+-              onClick={() => {
+-                if (!fillModeMultiCanWrite) {
+-                  return;
+-                }
+-                setFillAdvancedOptionsOpen(true);
+-                onEnableGradientFillMulti();
+-              }}
+-            >
+-              + gradient
+-            </button>
+-            <button
+-              type="button"
+-              className={css.moreOptionsToggle}
+-              disabled={!fillModeMultiCanWrite}
+-              onClick={() => {
+-                if (!fillModeMultiCanWrite) {
+-                  return;
+-                }
+-                setFillAdvancedOptionsOpen(true);
+-                onEnablePatternFillMulti();
+-              }}
+-            >
+-              + pattern
+-            </button>
+-          </div>
+-        ) : null}
+       </SidePanel.SectionBody>
+     </SidePanel.Section>
+   );
 diff --git a/packages/app/src/ui/inspector-panel/panel-helpers.tsx b/packages/app/src/ui/inspector-panel/panel-helpers.tsx
-index c6e6ffe4..a780384f 100644
+index c6e6ffe4..18639f97 100644
 --- a/packages/app/src/ui/inspector-panel/panel-helpers.tsx
 +++ b/packages/app/src/ui/inspector-panel/panel-helpers.tsx
 @@ -49,6 +49,8 @@ export type MultiInspectorNumberProperty = {
@@ -20888,7 +21229,15 @@ index c6e6ffe4..a780384f 100644
    defaultValue?: number;
    clearKeys?: string[];
    writes: SetPropertyWriteTarget[];
-@@ -799,6 +801,7 @@ export function buildMultiInspectorProperty(properties: InspectorProperty[]): Mu
+@@ -438,7 +440,6 @@ export const OPTIONAL_MULTI_PROPERTY_IDS = new Set([
+   "rounded-corners"
+ ]);
+ export const FILL_ADVANCED_PROPERTY_IDS = new Set([
+-  "fill-mode",
+   "fill-shading",
+   "fill-pattern",
+   "fill-axis-top-color",
+@@ -799,6 +800,7 @@ export function buildMultiInspectorProperty(properties: InspectorProperty[]): Mu
          ? Math.min(...numberProperties.map((property) => property.max as number))
          : undefined,
        unit: base.unit,
@@ -20897,10 +21246,29 @@ index c6e6ffe4..a780384f 100644
        clearKeys,
        writes,
 diff --git a/packages/app/src/ui/inspector-panel/renderers/multi-property-renderer.tsx b/packages/app/src/ui/inspector-panel/renderers/multi-property-renderer.tsx
-index 68846e4f..25c57191 100644
+index 68846e4f..e836a410 100644
 --- a/packages/app/src/ui/inspector-panel/renderers/multi-property-renderer.tsx
 +++ b/packages/app/src/ui/inspector-panel/renderers/multi-property-renderer.tsx
-@@ -328,7 +328,7 @@ export function renderMultiInspectorProperty(property: MultiInspectorProperty, a
+@@ -1,3 +1,4 @@
++import type { JSX } from "react";
+ import { formatNumber } from "tikz-editor/edit/format";
+ import type { NodeFontFamilyId, NodeFontSizePresetId } from "tikz-editor/edit/inspector";
+ import { ColorPickerField } from "../../ColorPicker";
+@@ -105,7 +106,7 @@ export function renderMultiInspectorProperty(property: MultiInspectorProperty, a
+           {maybeWrapWithProvenanceTooltip(
+             provenance,
+             <CustomDropdown
+-              ariaLabel={property.label}
++              ariaLabel={property.id === 'stroke-color' ? 'Stroke color' : property.id === 'fill-color' ? 'Fill color' : property.id === 'node-text-color' || property.id === 'adornment-text-color' ? 'Text color' : property.label}
+               value={dropdownValue}
+               options={dropdownOptions}
+               disabled={!writable}
+@@ -324,11 +325,11 @@ export function renderMultiInspectorProperty(property: MultiInspectorProperty, a
+           {maybeWrapWithProvenanceTooltip(
+             provenance,
+             <ColorPickerField
+-              ariaLabel={property.label}
++              ariaLabel={property.id === 'stroke-color' ? 'Stroke color' : property.id === 'fill-color' ? 'Fill color' : property.id === 'node-text-color' || property.id === 'adornment-text-color' ? 'Text color' : property.label}
                value={property.mixed ? null : (property.value ?? "none")}
                syntaxValue={property.mixed ? null : property.syntaxValue}
                mixed={property.mixed}
@@ -20909,12 +21277,89 @@ index 68846e4f..25c57191 100644
                namedColorSwatches={projectNamedColorSwatches}
                disabled={!writable}
                triggerLabelClassName={valueClassName}
+@@ -352,30 +353,40 @@ export function renderMultiInspectorProperty(property: MultiInspectorProperty, a
+ 
+     if (property.kind === "fillMode") {
+       const writable = property.writes.some((write) => write.writable && write.elementId.length > 0);
+-      const dropdownValue: FillModeDropdownValue = property.mixed
+-        ? FILL_MODE_MIXED_OPTION_VALUE
+-        : property.value;
++      const iconFor = (value: string): JSX.Element => {
++        const common = { width: 14, height: 14, viewBox: "0 0 14 14", fill: "none" as const, stroke: "currentColor", strokeWidth: 1.2, "aria-hidden": true as const };
++        if (value === "none") return <svg {...common}><line x1="3" y1="3" x2="11" y2="11" /><line x1="11" y1="3" x2="3" y2="11" /></svg>;
++        if (value === "solid") return <svg {...common}><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor" stroke="none" /></svg>;
++        if (value === "linear-gradient") return <svg {...common}><defs><linearGradient id={`mlg-${property.id.replace(/[^a-z0-9]/gi,'')}`} x1="0" x2="1"><stop offset="0%" stopColor="currentColor" stopOpacity="0.15"/><stop offset="100%" stopColor="currentColor"/></linearGradient></defs><rect x="2.5" y="2.5" width="9" height="9" fill={`url(#mlg-${property.id.replace(/[^a-z0-9]/gi,'')})`} /></svg>;
++        if (value === "radial-gradient") return <svg {...common}><defs><radialGradient id={`mrg-${property.id.replace(/[^a-z0-9]/gi,'')}`}><stop offset="0%" stopColor="currentColor" stopOpacity="0.15"/><stop offset="100%" stopColor="currentColor"/></radialGradient></defs><rect x="2.5" y="2.5" width="9" height="9" fill={`url(#mrg-${property.id.replace(/[^a-z0-9]/gi,'')})`} /></svg>;
++        return <svg {...common}><defs><pattern id={`mpg-${property.id.replace(/[^a-z0-9]/gi,'')}`} width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4L4 0M-1 1L1-1M3 5L5 3" stroke="currentColor" strokeWidth="0.8"/></pattern></defs><rect x="2.5" y="2.5" width="9" height="9" fill={`url(#mpg-${property.id.replace(/[^a-z0-9]/gi,'')})`} /></svg>;
++      };
+       return (
+         <div key={property.id} className={propertyClassName}>
+-          <div className={css.propertyLabel}>{property.label}</div>
++          <div className={css.propertyLabel}>Paint type</div>
+           {maybeWrapWithProvenanceTooltip(
+             provenance,
+-            renderFillModeDropdown(
+-              {
+-                label: property.label,
+-                value: property.value,
+-                options: property.options
+-              },
+-              writable,
+-              (nextValue) => {
+-                applyFillModeValueMany(property.writes, nextValue, property.contexts);
+-                setFillAdvancedOptionsOpen(nextValue !== "solid");
+-              },
+-              dropdownValue,
+-              valueClassName
+-            ),
++            <div className={css.fillTypeRow} role="group" aria-label="Paint type">
++              {property.options.filter((o) => (o.value as string) !== "custom").map((option) => {
++                const selected = !property.mixed && property.value === option.value;
++                return (
++                  <button
++                    key={option.value}
++                    type="button"
++                    className={[css.fillTypeButton, selected ? css.fillTypeButtonActive : ""].filter(Boolean).join(" ")}
++                    aria-label={option.label}
++                    aria-pressed={selected}
++                    disabled={!writable}
++                    onClick={() => { applyFillModeValueMany(property.writes, option.value, property.contexts); }}
++                  >
++                    {iconFor(option.value)}
++                  </button>
++                );
++              })}
++            </div>,
+             true
+           )}
++          {property.mixed ? <div className={css.propertyNote}>Mixed</div> : null}
+           {renderReadOnlyReasonNote(property.readOnlyReason)}
+         </div>
+       );
 diff --git a/packages/app/src/ui/inspector-panel/renderers/single-property-renderer.tsx b/packages/app/src/ui/inspector-panel/renderers/single-property-renderer.tsx
-index c16abc33..1d1b5f51 100644
+index c16abc33..7edaac09 100644
 --- a/packages/app/src/ui/inspector-panel/renderers/single-property-renderer.tsx
 +++ b/packages/app/src/ui/inspector-panel/renderers/single-property-renderer.tsx
-@@ -378,7 +378,7 @@ export function renderSingleInspectorProperty(property: InspectorProperty, api:
-               ariaLabel={property.label}
+@@ -1,3 +1,4 @@
++import type { JSX } from "react";
+ import { formatNumber } from "tikz-editor/edit/format";
+ import type { InspectorProperty, NodeFontFamilyId, NodeFontSizePresetId } from "tikz-editor/edit/inspector";
+ import { ColorPickerField } from "../../ColorPicker";
+@@ -114,7 +115,7 @@ export function renderSingleInspectorProperty(property: InspectorProperty, api:
+           {maybeWrapWithProvenanceTooltip(
+             provenance,
+             <CustomDropdown
+-              ariaLabel={property.label}
++              ariaLabel={property.id === 'stroke-color' ? 'Stroke color' : property.id === 'fill-color' ? 'Fill color' : property.id === 'node-text-color' || property.id === 'adornment-text-color' ? 'Text color' : property.label}
+               value={property.value}
+               options={property.options}
+               disabled={!writable}
+@@ -375,10 +376,10 @@ export function renderSingleInspectorProperty(property: InspectorProperty, api:
+           {maybeWrapWithProvenanceTooltip(
+             provenance,
+             <ColorPickerField
+-              ariaLabel={property.label}
++              ariaLabel={property.id === 'stroke-color' ? 'Stroke color' : property.id === 'fill-color' ? 'Fill color' : property.id === 'node-text-color' || property.id === 'adornment-text-color' ? 'Text color' : property.label}
                value={property.value ?? "none"}
                syntaxValue={property.syntaxValue}
 -              options={property.options}
@@ -20922,6 +21367,60 @@ index c16abc33..1d1b5f51 100644
                namedColorSwatches={projectNamedColorSwatches}
                disabled={!writable}
                triggerLabelClassName={valueClassName}
+@@ -402,25 +403,38 @@ export function renderSingleInspectorProperty(property: InspectorProperty, api:
+ 
+     if (property.kind === "fillMode") {
+       const writable = property.write.writable && capability.status !== "unsupported";
++      const options = property.options;
++      const iconFor = (value: string): JSX.Element => {
++        const common = { width: 14, height: 14, viewBox: "0 0 14 14", fill: "none" as const, stroke: "currentColor", strokeWidth: 1.2, "aria-hidden": true as const };
++        if (value === "none") return <svg {...common}><line x1="3" y1="3" x2="11" y2="11" /><line x1="11" y1="3" x2="3" y2="11" /></svg>;
++        if (value === "solid") return <svg {...common}><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor" stroke="none" /></svg>;
++        if (value === "linear-gradient") return <svg {...common}><defs><linearGradient id={`lg-${property.id.replace(/[^a-z0-9]/gi,'')}`} x1="0" x2="1"><stop offset="0%" stopColor="currentColor" stopOpacity="0.15"/><stop offset="100%" stopColor="currentColor"/></linearGradient></defs><rect x="2.5" y="2.5" width="9" height="9" fill={`url(#lg-${property.id.replace(/[^a-z0-9]/gi,'')})`} /></svg>;
++        if (value === "radial-gradient") return <svg {...common}><defs><radialGradient id={`rg-${property.id.replace(/[^a-z0-9]/gi,'')}`}><stop offset="0%" stopColor="currentColor" stopOpacity="0.15"/><stop offset="100%" stopColor="currentColor"/></radialGradient></defs><rect x="2.5" y="2.5" width="9" height="9" fill={`url(#rg-${property.id.replace(/[^a-z0-9]/gi,'')})`} /></svg>;
++        return <svg {...common}><defs><pattern id={`pg-${property.id.replace(/[^a-z0-9]/gi,'')}`} width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4L4 0M-1 1L1-1M3 5L5 3" stroke="currentColor" strokeWidth="0.8"/></pattern></defs><rect x="2.5" y="2.5" width="9" height="9" fill={`url(#pg-${property.id.replace(/[^a-z0-9]/gi,'')})`} /></svg>;
++      };
+       return (
+         <div key={property.id} className={propertyClassName}>
+-          <div className={css.propertyLabel}>{property.label}</div>
++          <div className={css.propertyLabel}>Paint type</div>
+           {maybeWrapWithProvenanceTooltip(
+             provenance,
+-            renderFillModeDropdown(
+-              {
+-                label: property.label,
+-                value: property.value,
+-                options: property.options
+-              },
+-              writable,
+-              (nextValue) => {
+-                applyFillModeValue(property.write, nextValue, property.context);
+-                setFillAdvancedOptionsOpen(nextValue !== "solid");
+-              },
+-              undefined,
+-              valueClassName
+-            ),
++            <div className={css.fillTypeRow} role="group" aria-label="Paint type">
++              {options.filter((o) => (o.value as string) !== "custom").map((option) => {
++                const selected = property.value === option.value;
++                return (
++                  <button
++                    key={option.value}
++                    type="button"
++                    className={[css.fillTypeButton, selected ? css.fillTypeButtonActive : ""].filter(Boolean).join(" ")}
++                    aria-label={option.label}
++                    aria-pressed={selected}
++                    disabled={!writable}
++                    onClick={() => { applyFillModeValue(property.write, option.value, property.context); }}
++                  >
++                    {iconFor(option.value)}
++                  </button>
++                );
++              })}
++            </div>,
+             true
+           )}
+           {renderReadOnlyReasonNote(readOnlyReason)}
 diff --git a/packages/app/src/ui/inspector-panel/useInspectorModel.ts b/packages/app/src/ui/inspector-panel/useInspectorModel.ts
 index 1ca2e7ee..a3297a22 100644
 --- a/packages/app/src/ui/inspector-panel/useInspectorModel.ts
@@ -20977,6 +21476,23 @@ index 1ca2e7ee..a3297a22 100644
          {
            kind: "number",
            id: "xscale",
+diff --git a/packages/app/src/ui/inspector-panel/useInspectorMutations.ts b/packages/app/src/ui/inspector-panel/useInspectorMutations.ts
+index b1b97bcf..c03be67f 100644
+--- a/packages/app/src/ui/inspector-panel/useInspectorMutations.ts
++++ b/packages/app/src/ui/inspector-panel/useInspectorMutations.ts
+@@ -136,6 +136,12 @@ export function useInspectorMutations(dispatch: (action: EditorAction) => void)
+         clearKeys: [...clearKeySet]
+       };
+     }
++    if (write.key === "fill" && nextValue === "none") {
++      return {
++        value: "none",
++        clearKeys: ["pattern", "pattern color", "shade", "shading", "top color", "bottom color", "left color", "right color", "inner color", "outer color", "ball color", "middle color", "lower left", "upper left", "upper right", "lower right", "shading angle"]
++      };
++    }
+     if (nextValue === "none" && write.clearOnNoneKeys) {
+       return {
+         value: "",
 diff --git a/packages/app/src/ui/objects-panel/ObjectsPanel.module.css b/packages/app/src/ui/objects-panel/ObjectsPanel.module.css
 index 3e120bf3..c4a7c206 100644
 --- a/packages/app/src/ui/objects-panel/ObjectsPanel.module.css
@@ -23233,7 +23749,7 @@ index e99358ee..0a5fabe8 100644
      return { mode: "auto" };
    }
 diff --git a/packages/core/src/edit/inspector.ts b/packages/core/src/edit/inspector.ts
-index 2746595a..61af7c0a 100644
+index 2746595a..4b0bda27 100644
 --- a/packages/core/src/edit/inspector.ts
 +++ b/packages/core/src/edit/inspector.ts
 @@ -1,4 +1,6 @@
@@ -23243,6 +23759,19 @@ index 2746595a..61af7c0a 100644
  import {
    makeForeachTemplateTargetId,
    makePicTemplateTargetId,
+@@ -233,9 +235,9 @@ const FOREACH_VARIABLE_READONLY_REASON = "This property depends on foreach itera
+ const NODE_TARGET_KINDS = new Set(["node-item", "matrix-cell", "tree-child"]);
+ const NODE_PAINT_STYLE_KINDS = new Set<StyleChainEntry["kind"]>(["every-node", "every-shape"]);
+ const NODE_PAINT_SOURCE_KINDS = new Set(["node-options"]);
+-const NODE_BACKED_SECTION_ORDER = ["transform", "node", "stroke", "fill", "path", "grid", "text", "shadow"] as const;
+-const PATH_SECTION_ORDER = ["transform", "grid", "path", "stroke", "fill", "text", "shadow"] as const;
+-const DEFAULT_SECTION_ORDER = ["transform", "stroke", "fill", "text", "shadow"] as const;
++const NODE_BACKED_SECTION_ORDER = ["stroke", "fill", "shadow", "node", "text", "path", "grid", "transform"] as const;
++const PATH_SECTION_ORDER = ["stroke", "fill", "shadow", "text", "path", "grid", "transform"] as const;
++const DEFAULT_SECTION_ORDER = ["stroke", "fill", "shadow", "text", "transform"] as const;
+ 
+ function resolveInspectorStrokeColor(element: SceneElement, targetKind: string | null): string | null {
+   if (!shouldPresentNodeStrokeAsActive(element, targetKind)) {
 @@ -375,6 +377,7 @@ export function getInspectorDescriptor(
      resolveTarget
    );
@@ -23269,15 +23798,18 @@ index 2746595a..61af7c0a 100644
                syntaxValue: strokeColorSyntax,
                options: colorOptionsForValue(strokeColor),
                write: makeSetPropertyWriteTarget(inlineTarget, "draw")
-@@ -546,7 +549,7 @@ export function getInspectorDescriptor(
+@@ -546,9 +549,9 @@ export function getInspectorDescriptor(
                kind: "color",
                id: "adornment-fill-color",
                label: "Fill",
 -              value: fillColor,
 +              value: inspectorColorWithOpacity(fillColor, element.style.fillOpacity),
                syntaxValue: fillColorSyntax,
-               options: colorOptionsForValue(fillColor),
+-              options: colorOptionsForValue(fillColor),
++              options: colorOptionsForValue(fillColor, true),
                write: makeSetPropertyWriteTarget(inlineTarget, "fill")
+             }
+           ]
 @@ -600,26 +603,22 @@ export function getInspectorDescriptor(
        title: "Transform",
        sourceLevel: "command",
@@ -23358,6 +23890,15 @@ index 2746595a..61af7c0a 100644
          syntaxValue: fillColorSyntax,
          options: colorOptionsForValue(fillColor),
          write: makeSetPropertyWriteTarget(inlineTarget, "fill")
+@@ -923,7 +931,7 @@ export function getInspectorDescriptor(
+       }
+     ];
+ 
+-    if (fillPaintState.mode === "gradient") {
++    if (fillPaintState.mode === "linear-gradient" || fillPaintState.mode === "radial-gradient") {
+       fillProperties.push({
+         kind: "fillShading",
+         id: "fill-shading",
 @@ -1294,14 +1302,22 @@ export function getInspectorDescriptor(
          id: "grid",
          title: "Grid",
@@ -23408,7 +23949,31 @@ index 2746595a..61af7c0a 100644
            syntaxValue: textColorSyntax,
            options: colorOptionsForValue(textColor),
            write: makeSetPropertyWriteTarget(inlineTarget, "text")
-@@ -3330,3 +3344,12 @@ function canonicalDecorationName(raw: string | null | undefined): string | null
+@@ -1791,6 +1805,7 @@ function resolveFillPaintState(
+   source: string,
+   targetId: string | null,
+   style: {
++    fill: string | null;
+     shadeEnabled: boolean;
+     shading: string;
+     fillPattern: ResolvedPattern | null;
+@@ -1887,10 +1902,13 @@ function resolveFillPaintState(
+     return { mode: "pattern", shading, pattern };
+   }
+   if (sawShadingOption && shadingActive) {
+-    return { mode: "gradient", shading, pattern };
++    return { mode: shading === "radial" ? "radial-gradient" : "linear-gradient", shading, pattern };
+   }
+   if (shadingActive) {
+-    return { mode: "gradient", shading, pattern };
++    return { mode: shading === "radial" ? "radial-gradient" : "linear-gradient", shading, pattern };
++  }
++  if (style.fill == null || style.fill === "none") {
++    return { mode: "none", shading, pattern };
+   }
+   return { mode: "solid", shading, pattern };
+ }
+@@ -3330,3 +3348,12 @@ function canonicalDecorationName(raw: string | null | undefined): string | null
    const normalized = raw.trim().toLowerCase().replace(/\s+/g, " ");
    return normalized.length > 0 ? normalized : null;
  }
@@ -23421,6 +23986,30 @@ index 2746595a..61af7c0a 100644
 +  const code = Number.parseInt(hex[1], 16);
 +  return `rgba(${(code >> 16) & 255},${(code >> 8) & 255},${code & 255},${opacity})`;
 +}
+diff --git a/packages/core/src/edit/inspector/color-syntax.ts b/packages/core/src/edit/inspector/color-syntax.ts
+index 8e389b6c..2ce159cc 100644
+--- a/packages/core/src/edit/inspector/color-syntax.ts
++++ b/packages/core/src/edit/inspector/color-syntax.ts
+@@ -312,12 +312,13 @@ export function skipInspectorWhitespace(source: string, startIndex: number): num
+   return cursor;
+ }
+ 
+-export function colorOptionsForValue(value: string | null): string[] {
+-  if (!value) {
+-    return COLOR_OPTIONS;
++export function colorOptionsForValue(value: string | null, allowNone = false): string[] {
++  const base = allowNone && !COLOR_OPTIONS.includes("none") ? ["none", ...COLOR_OPTIONS] : COLOR_OPTIONS;
++  if (!value || value === "none") {
++    return base;
+   }
+-  if (COLOR_OPTIONS.includes(value)) {
+-    return COLOR_OPTIONS;
++  if (base.includes(value)) {
++    return base;
+   }
+-  return [value, ...COLOR_OPTIONS];
++  return [value, ...base];
+ }
 diff --git a/packages/core/src/edit/inspector/grid-state.ts b/packages/core/src/edit/inspector/grid-state.ts
 index 1e5c44ee..555a88f1 100644
 --- a/packages/core/src/edit/inspector/grid-state.ts
@@ -23706,6 +24295,32 @@ index 026164ba..fa368209 100644
            {
              kind: "number",
              id: "xscale",
+diff --git a/packages/core/src/edit/inspector/presets.ts b/packages/core/src/edit/inspector/presets.ts
+index 2b24abd6..523c2051 100644
+--- a/packages/core/src/edit/inspector/presets.ts
++++ b/packages/core/src/edit/inspector/presets.ts
+@@ -39,7 +39,7 @@ export type PathMorphingDecorationPresetId =
+   | "snake"
+   | "custom";
+ 
+-export type FillModePresetId = "solid" | "gradient" | "pattern" | "custom";
++export type FillModePresetId = "none" | "solid" | "linear-gradient" | "radial-gradient" | "pattern" | "custom";
+ 
+ export type FillShadingPresetId = "axis" | "radial" | "ball" | "custom";
+ 
+@@ -311,8 +311,10 @@ export const PATH_MORPHING_DECORATION_SUBOPTIONS_BY_PRESET: Partial<
+   snake: ["segment length", "amplitude"]
+ };
+ export const FILL_MODE_OPTIONS: FillModePresetOption[] = [
+-  { value: "solid", label: "Solid" },
+-  { value: "gradient", label: "Gradient" },
++  { value: "none", label: "None" },
++  { value: "solid", label: "Flat" },
++  { value: "linear-gradient", label: "Linear gradient" },
++  { value: "radial-gradient", label: "Radial gradient" },
+   { value: "pattern", label: "Pattern" }
+ ];
+ export const FILL_SHADING_OPTIONS: FillShadingPresetOption[] = [
 diff --git a/packages/core/src/edit/inspector/types.ts b/packages/core/src/edit/inspector/types.ts
 index bc59eb6c..fd0fd1c6 100644
 --- a/packages/core/src/edit/inspector/types.ts
@@ -24248,7 +24863,7 @@ index 00000000..7e361a36
 +  return `p${index}`;
 +}
 diff --git a/packages/core/src/edit/property-write-builders.ts b/packages/core/src/edit/property-write-builders.ts
-index 6bf34090..eddc93f0 100644
+index 6bf34090..159fb8b2 100644
 --- a/packages/core/src/edit/property-write-builders.ts
 +++ b/packages/core/src/edit/property-write-builders.ts
 @@ -7,7 +7,7 @@ import type { EditParseOptions } from "./parse-options.js";
@@ -24260,7 +24875,42 @@ index 6bf34090..eddc93f0 100644
  import { normalizeOptionKey } from "./option-key.js";
  import { uniqueStrings } from "./statement-find.js";
  import {
-@@ -1199,7 +1199,7 @@ function buildTransformMutation(
+@@ -351,6 +351,16 @@ export function buildFillModeSetPropertyMutations(
+   const nextShading = selectCuratedShadingPreset(context.shading);
+   const nextPattern = selectCuratedPatternPreset(context.pattern);
+ 
++  if (value === "none") {
++    return [
++      {
++        key: "fill",
++        value: "none",
++        clearKeys: uniqueStrings([...FILL_PATTERN_CLEAR_KEYS, ...FILL_SHADING_CLEAR_KEYS])
++      }
++    ];
++  }
++
+   if (value === "solid") {
+     return [
+       {
+@@ -361,7 +371,7 @@ export function buildFillModeSetPropertyMutations(
+     ];
+   }
+ 
+-  if (value === "gradient") {
++  if (value === "linear-gradient" || value === "radial-gradient") {
+     const clearKeys = uniqueStrings(FILL_PATTERN_CLEAR_KEYS);
+     return [
+       {
+@@ -371,7 +381,7 @@ export function buildFillModeSetPropertyMutations(
+       },
+       {
+         key: "shading",
+-        value: nextShading,
++        value: value === "radial-gradient" ? "radial" : "axis",
+         clearKeys
+       }
+     ];
+@@ -1199,7 +1209,7 @@ function buildTransformMutation(
    const isDefault = Math.abs(normalizedValue - defaultValue) <= 1e-6;
    return {
      key,
@@ -24269,7 +24919,7 @@ index 6bf34090..eddc93f0 100644
      clearKeys: uniqueStrings(isDefault ? [key, ...clearKeys] : clearKeys)
    };
  }
-@@ -1226,6 +1226,11 @@ function buildRotateTransformMutation(
+@@ -1226,6 +1236,11 @@ function buildRotateTransformMutation(
    );
  }
  
@@ -24281,6 +24931,26 @@ index 6bf34090..eddc93f0 100644
  function formatInspectorLength(value: number): string {
    const rounded = Math.round(value * 100) / 100;
    const normalized = Math.abs(rounded) < 1e-9 ? 0 : rounded;
+diff --git a/packages/core/src/edit/property-write-planner.ts b/packages/core/src/edit/property-write-planner.ts
+index e8b41559..3b0b56dd 100644
+--- a/packages/core/src/edit/property-write-planner.ts
++++ b/packages/core/src/edit/property-write-planner.ts
+@@ -242,6 +242,15 @@ function buildDefaultOmissionCandidate(
+   action: SetPropertyAction,
+   parseOptions: EditParseOptions
+ ): string | null {
++  const normalizedValue = action.value.trim().toLowerCase();
++  const normalizedKey = normalizeOptionKey(action.key);
++  // `none` is an explicit paint state in authored TikZ, not merely a default-valued colour.
++  if (
++    normalizedValue === "none" &&
++    (normalizedKey === "fill" || normalizedKey === "draw" || normalizedKey === "text")
++  ) {
++    return null;
++  }
+   if (action.value.trim().length === 0 || !shouldOmitDefaultWhenEquivalent(action.propertyId ?? propertyIdForWriteKey(action.key))) {
+     return null;
+   }
 diff --git a/packages/core/src/edit/rewrite.ts b/packages/core/src/edit/rewrite.ts
 index 33cb53f0..440303be 100644
 --- a/packages/core/src/edit/rewrite.ts
@@ -25757,7 +26427,7 @@ index 3688b6d8..0a9f71a0 100644
 +/** Source centimetres are mapped through this affine frame before snapping. */
 +export type LatticeTransform = { a: number; b: number; c: number; d: number; e: number; f: number };
 diff --git a/packages/core/src/edit/styles-cascade.ts b/packages/core/src/edit/styles-cascade.ts
-index e9ab7758..a232458b 100644
+index e9ab7758..f0a6a2dd 100644
 --- a/packages/core/src/edit/styles-cascade.ts
 +++ b/packages/core/src/edit/styles-cascade.ts
 @@ -28,7 +28,9 @@ import {
@@ -25808,6 +26478,36 @@ index e9ab7758..a232458b 100644
      {
        kind: "number",
        id: "xscale",
+@@ -717,7 +718,7 @@ function buildAddPropertyTemplates(
+       kind: "fillMode",
+       id: "fill-mode",
+       label: "Mode",
+-      value: element.style.fillPattern ? "pattern" : element.style.shadeEnabled ? "gradient" : "solid",
++      value: element.style.fillPattern ? "pattern" : element.style.shadeEnabled ? (element.style.shading === "radial" ? "radial-gradient" : "linear-gradient") : (element.style.fill == null || element.style.fill === "none" ? "none" : "solid"),
+       options: FILL_MODE_OPTIONS,
+       context: {
+         fillColor: colorPropertyValue(propertyMap.get("fill-color")),
+@@ -1002,7 +1003,10 @@ function entryValueForProperty(entry: OptionEntry, property: InspectorProperty):
+     case "fillMode": {
+       const key = normalizeOptionKey(entry.key);
+       if (key === "pattern") return normalized.toLowerCase() === "none" ? "solid" : "pattern";
+-      if (key === "shade" || key === "shading" || key.endsWith("color")) return "gradient";
++      if (key === "shading") return normalized.toLowerCase() === "radial" ? "radial-gradient" : "linear-gradient";
++      if (key === "shade" || key.endsWith("color")) return "linear-gradient";
++      if (key === "fill" && normalized.toLowerCase() === "none") return "none";
++      if (key === "fill") return "solid";
+       return property.value;
+     }
+     case "fillShading":
+@@ -1049,7 +1053,7 @@ function styleValueForProperty(property: InspectorProperty, style: ResolvedStyle
+     case "line-join":
+       return style.lineJoin;
+     case "fill-mode":
+-      return style.fillPattern ? "pattern" : style.shadeEnabled ? "gradient" : "solid";
++      return style.fillPattern ? "pattern" : style.shadeEnabled ? (style.shading === "radial" ? "radial-gradient" : "linear-gradient") : (style.fill == null || style.fill === "none" ? "none" : "solid");
+     case "fill-shading":
+       return fillShadingPresetFromStyleName(style.shading);
+     case "fill-pattern":
 diff --git a/packages/core/src/parser/incremental.ts b/packages/core/src/parser/incremental.ts
 index 61884c17..5136d205 100644
 --- a/packages/core/src/parser/incremental.ts
@@ -26886,7 +27586,7 @@ index a4cacc0c..0cb6f6f3 100644
    });
  
 diff --git a/test/edit-inspector-nodes.spec.ts b/test/edit-inspector-nodes.spec.ts
-index 0429479d..92ef3047 100644
+index 0429479d..98f278dc 100644
 --- a/test/edit-inspector-nodes.spec.ts
 +++ b/test/edit-inspector-nodes.spec.ts
 @@ -291,7 +291,7 @@ describe("getInspectorDescriptor – nodes", () => {
@@ -26907,8 +27607,20 @@ index 0429479d..92ef3047 100644
        expectedSyntaxValue: "red"
      },
      {
+@@ -419,9 +419,9 @@ describe("getInspectorDescriptor – nodes", () => {
+     });
+     const sectionIds = descriptor.sections.map((section) => section.id);
+ 
+-    expect(sectionIds.indexOf("node")).toBeLessThan(sectionIds.indexOf("stroke"));
+     expect(sectionIds.indexOf("stroke")).toBeLessThan(sectionIds.indexOf("fill"));
+-    expect(sectionIds.indexOf("fill")).toBeLessThan(sectionIds.indexOf("path"));
++    expect(sectionIds.indexOf("fill")).toBeLessThan(sectionIds.indexOf("node"));
++    expect(sectionIds.indexOf("node")).toBeLessThan(sectionIds.indexOf("path"));
+   });
+ 
+   it("keeps none as an override when inherited node draw would reappear", () => {
 diff --git a/test/edit-inspector-path.spec.ts b/test/edit-inspector-path.spec.ts
-index ef0ce360..988a30c7 100644
+index ef0ce360..5bc112a0 100644
 --- a/test/edit-inspector-path.spec.ts
 +++ b/test/edit-inspector-path.spec.ts
 @@ -55,7 +55,7 @@ describe("getInspectorDescriptor – path controls", () => {
@@ -26920,7 +27632,40 @@ index ef0ce360..988a30c7 100644
      expect(strokeColor.write.writable).toBe(true);
  
      const lineWidth = strokeSection.properties.find((property) => property.kind === "lineWidth");
-@@ -279,9 +279,9 @@ describe("getInspectorDescriptor – path controls", () => {
+@@ -210,7 +210,7 @@ describe("getInspectorDescriptor – path controls", () => {
+     expect(arrowProperties).toHaveLength(0);
+   });
+ 
+-  it("orders regular path sections as geometry before paint", () => {
++  it("orders regular path sections as style before geometry", () => {
+     const source = String.raw`\begin{tikzpicture}
+   \draw[fill=blue] (0,0) rectangle (1,1);
+ \end{tikzpicture}`;
+@@ -227,8 +227,9 @@ describe("getInspectorDescriptor – path controls", () => {
+     });
+     const sectionIds = descriptor.sections.map((section) => section.id);
+ 
+-    expect(sectionIds.indexOf("path")).toBeLessThan(sectionIds.indexOf("stroke"));
+     expect(sectionIds.indexOf("stroke")).toBeLessThan(sectionIds.indexOf("fill"));
++    expect(sectionIds.indexOf("stroke")).toBeLessThan(sectionIds.indexOf("path"));
++    expect(sectionIds.indexOf("fill")).toBeLessThan(sectionIds.indexOf("path"));
+   });
+ 
+   it("shows grid controls for a single grid operation with keyword-targeted writes", () => {
+@@ -250,9 +251,9 @@ describe("getInspectorDescriptor – path controls", () => {
+     expect(sectionIds).toContain("grid");
+     expect(sectionIds).toContain("path");
+     expect(sectionIds).toContain("stroke");
+-    expect(sectionIds.indexOf("grid")).toBeLessThan(sectionIds.indexOf("stroke"));
+-    expect(sectionIds.indexOf("grid")).toBeLessThan(sectionIds.indexOf("path"));
+-    expect(sectionIds.indexOf("path")).toBeLessThan(sectionIds.indexOf("stroke"));
++    expect(sectionIds.indexOf("stroke")).toBeLessThan(sectionIds.indexOf("grid"));
++    expect(sectionIds.indexOf("stroke")).toBeLessThan(sectionIds.indexOf("path"));
++    expect(sectionIds.indexOf("path")).toBeLessThan(sectionIds.indexOf("grid"));
+ 
+     const gridSection = descriptor.sections.find((section) => section.id === "grid");
+     expect(gridSection).toBeDefined();
+@@ -279,9 +280,9 @@ describe("getInspectorDescriptor – path controls", () => {
      expect(step.defaultValue).toBe(1);
      expect(xstep.defaultValue).toBe(1);
      expect(ystep.defaultValue).toBe(1);
@@ -26933,6 +27678,80 @@ index ef0ce360..988a30c7 100644
      expect(step.step).toBeCloseTo(0.1, 6);
      expect(xstep.step).toBeCloseTo(0.1, 6);
      expect(ystep.step).toBeCloseTo(0.1, 6);
+@@ -848,6 +849,25 @@ describe("getInspectorDescriptor – path controls", () => {
+     expect(fillMode.value).toBe("solid");
+   });
+ 
++  it("detects explicit no-fill paint mode", () => {
++    const source = String.raw`\begin{tikzpicture}
++  \draw[fill=none] (0,0) rectangle (1,1);
++\end{tikzpicture}`;
++    const rendered = renderTikzToSvg(source);
++    const element = rendered.semantic.scene.elements.find((entry) => entry.kind === "Path");
++    expect(element).toBeDefined();
++    if (!element) {
++      throw new Error("Expected a path element");
++    }
++
++    const descriptor = getInspectorDescriptor(element, {
++      source,
++      editHandles: rendered.semantic.editHandles
++    });
++    const fillSection = descriptor.sections.find((section) => section.id === "fill");
++    expect(fillSection?.properties.find((property) => property.kind === "fillMode")).toMatchObject({ value: "none" });
++  });
++
+   it("detects gradient fill mode and shading subtype", () => {
+     const source = String.raw`\begin{tikzpicture}
+   \shade[top color=red,bottom color=blue] (0,0) rectangle (1,1);
+@@ -877,7 +897,7 @@ describe("getInspectorDescriptor – path controls", () => {
+     if (!fillShading || fillShading.kind !== "fillShading") {
+       throw new Error("Expected fill shading property");
+     }
+-    expect(fillMode.value).toBe("gradient");
++    expect(fillMode.value).toBe("linear-gradient");
+     expect(fillShading.value).toBe("axis");
+     expect(fillSection.properties.some((property) => property.id === "fill-axis-top-color")).toBe(true);
+     expect(fillSection.properties.some((property) => property.id === "fill-axis-bottom-color")).toBe(true);
+@@ -1161,7 +1181,7 @@ describe("getInspectorDescriptor – path controls", () => {
+         source: String.raw`\begin{tikzpicture}
+   \shade[lower left=red,upper right=blue] (0,0) rectangle (1,1);
+ \end{tikzpicture}`,
+-        mode: "gradient",
++        mode: "linear-gradient",
+         shading: "custom",
+         pattern: "dots"
+       }
+@@ -1210,15 +1230,25 @@ describe("getInspectorDescriptor – path controls", () => {
+     expect(toSolid[0]?.clearKeys).toContain("pattern");
+     expect(toSolid[0]?.clearKeys).toContain("shade");
+ 
+-    const toGradient = buildFillModeSetPropertyMutations("gradient", {
++    const toLinearGradient = buildFillModeSetPropertyMutations("linear-gradient", {
+       fillColor: "green",
+       patternColor: "red",
+       shading: "custom",
+       pattern: "grid"
+     });
+-    expect(toGradient.map((mutation) => mutation.key)).toEqual(["shade", "shading"]);
+-    expect(toGradient[1]?.value).toBe("axis");
+-    expect(toGradient[0]?.clearKeys).toContain("pattern");
++    expect(toLinearGradient.map((mutation) => mutation.key)).toEqual(["shade", "shading"]);
++    expect(toLinearGradient[1]?.value).toBe("axis");
++    expect(toLinearGradient[0]?.clearKeys).toContain("pattern");
++
++    const toRadialGradient = buildFillModeSetPropertyMutations("radial-gradient", {
++      fillColor: "green",
++      patternColor: "red",
++      shading: "axis",
++      pattern: "grid"
++    });
++    expect(toRadialGradient.map((mutation) => mutation.key)).toEqual(["shade", "shading"]);
++    expect(toRadialGradient[1]?.value).toBe("radial");
++    expect(toRadialGradient[0]?.clearKeys).toContain("pattern");
+ 
+     const toPattern = buildFillModeSetPropertyMutations("pattern", {
+       fillColor: "green",
 diff --git a/test/edit-inspector-transform-bounds.spec.ts b/test/edit-inspector-transform-bounds.spec.ts
 index b80a6f23..10dcb611 100644
 --- a/test/edit-inspector-transform-bounds.spec.ts
@@ -28429,10 +29248,33 @@ index 2a480a89..de3df784 100644
        kind: "deletePathPoint",
        elementId: "path:0",
 diff --git a/test/property-write-builders.spec.ts b/test/property-write-builders.spec.ts
-index 48ae614a..20531f36 100644
+index 48ae614a..e8772037 100644
 --- a/test/property-write-builders.spec.ts
 +++ b/test/property-write-builders.spec.ts
-@@ -172,14 +172,14 @@ describe("property write builders", () => {
+@@ -57,11 +57,21 @@ describe("property write builders", () => {
+       expect.objectContaining({ key: "fill", value: "black" })
+     ]);
+ 
+-    expect(buildFillModeSetPropertyMutations("gradient", {
++    expect(buildFillModeSetPropertyMutations("linear-gradient", {
+       fillColor: "red",
+       patternColor: "",
+       shading: "radial",
+       pattern: "Lines"
++    })).toEqual([
++      expect.objectContaining({ key: "shade", value: "true" }),
++      expect.objectContaining({ key: "shading", value: "axis" })
++    ]);
++
++    expect(buildFillModeSetPropertyMutations("radial-gradient", {
++      fillColor: "red",
++      patternColor: "",
++      shading: "axis",
++      pattern: "Lines"
+     })).toEqual([
+       expect.objectContaining({ key: "shade", value: "true" }),
+       expect.objectContaining({ key: "shading", value: "radial" })
+@@ -172,14 +182,14 @@ describe("property write builders", () => {
        values: { xshift: 1, yshift: 2, xscale: 1, yscale: 1, rotate: 0 },
        presence: { shift: true, scale: false, xshift: false, yshift: false, xscale: false, yscale: false, rotate: false }
      }, "xshift", 3)).toEqual([
@@ -28450,6 +29292,55 @@ index 48ae614a..20531f36 100644
        expect.objectContaining({ key: "yshift", value: "" })
      ]);
      expect(buildTransformSetPropertyMutations({
+diff --git a/test/property-write-planner.spec.ts b/test/property-write-planner.spec.ts
+index 69266e67..ef369277 100644
+--- a/test/property-write-planner.spec.ts
++++ b/test/property-write-planner.spec.ts
+@@ -149,6 +149,26 @@ describe("property write planner", () => {
+     expect(result.changedSourceIds).toEqual(["path:0"]);
+   });
+ 
++  it("keeps an explicit fill=none paint state", () => {
++    const source = String.raw`\begin{tikzpicture}
++  \draw[fill=red!50!blue] (2,2) circle (1.2);
++\end{tikzpicture}`;
++
++    const result = applyPlannedSetPropertyAction(source, {
++      elementId: "path:0",
++      key: "fill",
++      value: "none",
++      clearKeys: ["pattern", "pattern color", "shade", "shading"]
++    });
++
++    expectSuccessSource(
++      result,
++      String.raw`\begin{tikzpicture}
++  \draw[fill=none] (2,2) circle (1.2);
++\end{tikzpicture}`
++    );
++  });
++
+   it("omits explicit no-arrow defaults when omission is render-equivalent", () => {
+     const source = String.raw`\begin{tikzpicture}
+   \draw[red, thick, ->] (0,0) -- (1,0);
+@@ -248,7 +268,7 @@ describe("property write planner", () => {
+     );
+   });
+ 
+-  it("omits explicit disabled fills when omission is render-equivalent", () => {
++  it("keeps explicit disabled fills when omission is render-equivalent", () => {
+     const source = String.raw`\begin{tikzpicture}
+   \draw[fill=red] (0,0) rectangle (1,1);
+ \end{tikzpicture}`;
+@@ -261,7 +281,7 @@ describe("property write planner", () => {
+         clearKeys: ["red"]
+       }),
+       String.raw`\begin{tikzpicture}
+-  \draw (0,0) rectangle (1,1);
++  \draw[fill=none] (0,0) rectangle (1,1);
+ \end{tikzpicture}`
+     );
+   });
 diff --git a/test/statement-marks.spec.ts b/test/statement-marks.spec.ts
 new file mode 100644
 index 00000000..a1817e3f
@@ -28547,6 +29438,46 @@ index 00000000..a1817e3f
 +    expect(active(stale).hiddenStatements).toEqual([]);
 +  });
 +});
+diff --git a/test/styles-cascade.spec.ts b/test/styles-cascade.spec.ts
+index 504c3537..862a0339 100644
+--- a/test/styles-cascade.spec.ts
++++ b/test/styles-cascade.spec.ts
+@@ -482,7 +482,7 @@ describe("styles cascade model", () => {
+   it.each([
+     { source: "[pattern=none]", expected: "solid" },
+     { source: "[pattern=north east lines]", expected: "pattern" },
+-    { source: "[shade]", expected: "gradient" }
++    { source: "[shade]", expected: "linear-gradient" }
+   ])("coerces fill mode from $source", ({ source, expected }) => {
+     const model = directStylesModel(
+       source,
+@@ -698,7 +698,7 @@ describe("styles cascade model", () => {
+           context: { fillColor: null, patternColor: null, shading: "axis", pattern: "dots" },
+           write: testWriteTarget({ key: "fill" })
+         },
+-        expected: "gradient"
++        expected: "linear-gradient"
+       },
+       {
+         contribution: { shading: "axis" },
+@@ -1591,7 +1591,7 @@ describe("styles cascade integration edits", () => {
+     const commandSection = model.sections.find((s) => s.kind === "command");
+     expect(commandSection).toBeDefined();
+ 
+-    const mutations = buildFillModeSetPropertyMutations("gradient", {});
++    const mutations = buildFillModeSetPropertyMutations("linear-gradient", {});
+     const actions = mutations.flatMap((mutation) =>
+       planStylesSetPropertyActions(commandSection!.writeTargets, mutation)
+     );
+@@ -1627,7 +1627,7 @@ describe("styles cascade integration edits", () => {
+     });
+     expect(shadedModel.sections[0]?.addPropertyTemplates["fill-mode"]).toMatchObject({
+       kind: "fillMode",
+-      value: "gradient"
++      value: "linear-gradient"
+     });
+   });
+ 
 diff --git a/test/tablet-logic.spec.ts b/test/tablet-logic.spec.ts
 new file mode 100644
 index 00000000..e70e1ac2
@@ -29019,6 +29950,23 @@ index 00000000..e70e1ac2
 +    expect(unreadableStrokeRecords(source).map((item) => item.from)).toEqual([source.indexOf(unreadable)]);
 +  });
 +});
+diff --git a/test/tool-capabilities.spec.ts b/test/tool-capabilities.spec.ts
+index 42b6e9c5..839014d0 100644
+--- a/test/tool-capabilities.spec.ts
++++ b/test/tool-capabilities.spec.ts
+@@ -194,10 +194,10 @@ describe("inspector property capability status", () => {
+       kind: "fillMode",
+       id: "fill-mode",
+       label: "Mode",
+-      value: "gradient",
++      value: "linear-gradient",
+       options: [
+         { value: "solid", label: "Solid" },
+-        { value: "gradient", label: "Gradient" },
++        { value: "linear-gradient", label: "Gradient" },
+         { value: "pattern", label: "Pattern" }
+       ],
+       context: {
 diff --git a/test/web/canvas-context-menu.spec.ts b/test/web/canvas-context-menu.spec.ts
 index 76001ad4..188d2cca 100644
 --- a/test/web/canvas-context-menu.spec.ts
