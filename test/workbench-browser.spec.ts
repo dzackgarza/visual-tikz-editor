@@ -9075,6 +9075,141 @@ describe("standalone workbench host boundary", function () {
   for (const tablet of TABLET_VIEWPORTS) {
     story(
       { viewport: tablet },
+      `adds a layer from the header icon and filters the tree to layer rows in ${tablet.name}`,
+      async function () {
+        await editorReady(page);
+        await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
+        await pasteCode(page, String.raw`\begin{tikzpicture}
+\begin{scope}[name=Backdrop]
+\draw (0,0) circle (1cm);
+\end{scope}
+\draw (2,0) -- (4,0);
+\end{tikzpicture}`);
+        await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
+        const frame = editorFrame(page);
+        const input = await TabletInput.attach(page);
+        const tap = async (locator: Locator) => input.touch([await stableCenter(locator)]);
+        const source = async () => (await editorDebug(page)).source;
+        await tap(documentPanelButton("Layers"));
+        const panel = sidePanel(frame, "Layers");
+        const header = panel.getByRole("toolbar", { name: "Layers header", exact: true });
+        await expect(header).toBeVisible();
+
+        const headerNames = await header.getByRole("button").evaluateAll((buttons) =>
+          buttons.map((button) => button.getAttribute("aria-label")),
+        );
+        for (const name of [
+          "New layer",
+          "Layers view",
+          "Objects view",
+          "Layers settings",
+          "Send to back",
+          "Send backward",
+          "Bring forward",
+          "Bring to front",
+        ]) {
+          assert.ok(headerNames.includes(name), `The Layers header lacks ${name}: ${headerNames}`);
+        }
+        for (const name of ["Group selection", "Ungroup selection"]) {
+          assert.ok(!headerNames.includes(name), `${name} is still in the Layers header`);
+        }
+        const panelBox = (await panel.boundingBox())!;
+        for (const button of await header.getByRole("button").all()) {
+          const box = (await button.boundingBox())!;
+          assert.ok(
+            box.x >= panelBox.x && box.x + box.width <= panelBox.x + panelBox.width &&
+              box.y >= panelBox.y && box.y + box.height <= panelBox.y + panelBox.height,
+            `${await button.getAttribute("aria-label")} at ${JSON.stringify(box)} is outside the Layers panel at ${JSON.stringify(panelBox)}`,
+          );
+          assert.ok(
+            box.width >= 44 && box.height >= 44,
+            `${await button.getAttribute("aria-label")} is ${box.width}x${box.height} px, under a fingertip`,
+          );
+        }
+
+        const layers = () => panel.locator('[data-objects-row="layer"]').count();
+        const objects = () => panel.locator('[data-objects-row="object"]').count();
+        await expect.poll(objects).toBeGreaterThan(0);
+        assert.ok((await layers()) >= 1, "The authored scope is not a layer row");
+        await tap(header.getByRole("button", { name: "New layer", exact: true }));
+        await expect.poll(source).toMatch(/\\begin\{scope\}\[name=Layer 1\]/);
+        await expect.poll(layers).toBe(2);
+
+        await tap(header.getByRole("button", { name: "Layers view", exact: true }));
+        await expect(header.getByRole("button", { name: "Layers view", exact: true })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await expect.poll(objects).toBe(0);
+        await expect(panel.getByRole("button", { name: "Circle", exact: true })).toHaveCount(0);
+        await expect(panel.getByRole("button", { name: "Line", exact: true })).toHaveCount(0);
+        await tap(header.getByRole("button", { name: "Objects view", exact: true }));
+        await expect.poll(objects).toBeGreaterThan(0);
+        await expect(panel.getByRole("button", { name: "Circle", exact: true })).toBeVisible();
+        await expect(panel.getByRole("button", { name: "Line", exact: true })).toBeVisible();
+
+        await tap(header.getByRole("button", { name: "Layers settings", exact: true }));
+        const settings = panel.getByRole("dialog", { name: "Layers settings", exact: true });
+        await expect(settings).toBeVisible();
+        await tap(settings.getByRole("checkbox", { name: "Only show layers", exact: true }));
+        await expect.poll(objects).toBe(0);
+        await tap(settings.getByRole("checkbox", { name: "Only show layers", exact: true }));
+        await expect.poll(objects).toBeGreaterThan(0);
+        await storyScreenshot(page, `layers-header-view-${tablet.name}`);
+      },
+    );
+  }
+
+  for (const tablet of TABLET_VIEWPORTS) {
+    story(
+      { viewport: tablet },
+      `reorders layers one step and to both ends from the header in ${tablet.name}`,
+      async function () {
+        await editorReady(page);
+        await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
+        await pasteCode(page, String.raw`\begin{tikzpicture}
+\begin{scope}[name=Bottom]
+\draw (0,0) circle (0.4cm);
+\end{scope}
+\begin{scope}[name=Middle]
+\draw (2,0) circle (0.4cm);
+\end{scope}
+\begin{scope}[name=Top]
+\draw (4,0) circle (0.4cm);
+\end{scope}
+\end{tikzpicture}`);
+        await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
+        const frame = editorFrame(page);
+        const input = await TabletInput.attach(page);
+        const tap = async (locator: Locator) => input.touch([await stableCenter(locator)]);
+        await tap(documentPanelButton("Layers"));
+        const panel = sidePanel(frame, "Layers");
+        const header = panel.getByRole("toolbar", { name: "Layers header", exact: true });
+        const layers = () =>
+          panel.locator('[data-objects-row="layer"]').evaluateAll((rows) =>
+            rows.map((row) => row.getAttribute("data-layer-name")),
+          );
+        await tap(header.getByRole("button", { name: "Layers view", exact: true }));
+        await expect.poll(layers).toEqual(["Top", "Middle", "Bottom"]);
+        await tap(panel.getByRole("button", { name: "Bottom Layer", exact: true }));
+        await expect.poll(async () => (await editorDebug(page)).selection.length).toBe(1);
+
+        await tap(header.getByRole("button", { name: "Bring forward", exact: true }));
+        await expect.poll(layers).toEqual(["Top", "Bottom", "Middle"]);
+        await tap(header.getByRole("button", { name: "Bring to front", exact: true }));
+        await expect.poll(layers).toEqual(["Bottom", "Top", "Middle"]);
+        await tap(header.getByRole("button", { name: "Send backward", exact: true }));
+        await expect.poll(layers).toEqual(["Top", "Bottom", "Middle"]);
+        await tap(header.getByRole("button", { name: "Send to back", exact: true }));
+        await expect.poll(layers).toEqual(["Top", "Middle", "Bottom"]);
+        await storyScreenshot(page, `layers-header-order-${tablet.name}`);
+      },
+    );
+  }
+
+  for (const tablet of TABLET_VIEWPORTS) {
+    story(
+      { viewport: tablet },
       `keeps selection actions usable beside Layers when the selection fills the canvas in ${tablet.name}`,
       async function () {
         await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
