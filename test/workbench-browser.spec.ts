@@ -8526,6 +8526,11 @@ describe("standalone workbench host boundary", function () {
           await tap(documentPanelButton(title));
           const panel = sidePanel(frame, title);
           await expect(panel).toBeVisible();
+          // This acceptance story also proves that each panel carries its own title
+          // and close button and that the shared tab strip is gone, in both orders.
+          await expect(panel.getByRole("heading", { name: title, exact: true })).toBeVisible();
+          await expect(panel.getByRole("button", { name: `Close ${title.toLowerCase()}`, exact: true })).toBeVisible();
+          await expect(panel.getByRole("tab")).toHaveCount(0);
           const box = (await panel.boundingBox())!;
           if (tablet.name === "landscape") {
             assert.ok(
@@ -8605,6 +8610,16 @@ describe("standalone workbench host boundary", function () {
 
           await tap(documentPanelButton(title));
           await expect(panel, `A second press did not close ${title}`).toHaveCount(0);
+        }
+
+        // Each panel's own close button closes only that panel, by touch.
+        for (const title of ["Properties", "Layers"] as const) {
+          await tap(documentPanelButton(title));
+          const panel = sidePanel(frame, title);
+          await expect(panel).toBeVisible();
+          await tap(panel.getByRole("button", { name: `Close ${title.toLowerCase()}`, exact: true }));
+          await expect(panel, `The close button did not close ${title}`).toHaveCount(0);
+          await expect(documentPanelButton(title)).toHaveAttribute("aria-pressed", "false");
         }
         await storyScreenshot(page, `docked-panels-${tablet.name}`);
       },
