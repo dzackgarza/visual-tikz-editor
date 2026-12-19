@@ -5067,7 +5067,7 @@ index 4d4cfa95..6d6ab39f 100644
    const replacer = (_key: string, current: unknown): unknown => {
      if (current instanceof Map) {
 diff --git a/packages/app/src/ui/DockLayout.css b/packages/app/src/ui/DockLayout.css
-index 67578882..1521ae10 100644
+index 67578882..b2fada1a 100644
 --- a/packages/app/src/ui/DockLayout.css
 +++ b/packages/app/src/ui/DockLayout.css
 @@ -1,6 +1,108 @@
@@ -5108,13 +5108,13 @@ index 67578882..1521ae10 100644
 +  right: calc(var(--rail-inset-right) + 8px);
 +  bottom: calc(max(var(--rail-inset-bottom), var(--keyboard-inset-bottom)) + 8px);
 +  width: auto;
-+  height: min(42vh, calc(100% - var(--rail-inset-top) - max(var(--rail-inset-bottom), var(--keyboard-inset-bottom)) - 56px));
++  height: calc(50% - var(--rail-inset-bottom) - 48px);
 +  max-height: calc(100% - var(--rail-inset-top) - max(var(--rail-inset-bottom), var(--keyboard-inset-bottom)) - 56px);
 +  border-radius: 16px 16px 12px 12px;
 +}
 +
 +.embed-inspector[data-placement="sheet"][data-detent="large"] {
-+  height: calc(100% - var(--rail-inset-top) - max(var(--rail-inset-bottom), var(--keyboard-inset-bottom)) - 24px);
++  height: min(72vh, calc(100% - var(--rail-inset-top) - max(var(--rail-inset-bottom), var(--keyboard-inset-bottom)) - 24px));
 +}
 +
 +.embed-inspector-grabber {
@@ -5180,7 +5180,7 @@ index 67578882..1521ae10 100644
    /* Map to app design tokens */
    --color-text: var(--text);
 diff --git a/packages/app/src/ui/DockLayout.tsx b/packages/app/src/ui/DockLayout.tsx
-index ba28ddb9..0d992606 100644
+index ba28ddb9..61035abd 100644
 --- a/packages/app/src/ui/DockLayout.tsx
 +++ b/packages/app/src/ui/DockLayout.tsx
 @@ -1,4 +1,5 @@
@@ -5304,7 +5304,7 @@ index ba28ddb9..0d992606 100644
    try {
      return Model.fromJson(json);
    } catch {
-@@ -404,9 +420,134 @@ function createInitialModel(): Model {
+@@ -404,9 +420,140 @@ function createInitialModel(): Model {
    }
  }
  
@@ -5426,7 +5426,7 @@ index ba28ddb9..0d992606 100644
 +      return;
 +    }
 +    const viewportHeight = window.innerHeight;
-+    const largeHeight = viewportHeight * 0.82;
++    const largeHeight = viewportHeight * 0.72;
 +    const mediumHeight = viewportHeight * 0.42;
 +    if (delta > 80 && drag.height < mediumHeight * 0.85) {
 +      setSheetHeight(null);
@@ -5437,10 +5437,16 @@ index ba28ddb9..0d992606 100644
 +    setSheetHeight(null);
 +    setSheetDetent(next);
 +  }, [closeInspector, setSheetHeight]);
++  // Pointer events can be swallowed by the iframe/gesture stack; click always fires for a tap.
++  const onSheetGrabberClick = useCallback(() => {
++    if (sheetDragRef.current?.moved) return;
++    setSheetHeight(null);
++    setSheetDetent((current) => (current === "medium" ? "large" : "medium"));
++  }, [setSheetHeight]);
  
    // Factory — renders panel content for each tab
    const factory = useCallback(
-@@ -422,7 +563,7 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
+@@ -422,7 +569,7 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
          case "canvas":
            return (
              <Suspense fallback={<div style={{ display: "grid", placeItems: "center", height: "100%" }}>Loading canvas…</div>}>
@@ -5449,7 +5455,7 @@ index ba28ddb9..0d992606 100644
              </Suspense>
            );
          case "figure-navigator":
-@@ -445,7 +586,7 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
+@@ -445,7 +592,7 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
            return <div>Unknown panel: {component}</div>;
        }
      },
@@ -5458,7 +5464,7 @@ index ba28ddb9..0d992606 100644
    );
  
    // On model change: persist + sync to Zustand
-@@ -471,7 +612,16 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
+@@ -471,7 +618,16 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
    const handle = useMemo<DockLayoutHandle>(() => ({
      getModel: () => modelRef.current,
      getCurrentJson: () => modelRef.current.toJson(),
@@ -5475,7 +5481,7 @@ index ba28ddb9..0d992606 100644
        const m = modelRef.current;
        const existing = m.getNodeById(panelId);
        if (existing) {
-@@ -482,8 +632,8 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
+@@ -482,8 +638,8 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
            source: "Source",
            canvas: "Canvas",
            "figure-navigator": "Figures",
@@ -5486,7 +5492,7 @@ index ba28ddb9..0d992606 100644
            styles: "Styles",
            assistant: "Assistant",
          };
-@@ -522,11 +672,22 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
+@@ -522,11 +678,22 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
        saveDockLayout(m.toJson());
        syncLayoutStateToStore(m, dispatchRef.current);
      },
@@ -5509,7 +5515,7 @@ index ba28ddb9..0d992606 100644
        const sanitized = sanitizeLayout(json);
        const newModel = Model.fromJson(sanitized);
        saveDockLayout(sanitized);
-@@ -536,7 +697,7 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
+@@ -536,7 +703,7 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
      resetLayout() {
        this.applyPreset("default");
      },
@@ -5518,7 +5524,7 @@ index ba28ddb9..0d992606 100644
  
    useEffect(() => {
      activeDockHandle = handle;
-@@ -590,11 +751,28 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
+@@ -590,11 +757,28 @@ export function DockLayout({ repeatPreviewModel, onSubmitPrompt, onInterruptTurn
    }, [figureCount]);
  
    return (
@@ -5539,8 +5545,8 @@ index ba28ddb9..0d992606 100644
 +        // Layers and Properties are separate panels, each with its title and close button (FR-060).
 +        <aside key={embedPanel} ref={inspectorRef} className="embed-inspector" aria-labelledby="embed-panel-title"
 +          data-placement={portrait ? "sheet" : "side"} data-detent={portrait ? sheetDetent : undefined}>
-+          {portrait ? <button type="button" className="embed-inspector-grabber" aria-label={`Resize ${embedPanel}`} aria-expanded={sheetDetent === "large"}
-+            onPointerDown={onSheetGrabberPointerDown} onPointerMove={onSheetGrabberPointerMove} onPointerUp={finishSheetDrag} onPointerCancel={finishSheetDrag}><span className="embed-inspector-grabber-pill" /></button> : null}
++          {portrait ? <button type="button" className="embed-inspector-grabber" aria-label={`Resize ${embedPanel.toLowerCase()}`} aria-expanded={sheetDetent === "large"}
++            onPointerDown={onSheetGrabberPointerDown} onPointerMove={onSheetGrabberPointerMove} onPointerUp={finishSheetDrag} onPointerCancel={finishSheetDrag} onClick={onSheetGrabberClick}><span className="embed-inspector-grabber-pill" /></button> : null}
 +          <div className="embed-inspector-header">
 +            <h2 id="embed-panel-title">{EMBED_PANEL_TITLES[embedPanel]}</h2>
 +            <button type="button" className="embed-inspector-close" aria-label={`Close ${embedPanel}`} onClick={closeInspector}>×</button>
