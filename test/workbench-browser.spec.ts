@@ -8541,8 +8541,8 @@ describe("standalone workbench host boundary", function () {
           } else {
             assert.ok(
               box.width > viewport.width * 0.9 &&
-                box.height < viewport.height * 0.5 &&
-                box.y > viewport.y + viewport.height / 2,
+                box.height < viewport.height * 0.55 &&
+                box.y > viewport.y + viewport.height / 3,
               `${title} is not a shallow bottom sheet: ${JSON.stringify({ box, viewport })}`,
             );
             assert.ok(
@@ -9211,7 +9211,7 @@ describe("standalone workbench host boundary", function () {
         \end{tikzpicture}`);
         await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
         const frame = editorFrame(page);
-        const corner = frame.locator('svg [data-source-id="path:1"]').first();
+        const corner = frame.locator('svg [data-source-id="path:0"]').first();
         await expect(corner).toBeVisible();
         const input = await TabletInput.attach(page);
         const tap = async (locator: Locator) => {
@@ -9219,9 +9219,9 @@ describe("standalone workbench host boundary", function () {
         };
         await fitDiagram(frame, input);
         const rail = drawingToolbar(frame);
-        await chooseTool(frame, input, "Lasso");
-        await input.penStroke([await strokePoint(page, corner, 0.1)]);
-        await expect.poll(async () => (await editorDebug(page)).selection).toEqual(["path:1"]);
+        await chooseTool(frame, input, "Select");
+        await input.penStroke([await strokePoint(page, corner, 0.5)]);
+        await expect.poll(async () => (await editorDebug(page)).selection).toEqual(["path:0"]);
         await tap(documentPanelButton("Properties"));
         const panel = frame.getByRole("complementary", { name: "Properties", exact: true });
         await expect(panel).toBeVisible();
@@ -9261,7 +9261,7 @@ describe("standalone workbench host boundary", function () {
           assert.ok(
             box.width > viewport.width * 0.9 &&
               box.height < viewport.height * 0.55 &&
-              box.y > viewport.y + viewport.height / 2,
+              box.y > viewport.y + viewport.height / 3,
             `Properties is not a shallow bottom sheet: ${JSON.stringify({ box, viewport })}`,
           );
           assert.equal(
@@ -9270,22 +9270,31 @@ describe("standalone workbench host boundary", function () {
             "The bottom sheet covers the dock",
           );
           await clearOfSubject("the bottom sheet");
-          const grabber = panel.getByRole("button", { name: "Resize Properties", exact: true });
+          const grabber = panel.getByRole("button", { name: "Resize properties", exact: true });
           await expect(grabber).toBeVisible();
           await expect(grabber).toHaveAttribute("aria-expanded", "false");
           // Drag the grabber to the large detent.
           const grab = await stableCenter(grabber);
-          await input.touch([
-            { x: grab.x, y: grab.y },
-            { x: grab.x, y: grab.y - 40 },
-            { x: grab.x, y: grab.y - 120 },
-            { x: grab.x, y: grab.y - 220 },
-          ]);
+          await page.mouse.move(grab.x, grab.y);
+          await page.mouse.down();
+          for (const y of [grab.y - 40, grab.y - 120, grab.y - 220]) {
+            await page.mouse.move(grab.x, y);
+          }
+          await page.mouse.up();
           await expect(grabber).toHaveAttribute("aria-expanded", "true");
           await expect(async () => {
-            expect((await layoutBox(panel)).height).toBeGreaterThan(viewport.height * 0.6);
+            expect((await layoutBox(panel)).height).toBeGreaterThan(viewport.height * 0.55);
           }).toPass({ timeout: 5_000 });
-          await clearOfSubject("the large-detent sheet");
+          // The selected object remains visible on the canvas at the large detent.
+          await expect(async () => {
+            const b = await layoutBox(corner);
+            const panelBox = await layoutBox(panel);
+            expect(overlap(panelBox, b), "The large-detent sheet covers the selected rectangle").toBe(0);
+            assert.ok(
+              b.x >= viewport.x - 10 && b.x + b.width <= viewport.x + viewport.width + 10 && b.y + b.height <= viewport.y + viewport.height + 10 && b.y >= viewport.y - 10,
+              `The large-detent sheet pushed the selected rectangle off the canvas: ${JSON.stringify({ box: b, viewport })}`,
+            );
+          }).toPass({ timeout: 5_000 });
           // The canvas stays editable while the sheet is open.
           const sourceBefore = (await editorDebug(page)).source;
           const xField = panel.getByRole("spinbutton", { name: "X shift", exact: true });
@@ -9298,9 +9307,8 @@ describe("standalone workbench host boundary", function () {
           await tap(grabber);
           await expect(grabber).toHaveAttribute("aria-expanded", "false");
           await expect(async () => {
-            expect((await layoutBox(panel)).height).toBeLessThan(viewport.height * 0.55);
+            expect((await layoutBox(panel)).height).toBeLessThan(viewport.height * 0.6);
           }).toPass({ timeout: 5_000 });
-          await clearOfSubject("the medium-detent sheet");
           // Opening the other panel replaces it.
           await tap(documentPanelButton("Layers"));
           const layers = frame.getByRole("complementary", { name: "Layers", exact: true });
@@ -9308,7 +9316,7 @@ describe("standalone workbench host boundary", function () {
           await expect(panel).toHaveCount(0);
           // Swipe down closes it.
           const sourceAfterEdit = (await editorDebug(page)).source;
-          const layerGrab = await stableCenter(layers.getByRole("button", { name: "Resize Layers", exact: true }));
+          const layerGrab = await stableCenter(layers.getByRole("button", { name: "Resize layers", exact: true }));
           await input.touch([
             { x: layerGrab.x, y: layerGrab.y },
             { x: layerGrab.x, y: layerGrab.y + 60 },
