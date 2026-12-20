@@ -12825,6 +12825,66 @@ describe("standalone workbench host boundary", function () {
       .toEqual(["1", "2"]);
   });
 
+  story({}, "the status line keeps its height and the canvas keeps its place as the pointer position appears and goes", async function () {
+    const frame = editorFrame(page);
+    await expect.poll(() => shownZoom(frame)).toBe(100);
+    const input = await TabletInput.attach(page);
+    const status = frame.getByRole("status", { name: "Pointer position", exact: true });
+    const canvas = frame.locator('[data-canvas-viewport="true"]');
+    const height = () => status.evaluate((element) => element.getBoundingClientRect().height);
+    const overflow = () => status.evaluate((element) => getComputedStyle(element).textOverflow);
+    const wrapping = () => status.evaluate((element) => getComputedStyle(element).whiteSpace);
+    const emptyBox = await layoutBox(canvas);
+    const emptyHeight = await height();
+    await expect(status).toHaveText("");
+    assert.equal(await overflow(), "ellipsis", "The status line does not ellipsise long text");
+    assert.equal(await wrapping(), "nowrap", "The status line wraps");
+
+    await input.penHover(await figurePoint(frame, 1, 2));
+    await expect(status).toHaveText(/1\s*,\s*2/);
+    const shownBox = await layoutBox(canvas);
+    assert.equal(await height(), emptyHeight, "The status line changed height when the text appeared");
+
+    await input.penHover({ x: emptyBox.x + emptyBox.width / 2, y: emptyBox.y - 12 });
+    await expect(status).toHaveText("");
+    const clearedBox = await layoutBox(canvas);
+    assert.equal(await height(), emptyHeight, "The status line changed height when the text cleared");
+    for (const [name, box] of [["shown", shownBox], ["cleared", clearedBox]] as const) {
+      assert.equal(box.y, emptyBox.y, `The canvas moved vertically when the pointer position was ${name}`);
+      assert.equal(box.height, emptyBox.height, `The canvas resized when the pointer position was ${name}`);
+    }
+  });
+
+  story(
+    { viewport: { width: 1280, height: 800 } },
+    "the status line under the canvas is present in the embedded host and reads figure coordinates, with no other text or control",
+    async function () {
+      await editorReady(page);
+      const embeddedUrl = new URL(url);
+      embeddedUrl.pathname = "/tikz-editor/index.html";
+      const embedded = await context.newPage();
+      await embedded.goto(embeddedUrl.toString());
+      await expect(embedded.locator('[data-canvas-viewport="true"]')).toBeVisible({ timeout: 30_000 });
+      await expect(embedded.locator('[data-testid="canvas-interaction-layer"]')).toBeVisible({ timeout: 30_000 });
+      const status = embedded.getByRole("status", { name: "Pointer position", exact: true });
+      await expect(status).toBeVisible();
+      await expect(status).toHaveText("");
+      assert.equal(await status.locator("*").count(), 0, "The status line holds a control or other text");
+      const canvas = embedded.locator('[data-canvas-viewport="true"]');
+      const box = await layoutBox(canvas);
+      const height = await status.evaluate((element) => element.getBoundingClientRect().height);
+      await canvas.hover();
+      await expect.poll(() => status.innerText()).toMatch(/^-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?$/);
+      assert.ok(box.width > 0 && box.height > 0, "The embedded canvas has no layout box");
+      assert.equal(
+        await status.evaluate((element) => element.getBoundingClientRect().height),
+        height,
+        "The status line changed height when the pointer position appeared",
+      );
+      await embedded.close();
+    },
+  );
+
   story(
     {},
     "the zoom readout opens Zoom to Fit, Zoom to Selection, Normal Size, and 10–1000 %; zooming changes neither source nor selection; Snap toggles and Snapping rules opens Lattice, Objects, Alignment, Angle",
