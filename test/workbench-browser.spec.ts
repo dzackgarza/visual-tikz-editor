@@ -8459,11 +8459,38 @@ describe("standalone workbench host boundary", function () {
             await expect(documentPanelButton(name)).toHaveAttribute("aria-pressed", String(name === open));
           }
         };
+        // The other acceptance story measures the canvas edge in the Properties-first order;
+        // measure it here too so neither open order can hide a panel that covers the canvas.
+        const canvasViewport = frame.locator('[data-canvas-viewport="true"]');
+        const dockedAtCanvasEdge = async (panel: Locator, title: "Layers" | "Properties") => {
+          await expect(async () => {
+            const box = await layoutBox(panel);
+            const area = await layoutBox(canvasViewport);
+            if (tablet.name === "landscape") {
+              assert.ok(
+                box.x > area.x + area.width / 2 && box.height > box.width,
+                `${title} is not a tall pane at the trailing canvas edge: ${JSON.stringify({ box, area })}`,
+              );
+              assert.ok(
+                box.x + box.width >= area.x + area.width - 16,
+                `${title} does not end at the canvas tail: ${JSON.stringify({ box, area })}`,
+              );
+            } else {
+              assert.ok(
+                box.width > area.width * 0.9 &&
+                  box.height < area.height * 0.55 &&
+                  box.y > area.y + area.height / 3,
+                `${title} is not a shallow bottom sheet: ${JSON.stringify({ box, area })}`,
+              );
+            }
+          }).toPass({ timeout: 5_000 });
+        };
 
         await tap(documentPanelButton("Layers"));
         await expect(layers).toBeVisible();
         await ownPanel(layers, "Layers");
         await pressed("Layers");
+        await dockedAtCanvasEdge(layers, "Layers");
         await storyScreenshot(page, `layers-panel-${tablet.name}`);
 
         await tap(documentPanelButton("Properties"));
@@ -8471,6 +8498,7 @@ describe("standalone workbench host boundary", function () {
         await expect(layers).toHaveCount(0);
         await ownPanel(properties, "Properties");
         await pressed("Properties");
+        await dockedAtCanvasEdge(properties, "Properties");
 
         await tap(properties.getByRole("button", { name: "Close properties", exact: true }));
         await expect(properties).toHaveCount(0);
