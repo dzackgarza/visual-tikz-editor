@@ -21494,7 +21494,7 @@ index b1b97bcf..c03be67f 100644
        return {
          value: "",
 diff --git a/packages/app/src/ui/objects-panel/ObjectsPanel.module.css b/packages/app/src/ui/objects-panel/ObjectsPanel.module.css
-index 3e120bf3..10507743 100644
+index 3e120bf3..81ae9008 100644
 --- a/packages/app/src/ui/objects-panel/ObjectsPanel.module.css
 +++ b/packages/app/src/ui/objects-panel/ObjectsPanel.module.css
 @@ -7,10 +7,12 @@
@@ -21512,31 +21512,59 @@ index 3e120bf3..10507743 100644
    padding: 0 10px 8px;
  }
  
-@@ -69,9 +71,11 @@
+@@ -69,29 +71,22 @@
    gap: 2px;
  }
  
-+/* Controls keep 44 px targets; the name wraps to its own line when the panel
-+   is narrower than the controls plus a readable name. */
++/* One line per row: disclosure, name, then eye/lock at the trailing end.
++   Controls keep 44 px targets; the name takes the remaining space. */
  .row {
 -  display: grid;
 -  grid-template-columns: minmax(22px, auto) 22px minmax(0, 1fr);
-+  display: flex;
-+  flex-wrap: wrap;
+-  align-items: center;
+-  gap: 3px;
+-  min-height: 30px;
+-  padding: 0 10px;
+-  color: var(--text);
+-  user-select: none;
+-  border-radius: 6px;
+-}
+-
+-.rowSelected {
+-  background: color-mix(in srgb, var(--accent) 12%, var(--bg-pane));
+-}
+-
+-.treeCell {
+   display: flex;
++  flex-wrap: nowrap;
    align-items: center;
-   gap: 3px;
-   min-height: 30px;
-@@ -92,6 +96,9 @@
-   margin-right: -1px;
+-  min-width: 0;
+-  margin-right: -1px;
++  gap: 2px;
++  min-height: 44px;
++  padding: 0 8px;
  }
  
-+.row > * { flex: 0 0 44px; }
-+.row > .rowMain { flex: 1 1 120px; min-width: 120px; }
++.row > .treeCell { flex: 0 0 44px; }
++.row > .rowMain { flex: 1 1 0; min-width: 0; }
++.row > .trailingActions { flex: 0 0 auto; margin-left: auto; }
++.trailingActions { display: inline-flex; align-items: center; gap: 2px; }
 +
  .rowMain {
    display: flex;
    align-items: center;
-@@ -118,11 +125,6 @@
+@@ -103,8 +98,8 @@
+   display: inline-flex;
+   align-items: center;
+   justify-content: center;
+-  width: 20px;
+-  height: 20px;
++  width: 44px;
++  height: 44px;
+   border: none;
+   background: transparent;
+   color: var(--text-muted);
+@@ -118,12 +113,6 @@
    background: color-mix(in srgb, var(--btn-hover-bg) 45%, transparent);
  }
  
@@ -21545,27 +21573,66 @@ index 3e120bf3..10507743 100644
 -  color: transparent;
 -  background: transparent;
 -}
- 
+-
  .title {
    min-width: 0;
-@@ -174,4 +176,30 @@
+   overflow: hidden;
+@@ -156,6 +145,8 @@
+   display: inline-flex;
+   align-items: baseline;
+   gap: 6px;
++  min-height: 44px;
++  font-size: 14px;
+ }
+ 
+ .titleInput {
+@@ -174,4 +165,59 @@
  
  .dropAfter {
    box-shadow: inset 0 -2px 0 var(--accent), inset 2px 0 0 color-mix(in srgb, var(--accent) 25%, transparent);
 -}
 \ No newline at end of file
 +}
-+.row { min-height: 48px; }
-+.iconButton, .multiArrangeIconButton { min-width: 44px; min-height: 44px; }
-+.titleButton { min-height: 44px; font-size: 14px; }
-+.newLayer, .textButton { min-height: 44px; min-width: 44px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-pane); color: var(--text); font-size: 14px; }
-+.layerActions { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: 3px; }
 +
 +.titleText { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 +.labelMeta { flex-shrink: 0; }
 +.titleButton { width: 100%; }
 +
-+.row > .objectActions { display: flex; flex: 1 0 100%; justify-content: flex-end; gap: 3px; }
++/* Inkscape-style on a pointer: affordances show on hover/focus or when meaningful.
++   On touch the eye stays visible and the lock shows only when locked. */
++.rowAffordance { opacity: 0; transition: opacity 120ms ease; }
++.row:hover .rowAffordance, .row:focus-within .rowAffordance,
++.rowAffordance[aria-pressed="true"] { opacity: 1; }
++@media (pointer: coarse) {
++  .rowAffordance[data-row-affordance="visibility"] { opacity: 1; }
++  .rowAffordance[data-row-affordance="lock"][aria-pressed="true"] { opacity: 1; }
++}
++
++.rowMenu {
++  display: flex;
++  flex-direction: column;
++  gap: 2px;
++  margin: 2px 8px 8px;
++  padding: 4px;
++  border: 1px solid var(--border);
++  border-radius: 8px;
++  background: var(--bg-elevated);
++  box-shadow: 0 8px 24px color-mix(in srgb, black 24%, transparent);
++  z-index: 10;
++}
++.menuItem {
++  min-height: 44px;
++  padding: 6px 10px;
++  border: none;
++  border-radius: 6px;
++  background: transparent;
++  color: var(--text);
++  font-size: 14px;
++  text-align: left;
++  cursor: pointer;
++}
++.menuItem:hover:not(:disabled) { background: var(--bg-hover); }
++.menuItem:disabled { opacity: 0.5; cursor: default; }
 +
 +.settingsWrap { display: inline-flex; }
 +.settingsPopover {
@@ -21582,23 +21649,20 @@ index 3e120bf3..10507743 100644
 +}
 +.settingsOption { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; color: var(--text); }
 diff --git a/packages/app/src/ui/objects-panel/ObjectsPanel.tsx b/packages/app/src/ui/objects-panel/ObjectsPanel.tsx
-index 0118d46c..5a8137b6 100644
+index 0118d46c..f54e53e0 100644
 --- a/packages/app/src/ui/objects-panel/ObjectsPanel.tsx
 +++ b/packages/app/src/ui/objects-panel/ObjectsPanel.tsx
-@@ -1,12 +1,18 @@
+@@ -1,12 +1,15 @@
  import {
 +  RiAddLine,
 +  RiArrowDownLine,
    RiArrowDownSLine,
-+  RiArrowUpLine,
    RiArrowRightSLine,
    RiBringForward,
 -  RiBringToFront,
-+  RiDeleteBinLine,
    RiEyeLine,
 +  RiLockLine,
 +  RiLockUnlockLine,
-+  RiEditLine,
    RiEyeOffLine,
    RiSendBackward,
 -  RiSendToBack
@@ -21606,7 +21670,7 @@ index 0118d46c..5a8137b6 100644
  } from "@remixicon/react";
  import {
    useEffect,
-@@ -19,13 +25,12 @@ import {
+@@ -19,13 +22,12 @@ import {
    type MouseEvent as ReactMouseEvent
  } from "react";
  import { getSharedEditAnalysisView } from "../../edit-analysis-manager";
@@ -21622,7 +21686,7 @@ index 0118d46c..5a8137b6 100644
  } from "../editor-commands";
  import { RenderedTooltip } from "../RenderedTooltip";
  import { buildObjectsPanelModel, type ObjectsPanelNode } from "./model";
-@@ -44,7 +49,7 @@ type FlatRow = {
+@@ -44,7 +46,7 @@ type FlatRow = {
  };
  
  type ObjectsAction = {
@@ -21631,7 +21695,7 @@ index 0118d46c..5a8137b6 100644
    label: string;
    enabled: boolean;
    reason?: string | null;
-@@ -59,6 +64,8 @@ export function ObjectsPanel() {
+@@ -59,6 +61,8 @@ export function ObjectsPanel() {
    const sourceRevision = useEditorStore((s) => s.sourceRevision);
    const source = useEditorStore((s) => s.source);
    const snapshot = useEditorStore((s) => s.snapshot);
@@ -21640,7 +21704,7 @@ index 0118d46c..5a8137b6 100644
    const selectedIds = useEditorStore((s) => s.selectedElementIds);
    const dispatch = useEditorStore((s) => s.dispatch);
  
-@@ -77,13 +84,34 @@ export function ObjectsPanel() {
+@@ -77,13 +81,58 @@ export function ObjectsPanel() {
      [analysisView, selectedIds, snapshot.scene]
    );
  
@@ -21654,9 +21718,13 @@ index 0118d46c..5a8137b6 100644
    const [draggedIds, setDraggedIds] = useState<string[]>([]);
    const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
    const [selectionAnchorId, setSelectionAnchorId] = useState<string | null>(null);
-+  const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
 +  const [layersOnly, setLayersOnly] = useState(false);
 +  const [settingsOpen, setSettingsOpen] = useState(false);
++  const [menuNodeId, setMenuNodeId] = useState<string | null>(null);
++  const [menuSelectionIds, setMenuSelectionIds] = useState<string[]>([]);
++  const menuRef = useRef<HTMLDivElement | null>(null);
++  const pendingSelectionRef = useRef<{ ids: string[]; at: number } | null>(null);
++  const pointerTypeRef = useRef<string>("mouse");
    const inputRef = useRef<HTMLInputElement | null>(null);
 +  const settingsRef = useRef<HTMLDivElement | null>(null);
 +
@@ -21672,10 +21740,30 @@ index 0118d46c..5a8137b6 100644
 +    window.addEventListener("pointerdown", closeOutside, true);
 +    return () => window.removeEventListener("pointerdown", closeOutside, true);
 +  }, [settingsOpen]);
++
++  useEffect(() => {
++    if (!menuNodeId) {
++      return;
++    }
++    const closeOutside = (event: PointerEvent) => {
++      if (!menuRef.current?.contains(event.target as Node)) {
++        setMenuNodeId(null);
++      }
++    };
++    const closeKey = (event: KeyboardEvent) => {
++      if (event.key === "Escape") setMenuNodeId(null);
++    };
++    window.addEventListener("pointerdown", closeOutside, true);
++    window.addEventListener("keydown", closeKey);
++    return () => {
++      window.removeEventListener("pointerdown", closeOutside, true);
++      window.removeEventListener("keydown", closeKey);
++    };
++  }, [menuNodeId]);
  
    useEffect(() => {
      if (editingId) {
-@@ -98,7 +126,12 @@ export function ObjectsPanel() {
+@@ -98,7 +147,12 @@ export function ObjectsPanel() {
      }
    }, [selectedIds]);
  
@@ -21689,7 +21777,7 @@ index 0118d46c..5a8137b6 100644
    const visibleIds = useMemo(() => rows.map(({ node }) => node.id), [rows]);
    const siblingOrder = useMemo(() => buildSiblingOrder(model.byId), [model.byId]);
    const commandContext = useMemo<Parameters<typeof actionAvailability>[0]>(
-@@ -131,42 +164,12 @@ export function ObjectsPanel() {
+@@ -131,42 +185,12 @@ export function ObjectsPanel() {
      ]
    );
    const availability = useMemo(() => actionAvailability(commandContext), [commandContext]);
@@ -21735,7 +21823,7 @@ index 0118d46c..5a8137b6 100644
        enabled: availability["reorder-sendBackward"].enabled,
        reason: availability["reorder-sendBackward"].reason,
        icon: () => <RiSendBackward size={15} />,
-@@ -176,23 +179,13 @@ export function ObjectsPanel() {
+@@ -176,23 +200,13 @@ export function ObjectsPanel() {
      },
      {
        id: "bringForward",
@@ -21760,9 +21848,15 @@ index 0118d46c..5a8137b6 100644
      }
    ], [availability, commandContext]);
  
-@@ -222,19 +215,18 @@ export function ObjectsPanel() {
+@@ -221,20 +235,24 @@ export function ObjectsPanel() {
+     setEditingId(null);
    };
  
++  const openMenu = (node: ObjectsPanelNode, actionSelectionIds: readonly string[]) => {
++    setMenuSelectionIds([...actionSelectionIds]);
++    setMenuNodeId(node.id);
++  };
++
    const toggleVisibility = (node: ObjectsPanelNode) => {
 -    if (!node.canToggleVisibility) {
 -      return;
@@ -21792,7 +21886,7 @@ index 0118d46c..5a8137b6 100644
    };
  
    const handleDrop = (targetNode: ObjectsPanelNode, placement: DropPlacement) => {
-@@ -258,11 +250,45 @@ export function ObjectsPanel() {
+@@ -258,11 +276,45 @@ export function ObjectsPanel() {
      }
    };
  
@@ -21840,7 +21934,7 @@ index 0118d46c..5a8137b6 100644
            <div className={css.empty}>No scene objects in the current figure.</div>
          </SidePanel.Content>
        </SidePanel>
-@@ -271,16 +297,8 @@ export function ObjectsPanel() {
+@@ -271,16 +323,8 @@ export function ObjectsPanel() {
  
    return (
      <SidePanel className={css.panel} data-testid="objects-panel">
@@ -21858,7 +21952,7 @@ index 0118d46c..5a8137b6 100644
          <div className={css.tree}>
            {rows.map(({ node, depth }) => {
              const isEditing = editingId === node.id;
-@@ -294,6 +312,10 @@ export function ObjectsPanel() {
+@@ -294,7 +338,20 @@ export function ObjectsPanel() {
                <div
                  key={node.id}
                  className={rowClasses}
@@ -21867,13 +21961,47 @@ index 0118d46c..5a8137b6 100644
 +                data-objects-row={node.isLayer ? "layer" : "object"}
 +                data-layer-name={node.isLayer ? node.title : undefined}
                  draggable={node.canDragReorder}
++                onPointerDown={(event) => {
++                  pointerTypeRef.current = event.pointerType;
++                }}
++                onContextMenu={(event) => {
++                  event.preventDefault();
++                  event.stopPropagation();
++                  pendingSelectionRef.current = null;
++                  openMenu(node, [...selectedIds]);
++                }}
                  onClick={(event) => {
                    if (event.shiftKey) {
-@@ -342,21 +364,19 @@ export function ObjectsPanel() {
+                     const anchorId = resolveRangeAnchor(selectionAnchorId, visibleIds, selectedIds);
+@@ -306,6 +363,21 @@ export function ObjectsPanel() {
+                       return;
+                     }
+                   }
++                  const pointerType = pointerTypeRef.current;
++                  if (pointerType !== "mouse" && node.selected) {
++                    // Pen/finger: the first tap selects an unselected row, the next opens its menu.
++                    // Move selection here still acts on the selection held before that first tap.
++                    const pending = pendingSelectionRef.current;
++                    const actionSelectionIds =
++                      pending && Date.now() - pending.at < 2_000 ? pending.ids : [...selectedIds];
++                    pendingSelectionRef.current = null;
++                    openMenu(node, actionSelectionIds);
++                    return;
++                  }
++                  pendingSelectionRef.current =
++                    pointerType !== "mouse" && !node.selected
++                      ? { ids: [...selectedIds], at: Date.now() }
++                      : null;
+                   dispatch({
+                     type: "SELECT",
+                     id: node.id,
+@@ -341,22 +413,20 @@ export function ObjectsPanel() {
+                 }}
                  onDrop={(event) => {
                    event.preventDefault();
-                   const placement = dropTarget?.id === node.id ? dropTarget.placement : resolvePlacement(event);
+-                  const placement = dropTarget?.id === node.id ? dropTarget.placement : resolvePlacement(event);
 -                  handleDrop(node, placement);
++                  const placement = resolvePlacement(event);
 +                  // The list runs front first: above a row is later in the source.
 +                  handleDrop(node, placement === "before" ? "after" : "before");
                    setDraggedIds([]);
@@ -21895,7 +22023,7 @@ index 0118d46c..5a8137b6 100644
                          setCollapsedIds((current) => {
                            const next = new Set(current);
                            if (next.has(node.id)) {
-@@ -369,30 +389,15 @@ export function ObjectsPanel() {
+@@ -369,30 +439,15 @@ export function ObjectsPanel() {
                        }}
                        aria-label={collapsedIds.has(node.id) ? `Expand ${node.title}` : `Collapse ${node.title}`}
                      >
@@ -21930,7 +22058,15 @@ index 0118d46c..5a8137b6 100644
                        className={css.titleInput}
                        value={editingValue}
                        onChange={(event) => { setEditingValue(event.target.value); }}
-@@ -415,11 +420,51 @@ export function ObjectsPanel() {
+@@ -410,20 +465,70 @@ export function ObjectsPanel() {
+                     <button
+                       type="button"
+                       className={[css.title, css.titleButton].join(" ")}
++                      aria-label={node.isLayer ? `${node.title} layer` : node.title}
+                       onDoubleClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
+                         event.stopPropagation();
++                        // Desktop double-click renames; pen and finger open the row menu instead.
++                        if (pointerTypeRef.current !== "mouse") return;
                          startRename(node);
                        }}
                      >
@@ -21940,50 +22076,61 @@ index 0118d46c..5a8137b6 100644
                      </button>
                    )}
                  </div>
-+                <div className={css.objectActions}>
++                <div className={css.trailingActions}>
 +                <RenderedTooltip content={hiddenIds.has(node.id) && !ownHiddenIds.has(node.id) ? "Show the parent layer to show this object" : hiddenIds.has(node.id) ? `Show ${node.title}` : `Hide ${node.title}`}>
 +                  <button
 +                    type="button"
-+                    className={css.iconButton}
++                    className={[css.iconButton, css.rowAffordance].join(" ")}
++                    data-row-affordance="visibility"
 +                    onPointerDown={(event) => {
 +                      event.preventDefault();
 +                      event.stopPropagation();
 +                      toggleVisibility(node);
 +                    }}
 +                    disabled={lockedIds.has(node.id) || (hiddenIds.has(node.id) && !ownHiddenIds.has(node.id))}
++                    aria-pressed={hiddenIds.has(node.id)}
 +                    aria-label={`${hiddenIds.has(node.id) && !ownHiddenIds.has(node.id) ? "Hidden by parent layer:" : hiddenIds.has(node.id) ? "Show" : "Hide"} ${node.title}`}
 +                  >
 +                    {hiddenIds.has(node.id) ? <RiEyeOffLine size={16} /> : <RiEyeLine size={16} />}
 +                  </button>
 +                </RenderedTooltip>
-+                <button type="button" className={css.iconButton} aria-label={`${lockedIds.has(node.id) && !ownLockedIds.has(node.id) ? "Locked by parent layer:" : lockedIds.has(node.id) ? "Unlock" : "Lock"} ${node.title}`}
-+                  title={lockedIds.has(node.id) && !ownLockedIds.has(node.id) ? "Unlock the parent layer to edit this object" : undefined}
-+                  disabled={lockedIds.has(node.id) && !ownLockedIds.has(node.id)}
-+                  aria-pressed={lockedIds.has(node.id)} onClick={(event) => { event.stopPropagation();
-+                    dispatch({ type: "SET_STATEMENT_MARK", mark: "locked", id: node.id, on: !lockedIds.has(node.id) });
-+                  }}>{lockedIds.has(node.id) ? <RiLockLine size={18} /> : <RiLockUnlockLine size={18} />}</button>
-+                <button type="button" className={css.iconButton} aria-label={`Rename ${node.title}`} disabled={!node.canRename || lockedIds.has(node.id)} onClick={(event) => {
-+                  event.stopPropagation(); startRename(node);
-+                }}><RiEditLine size={18} /></button>
++                <RenderedTooltip content={lockedIds.has(node.id) && !ownLockedIds.has(node.id) ? "Unlock the parent layer to edit this object" : lockedIds.has(node.id) ? `Unlock ${node.title}` : `Lock ${node.title}`}>
++                  <button type="button" className={[css.iconButton, css.rowAffordance].join(" ")} data-row-affordance="lock" aria-label={`${lockedIds.has(node.id) && !ownLockedIds.has(node.id) ? "Locked by parent layer:" : lockedIds.has(node.id) ? "Unlock" : "Lock"} ${node.title}`}
++                    title={lockedIds.has(node.id) && !ownLockedIds.has(node.id) ? "Unlock the parent layer to edit this object" : undefined}
++                    disabled={lockedIds.has(node.id) && !ownLockedIds.has(node.id)}
++                    aria-pressed={lockedIds.has(node.id)} onClick={(event) => { event.stopPropagation();
++                      dispatch({ type: "SET_STATEMENT_MARK", mark: "locked", id: node.id, on: !lockedIds.has(node.id) });
++                    }}>{lockedIds.has(node.id) ? <RiLockLine size={18} /> : <RiLockUnlockLine size={18} />}</button>
++                </RenderedTooltip>
 +                </div>
-+                {node.isLayer ? <div className={css.layerActions}>
-+                  <button type="button" className={css.iconButton} aria-label={`Raise ${node.title}`} disabled={node.index === (siblingOrder.get(node.parentKey)?.length ?? 1) - 1}
-+                    onClick={(event) => { event.stopPropagation(); applyAction({ kind: "reorderElements", elementIds: [node.id], direction: "bringForward" }); }}><RiArrowUpLine size={18} /></button>
-+                  <button type="button" className={css.iconButton} aria-label={`Lower ${node.title}`} disabled={node.index === 0}
-+                    onClick={(event) => { event.stopPropagation(); applyAction({ kind: "reorderElements", elementIds: [node.id], direction: "sendBackward" }); }}><RiArrowDownLine size={18} /></button>
-+                  <button type="button" className={css.textButton} aria-label={`Move selection to ${node.title}`} disabled={selectedIds.size === 0 || lockedIds.has(node.id)}
-+                    onClick={(event) => { event.stopPropagation(); applyAction({ kind: "moveIntoScope", elementIds: [...selectedIds], scopeId: node.id }); }}>Move here</button>
-+                  {confirmingDeleteId === node.id
-+                    ? <><button type="button" className={css.textButton} aria-label={`Delete ${node.title} and its objects`}
-+                        onClick={(event) => { event.stopPropagation(); setConfirmingDeleteId(null); applyAction({ kind: "deleteElements", elementIds: [node.id] }); }}>Delete with objects</button>
-+                      <button type="button" className={css.textButton} onClick={(event) => { event.stopPropagation(); setConfirmingDeleteId(null); }}>Keep</button></>
-+                    : <button type="button" className={css.iconButton} aria-label={`Delete ${node.title}`} disabled={lockedIds.has(node.id)}
-+                        onClick={(event) => { event.stopPropagation(); setConfirmingDeleteId(node.id); }}><RiDeleteBinLine size={18} /></button>}
-+                </div> : null}
                </div>
              );
            })}
-@@ -449,32 +494,14 @@ function renderActionButton(action: ObjectsAction) {
+         </div>
++        {menuNodeId ? (() => {
++          const node = model.byId.get(menuNodeId);
++          if (!node) return null;
++          const isLocked = lockedIds.has(node.id);
++          const isOwnLock = ownLockedIds.has(node.id);
++          const lockDisabled = isLocked && !isOwnLock;
++          const menuItem = (label: string, onClick: () => void, disabled = false) => (
++            <button type="button" role="menuitem" className={css.menuItem} disabled={disabled} onClick={(e) => { e.stopPropagation(); onClick(); setMenuNodeId(null); }}>{label}</button>
++          );
++          return (
++            <div ref={menuRef} className={css.rowMenu} role="menu" aria-label={`Actions for ${node.title}`}>
++              {menuItem("Rename", () => startRename(node), !node.canRename || isLocked)}
++              {menuItem(isLocked ? "Unlock" : "Lock", () => dispatch({ type: "SET_STATEMENT_MARK", mark: "locked", id: node.id, on: !isLocked }), lockDisabled)}
++              {menuItem("Raise", () => applyAction({ kind: "reorderElements", elementIds: [node.id], direction: "bringForward" }), node.index === (siblingOrder.get(node.parentKey)?.length ?? 1) - 1)}
++              {menuItem("Lower", () => applyAction({ kind: "reorderElements", elementIds: [node.id], direction: "sendBackward" }), node.index === 0)}
++              {menuItem("Move selection here", () => applyAction({ kind: "moveIntoScope", elementIds: [...menuSelectionIds], scopeId: node.id }), !node.isLayer || menuSelectionIds.length === 0 || isLocked)}
++              {menuItem("Delete", () => applyAction({ kind: "deleteElements", elementIds: [node.id] }), !node.isLayer || isLocked)}
++            </div>
++          );
++        })() : null}
+       </SidePanel.Content>
+     </SidePanel>
+   );
+@@ -449,32 +554,14 @@ function renderActionButton(action: ObjectsAction) {
    );
  }
  
@@ -22018,6 +22165,18 @@ index 0118d46c..5a8137b6 100644
      rows.push({ node, depth });
      if (!collapsedIds.has(node.id)) {
        rows.push(...flattenNodes(node.children, collapsedIds, depth + 1));
+@@ -625,8 +712,10 @@ function resolveMovePlan(
+   if (delta === 0) {
+     return null;
+   }
++  // Rows are listed front first: a move toward the bottom of the list sends the
++  // statement backward in the source, and a move toward the top brings it forward.
+   return {
+-    direction: delta > 0 ? "bringForward" : "sendBackward",
++    direction: delta > 0 ? "sendBackward" : "bringForward",
+     steps: Math.abs(delta)
+   };
+ }
 diff --git a/packages/app/src/ui/objects-panel/model.ts b/packages/app/src/ui/objects-panel/model.ts
 index da0f8756..06299d37 100644
 --- a/packages/app/src/ui/objects-panel/model.ts
