@@ -6182,10 +6182,13 @@ describe("standalone workbench host boundary", function () {
       const source = () => page.locator(".cm-content");
       const edited = String.raw`\begin{tikzpicture}\draw (0,0) -- (1,1);\end{tikzpicture}`;
       const shortcut = async (key: string, shiftKey = false) => {
-        // The headless browser reserves Ctrl+O/N/S; dispatch the keydown the shell handles.
-        await page.evaluate(({ key, shiftKey }) => {
-          window.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: true, shiftKey, bubbles: true, cancelable: true }));
-        }, { key, shiftKey });
+        // The editor frame owns the focus after load; shell keys reach the window from the page itself.
+        await page.evaluate(() => {
+          const active = document.activeElement;
+          if (active instanceof HTMLElement) active.blur();
+          document.body.focus();
+        });
+        await page.keyboard.press(shiftKey ? `Control+Shift+${key}` : `Control+${key}`);
       };
       const showCode = async () => {
         const button = page.getByRole("button", { name: "Code: left sidebar", exact: true });
