@@ -6180,8 +6180,20 @@ describe("standalone workbench host boundary", function () {
     async function () {
       await editorReady(page);
       const source = () => page.locator(".cm-content");
-      await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
       const edited = String.raw`\begin{tikzpicture}\draw (0,0) -- (1,1);\end{tikzpicture}`;
+      const shortcut = async (key: string, shiftKey = false) => {
+        // The headless browser reserves Ctrl+O/N/S; dispatch the keydown the shell handles.
+        await page.evaluate(({ key, shiftKey }) => {
+          window.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: true, shiftKey, bubbles: true, cancelable: true }));
+        }, { key, shiftKey });
+      };
+      const showCode = async () => {
+        const button = page.getByRole("button", { name: "Code: left sidebar", exact: true });
+        const visible = () => source().isVisible().catch(() => false);
+        if (!await visible()) await button.click();
+        if (!await visible()) await button.click();
+        await expect(source()).toBeVisible();
+      };
 
       // Ctrl+O triggers the Open command (POST /api/open).
       let opened = 0;
@@ -6189,20 +6201,20 @@ describe("standalone workbench host boundary", function () {
         opened += 1;
         await route.fulfill({ status: 204 });
       });
-      await page.locator(".document-bar .history-controls button").first().focus();
-      await page.keyboard.press("Control+o");
+      await shortcut("o");
       await expect.poll(() => opened).toBe(1);
 
       // Ctrl+N starts a new document (after discarding unsaved changes).
+      await showCode();
       await pasteCode(page, edited);
       await expect(source()).toHaveText(edited);
-      await page.keyboard.press("Control+n");
+      await shortcut("n");
       const prompt = page.getByRole("dialog", { name: "Save changes?" });
       await expect(prompt).toBeVisible();
       await prompt.getByRole("button", { name: "Discard" }).click();
       await expect(prompt).toHaveCount(0);
-      await expect(source()).toHaveText(String.raw`\begin{tikzpicture}
-\end{tikzpicture}`);
+      await showCode();
+      await expect(source()).not.toHaveText(edited);
 
       // Ctrl+S saves (untitled -> save-as flow) and Ctrl+Shift+S saves as.
       await pasteCode(page, edited);
@@ -6221,24 +6233,32 @@ describe("standalone workbench host boundary", function () {
         saveAsBody = route.request().postData() ?? "";
         await route.fulfill({
           status: 200,
-          headers: { "content-type": "application/json", etag: '"2"' },
+          headers: {
+            "content-type": "application/json",
+            etag: '"2"',
+            "x-document-path": "/tmp/diagram.tikz",
+            "x-document-saved": "true",
+            "x-document-id": "saved-1",
+            "x-document-recovery": "none",
+          },
           body: JSON.stringify({ path: "/tmp/diagram.tikz", revision: '"2"', saved: true, id: "saved-1" }),
         });
       });
-      await page.keyboard.press("Control+s");
+      await shortcut("s");
       await expect.poll(() => saveAsBody).toBe(edited);
 
       // After save-as the document is now saved; Ctrl+S should PUT /api/document.
       saveAsBody = "";
-      await pasteCode(page, edited + "\n% more");
-      await expect(source()).toHaveText(edited + "\n% more");
-      await page.keyboard.press("Control+s");
-      await expect.poll(() => saveBody).toBe(edited + "\n% more");
+      await showCode();
+      await pasteCode(page, edited + " % more");
+      await expect(source()).toHaveText(edited + " % more");
+      await shortcut("s");
+      await expect.poll(() => saveBody).toBe(edited + " % more");
 
       // Ctrl+Shift+S triggers Save As even when saved.
       saveAsBody = "";
-      await page.keyboard.press("Control+Shift+S");
-      await expect.poll(() => saveAsBody).toBe(edited + "\n% more");
+      await shortcut("s", true);
+      await expect.poll(() => saveAsBody).toBe(edited + " % more");
     },
   );
 

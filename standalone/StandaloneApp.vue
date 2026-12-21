@@ -92,7 +92,7 @@
             @panel="canvasPanel = $event" @status="onEditorStatus(view, $event)"
             @undo-request="undoDocument" @redo-request="redoDocument" @popover-opened="closeShellMenus"
             @construction="constructing = view === 'editor' && $event"
-            @host-popover-dismissed="closeShellMenus"
+            @host-popover-dismissed="closeShellMenus(true)"
             @settings-request="openSettings" />
         </div>
         <div v-if="bothOpen" class="pane-divider" role="separator" aria-label="Resize sidebars"
