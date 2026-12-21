@@ -5903,6 +5903,7 @@ describe("standalone workbench host boundary", function () {
           ["share", ["Copy TikZ", "PDF…", "SVG…", "PNG…"]],
           ["more", ["Settings…"]],
         ] as const;
+        const separators = { title: 2, share: 1, more: 0 } as const;
         await expect(barMenu("title").button, "The title is not the file name").toHaveText("Unsaved Document");
         await expect(barMenu("share").button).toHaveAccessibleName("Share and Export");
         await expect(barMenu("more").button).toHaveAccessibleName("More");
@@ -5912,6 +5913,7 @@ describe("standalone workbench host boundary", function () {
           await expect(menu.list, `A tap on the button of ${key} did not open its list`).toBeVisible();
           await expect(menu.button).toHaveAttribute("aria-expanded", "true");
           assert.deepEqual(await names(menu.list), [...commands], `The commands of ${key}`);
+          await expect(menu.list.locator(".menu-separator"), `The separators of ${key}`).toHaveCount(separators[key]);
           const button = (await menu.button.boundingBox())!;
           const list = (await menu.list.boundingBox())!;
           assert.ok(
@@ -5935,6 +5937,13 @@ describe("standalone workbench host boundary", function () {
           await expect(menu.list, `A second tap on the button of ${key} did not close its list`).toHaveCount(0);
           await expect(menu.button).toHaveAttribute("aria-expanded", "false");
         }
+        await input.touch([await stableCenter(barMenu("title").button)]);
+        await expect(barMenu("title").list).toBeVisible();
+        await input.touch([await stableCenter(barMenu("share").button)]);
+        await expect(barMenu("share").list).toBeVisible();
+        await expect(barMenu("title").list, "The title menu stayed open beside Share and Export").toHaveCount(0);
+        await input.touch([await stableCenter(barMenu("share").button)]);
+        await expect(barMenu("share").list).toHaveCount(0);
         await input.touch([await stableCenter(barMenu("title").button)]);
         await input.touch([await stableCenter(barMenu("more").button)]);
         await expect(barMenu("more").list).toBeVisible();
@@ -6172,6 +6181,97 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
+  story(
+    {},
+    "each title-menu shortcut runs its command",
+    async function () {
+      await editorReady(page);
+      const source = () => page.locator(".cm-content");
+      const edited = String.raw`\begin{tikzpicture}\draw (0,0) -- (1,1);\end{tikzpicture}`;
+      const shortcut = async (key: string, shiftKey = false) => {
+        // The editor frame owns the focus after load; shell keys reach the window from the page itself.
+        await page.evaluate(() => {
+          const active = document.activeElement;
+          if (active instanceof HTMLElement) active.blur();
+          document.body.focus();
+        });
+        await page.keyboard.press(shiftKey ? `Control+Shift+${key}` : `Control+${key}`);
+      };
+      const showCode = async () => {
+        const button = page.getByRole("button", { name: "Code: left sidebar", exact: true });
+        const visible = () => source().isVisible().catch(() => false);
+        if (!await visible()) await button.click();
+        if (!await visible()) await button.click();
+        await expect(source()).toBeVisible();
+      };
+
+      // Ctrl+O triggers the Open command (POST /api/open).
+      let opened = 0;
+      await page.route("**/api/open", async (route) => {
+        opened += 1;
+        await route.fulfill({ status: 204 });
+      });
+      await shortcut("o");
+      await expect.poll(() => opened).toBe(1);
+
+      // Ctrl+N starts a new document (after discarding unsaved changes).
+      await showCode();
+      await pasteCode(page, edited);
+      await expect(source()).toHaveText(edited);
+      await shortcut("n");
+      const prompt = page.getByRole("dialog", { name: "Save changes?" });
+      await expect(prompt).toBeVisible();
+      await prompt.getByRole("button", { name: "Discard" }).click();
+      await expect(prompt).toHaveCount(0);
+      await showCode();
+      await expect(source()).not.toHaveText(edited);
+
+      // Ctrl+S saves (untitled -> save-as flow) and Ctrl+Shift+S saves as.
+      await pasteCode(page, edited);
+      await expect(source()).toHaveText(edited);
+      let saveBody = "";
+      let saveAsBody = "";
+      await page.route("**/api/document", async (route) => {
+        if (route.request().method() === "PUT") {
+          saveBody = route.request().postData() ?? "";
+          await route.fulfill({ status: 204, headers: { etag: '"2"' } });
+          return;
+        }
+        await route.fallback();
+      });
+      await page.route("**/api/save-as", async (route) => {
+        saveAsBody = route.request().postData() ?? "";
+        await route.fulfill({
+          status: 200,
+          headers: {
+            "content-type": "application/json",
+            etag: '"2"',
+            "x-document-path": "/tmp/diagram.tikz",
+            "x-document-saved": "true",
+            "x-document-id": "saved-1",
+            "x-document-recovery": "none",
+          },
+          body: JSON.stringify({ path: "/tmp/diagram.tikz", revision: '"2"', saved: true, id: "saved-1" }),
+        });
+      });
+      await shortcut("s");
+      await expect.poll(() => saveAsBody).toBe(edited);
+
+      // After save-as the document is now saved; Ctrl+S should PUT /api/document.
+      saveAsBody = "";
+      await showCode();
+      await pasteCode(page, edited + " % more");
+      await expect(source()).toHaveText(edited + " % more");
+      await shortcut("s");
+      await expect.poll(() => saveBody).toBe(edited + " % more");
+
+      // Ctrl+Shift+S triggers Save As even when saved.
+      saveAsBody = "";
+      await shortcut("s", true);
+      await expect.poll(() => saveAsBody).toBe(edited + " % more");
+    },
+  );
+
   for (const tablet of TABLET_VIEWPORTS) {
     story(
       { viewport: tablet },
@@ -6218,6 +6318,11 @@ describe("standalone workbench host boundary", function () {
             await page.keyboard.press("Escape");
             await expect(shellMenu.list, `Escape did not close ${name}`).toHaveCount(0);
           });
+          await expect.poll(() => page.evaluate((menuKey) => {
+            const active = document.activeElement;
+            const button = document.querySelector(`.document-bar [data-menu="${menuKey}"] > button`);
+            return active === button;
+          }, key), `Escape did not return focus to the ${name} button`).toBe(true);
         }
         const from = at(8, 9);
         await input.penStroke(Array.from({ length: 8 }, (_, i) => ({ x: from.x + i * 12, y: from.y })));
