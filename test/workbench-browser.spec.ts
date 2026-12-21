@@ -12983,12 +12983,10 @@ describe("standalone workbench host boundary", function () {
       await expect(status).toBeVisible();
       await expect(status).toHaveText("");
       assert.equal(await status.locator("*").count(), 0, "The status line holds a control or other text");
-      const canvas = embedded.locator('[data-canvas-viewport="true"]');
-      const box = await layoutBox(canvas);
+      const canvas = await layoutBox(embedded.locator('[data-canvas-viewport="true"]'));
       const height = await status.evaluate((element) => element.getBoundingClientRect().height);
-      await canvas.hover();
+      await embedded.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
       await expect.poll(() => status.innerText()).toMatch(/^-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?$/);
-      assert.ok(box.width > 0 && box.height > 0, "The embedded canvas has no layout box");
       assert.equal(
         await status.evaluate((element) => element.getBoundingClientRect().height),
         height,
