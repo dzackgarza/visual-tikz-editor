@@ -8567,6 +8567,9 @@ describe("standalone workbench host boundary", function () {
         // The other acceptance story measures the canvas edge in the Properties-first order;
         // measure it here too so neither open order can hide a panel that covers the canvas.
         const canvasViewport = frame.locator('[data-canvas-viewport="true"]');
+        const overlap = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+          Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
+          Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
         const dockedAtCanvasEdge = async (panel: Locator, title: "Layers" | "Properties") => {
           await expect(async () => {
             const box = await layoutBox(panel);
@@ -8588,6 +8591,11 @@ describe("standalone workbench host boundary", function () {
                 `${title} is not a shallow bottom sheet: ${JSON.stringify({ box, area })}`,
               );
             }
+            assert.equal(
+              overlap(box, await layoutBox(drawingToolbar(frame))),
+              0,
+              `${title} covers the dock: ${JSON.stringify({ box })}`,
+            );
           }).toPass({ timeout: 5_000 });
         };
 
