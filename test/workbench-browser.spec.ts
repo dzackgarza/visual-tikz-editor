@@ -8548,9 +8548,18 @@ describe("standalone workbench host boundary", function () {
       { viewport: tablet },
       `Layers then Properties: one panel at a time; a second tap closes each, in ${tablet.name}`,
       async function () {
+        await author(String.raw`\begin{tikzpicture}
+\draw (0,0) -- (4,2);
+\path[use as bounding box] (-2,-2) rectangle (8,6);
+\end{tikzpicture}`);
         const frame = editorFrame(page);
         const input = await TabletInput.attach(page);
         const tap = async (locator: Locator) => input.touch([await stableCenter(locator)]);
+        await fitDiagram(frame, input);
+        await chooseTool(frame, input, "Select");
+        const line = frame.locator('svg [data-source-id="path:0"]').first();
+        await input.penStroke([await strokePoint(page, line, 0.5)]);
+        await expect.poll(async () => (await editorDebug(page)).selection).toEqual(["path:0"]);
         const layers = frame.getByRole("complementary", { name: "Layers", exact: true });
         const properties = frame.getByRole("complementary", { name: "Properties", exact: true });
         const code = page.locator(".cm-content");
@@ -8596,6 +8605,26 @@ describe("standalone workbench host boundary", function () {
               0,
               `${title} covers the dock: ${JSON.stringify({ box })}`,
             );
+          }).toPass({ timeout: 5_000 });
+          // FR-061: the panel leaves the selected object visible in the narrowed canvas.
+          await expect(async () => {
+            const panelBox = await layoutBox(panel);
+            const lineBox = await layoutBox(line);
+            expect(
+              overlap(panelBox, lineBox),
+              `${title} covers the selected line`,
+            ).toBe(0);
+            if (tablet.name === "landscape") {
+              assert.ok(
+                lineBox.x + lineBox.width <= panelBox.x,
+                `${title} left the selected line under the pane: ${JSON.stringify({ lineBox, panelBox })}`,
+              );
+            } else {
+              assert.ok(
+                lineBox.y + lineBox.height <= panelBox.y,
+                `${title} left the selected line under the sheet: ${JSON.stringify({ lineBox, panelBox })}`,
+              );
+            }
           }).toPass({ timeout: 5_000 });
         };
 
