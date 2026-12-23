@@ -27966,7 +27966,14 @@ diff --git a/test/context-menu.spec.ts b/test/context-menu.spec.ts
 index f2337be3..61043535 100644
 --- a/test/context-menu.spec.ts
 +++ b/test/context-menu.spec.ts
-@@ -46,10 +46,9 @@ describe("canvas context menu definition", () => {
+@@ -41,15 +41,14 @@ describe("canvas context menu definition", () => {
+     const items = CANVAS_CONTEXT_MENU_DEFINITION["canvas-empty"];
+     const commandIds = collectCommandIds(items);
+ 
+-    expect(commandIds).toContain(APP_MENU_COMMAND_IDS.UNDO);
+-    expect(commandIds).toContain(APP_MENU_COMMAND_IDS.REDO);
++    expect(commandIds).not.toContain(APP_MENU_COMMAND_IDS.UNDO);
++    expect(commandIds).not.toContain(APP_MENU_COMMAND_IDS.REDO);
      expect(commandIds).toContain(APP_MENU_COMMAND_IDS.PASTE);
      expect(commandIds).toContain(APP_MENU_COMMAND_IDS.FIT_TO_CONTENT);
      expect(commandIds).toContain(APP_MENU_COMMAND_IDS.TOGGLE_GRID);
