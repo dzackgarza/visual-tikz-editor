@@ -27,7 +27,7 @@ bun install --frozen-lockfile
 just install-desktop
 ```
 
-`just install-desktop` builds the Debian package and copies its contents under `$XDG_DATA_HOME` (default `~/.local/share`): the app in `visual-tikz-editor/`, the menu entry in `applications/`, and the icon in `icons/`. It links `~/.local/bin/visual-tikz-editor`. Run it again after each update.
+`just install-desktop` builds the Debian package and copies its contents under `$XDG_DATA_HOME` (default `~/.local/share`): the app in `visual-tikz-editor/`, the menu entry in `applications/`, and the icon in `icons/`. The menu entry and `~/.local/bin/visual-tikz-editor` run `scripts/desktop/visual-tikz-editor-launch` in the checkout. At each launch it compares a fingerprint of the source with that of the installed build, and rebuilds and installs again when they differ. Its build log is `~/.cache/visual-tikz-editor-launch.log`.
 
 To use the editor in a browser without the desktop package, run `just run` from the checkout.
 

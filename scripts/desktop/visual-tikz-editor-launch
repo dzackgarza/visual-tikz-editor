@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${HOME:?HOME must be set}"
+
+for required_command in bash cut flock git just notify-send sha256sum sort; do
+  if ! command -v "$required_command" >/dev/null 2>&1; then
+    printf 'Required command is unavailable: %s\n' "$required_command" >&2
+    exit 1
+  fi
+done
+
+script_path=$(readlink -f -- "${BASH_SOURCE[0]}")
+repo=$(cd -- "$(dirname -- "$script_path")/../.." && pwd -P)
+data_home=${XDG_DATA_HOME:-$HOME/.local/share}
+app_dir="$data_home/visual-tikz-editor"
+stamp_file="$app_dir/.source-fingerprint"
+log="$HOME/.cache/visual-tikz-editor-launch.log"
+
+fail() {
+  printf '%s\n' "$1" >&2
+  notify-send --app-name='Visual TikZ Editor' 'Visual TikZ Editor did not start' "$1 Log: $log"
+  exit 1
+}
+
+fingerprint() {
+  git -C "$repo" ls-files --cached --others --exclude-standard -z -- . \
+    ':(exclude)test' ':(exclude)docs' ':(exclude)specs' ':(exclude).specify' \
+    ':(exclude).github' ':(exclude)scripts/desktop' ':(exclude)visual-mockup-examples' \
+    ':(exclude)*.md' |
+    LC_ALL=C sort -zu |
+    (cd -- "$repo" && while IFS= read -r -d '' file; do
+      if [[ -f "$file" ]]; then sha256sum --zero -- "$file"; fi
+    done) | sha256sum | cut -d' ' -f1
+}
+
+mkdir -p "$HOME/.cache"
+exec 9>"$HOME/.cache/visual-tikz-editor-launch.lock"
+flock 9
+
+current=$(fingerprint) || fail 'Could not fingerprint the repository source.'
+if [[ ! -x "$app_dir/bin/visual-tikz-editor" || ! -f "$stamp_file" || $(<"$stamp_file") != "$current" ]]; then
+  notify-send --app-name='Visual TikZ Editor' 'Visual TikZ Editor' 'The source changed. Building before launch.'
+  printf '=== %s rebuilding from %s ===\n' "$(date)" "$repo" >"$log"
+  (cd -- "$repo" && just package && bash scripts/install-desktop.sh) >>"$log" 2>&1 </dev/null ||
+    fail 'The build or install failed.'
+  printf '%s\n' "$current" >"$stamp_file"
+fi
+
+exec 9>&-
+exec "$app_dir/bin/visual-tikz-editor" "$@"
