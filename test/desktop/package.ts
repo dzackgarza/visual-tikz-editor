@@ -1,21 +1,3 @@
-/**
- * Starts the built desktop package (the Tauri shell on WebKitGTK) and drives its window by
- * W3C WebDriver (https://www.w3.org/TR/webdriver2/). WebKitWebDriver takes the protocol
- * directly, and the package accepts automation when TAURI_WEBVIEW_AUTOMATION is true; Tauri's
- * guide starts the same driver through tauri-driver (https://v2.tauri.app/develop/tests/webdriver/).
- *
- * The application gets its own XDG directories and an Xvfb display, so a story reads and
- * writes no file of the person who runs it.
- *
- * WebKitWebDriver 2.54 delivers mouse pointer actions in full. A pen sequence stops after a
- * pointerdown on which the page calls preventDefault, a touch contact arrives as a mouse, and
- * wheel actions do not reach the page. The stories here therefore use mouse
- * contacts, and make wheel events in the page.
- *
- * The driver has no touchpad and Xvfb has none either. `touchpad.c` is loaded into the application
- * and gives its WebKitWebView the events that GDK makes for a pinch on a touchpad; `pinch` writes
- * the pinch for it.
- */
 
 import { strict as assert } from "node:assert";
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
@@ -30,24 +12,19 @@ import { version } from "../../package.json";
 const BINARY = resolve(
   `src-tauri/target/release/bundle/deb/Visual TikZ Editor_${version}_amd64/data/usr/bin/visual-tikz-editor`,
 );
-/** The key of an element reference in a WebDriver response (https://www.w3.org/TR/webdriver2/#elements). */
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
 const elementSchema = z.object({ [ELEMENT]: z.string() });
 type ElementReference = z.infer<typeof elementSchema>;
 type Json = z.infer<ReturnType<typeof z.json>>;
 
-/** WebDriver's key codes (https://www.w3.org/TR/webdriver2/#keyboard-actions). */
 export const KEY = { control: "\uE009", delete: "\uE017", escape: "\uE00C" } as const;
 
-/** An offset, in CSS pixels, from the centre of the canvas. */
 export type Offset = { x: number; y: number };
 const pointSchema = z.object({ x: z.number(), y: z.number() });
 
-/** The line that `touchpad.c` writes to the application's stderr, and so to the launch log, when a pinch has ended. */
 const PINCH_ENDED = /^touchpad: a pinch of \d+ updates ended$/gm;
 
 let touchpadLibrary: string | undefined;
-/** Builds `touchpad.c` against the GTK of this machine, once for a run. */
 function buildTouchpad(): string {
   if (touchpadLibrary !== undefined) {
     return touchpadLibrary;
@@ -63,23 +40,16 @@ function buildTouchpad(): string {
 
 export class DesktopApp {
   private constructor(
-    /** The directory of the application's state: recovery draft, view state, and launch logs. */
-    readonly stateDirectory: string,
-    /** The process of the desktop shell. */
-    readonly pid: number,
+        readonly stateDirectory: string,
+        readonly pid: number,
     private readonly driver: ChildProcess,
     private readonly origin: string,
     private readonly session: string,
     private readonly end: () => void,
-    /** The file in which `pinch` writes a pinch for `touchpad.c`. */
-    private readonly touchpadFile: string,
+        private readonly touchpadFile: string,
   ) {}
 
-  /**
-   * Starts the package on fresh XDG directories. `seedState` is copied to the state directory first,
-   * and `args` is the application's command line.
-   */
-  static async start({ seedState, args = [] }: { seedState?: string; args?: string[] } = {}): Promise<DesktopApp> {
+    static async start({ seedState, args = [], env = process.env }: { seedState?: string; args?: string[]; env?: NodeJS.ProcessEnv } = {}): Promise<DesktopApp> {
     assert.ok(existsSync(BINARY), `Build the desktop package first (just package): ${BINARY}`);
     const home = await mkdtemp(join(tmpdir(), "desktop-package-"));
     const stateDirectory = join(home, "state", "visual-tikz-editor");
@@ -91,10 +61,9 @@ export class DesktopApp {
     const displayNumber = await new Promise<string>((resolve) => {
       display.stdout!.once("data", (text) => resolve(String(text).trim()));
     });
-    const { WAYLAND_DISPLAY: _wayland, ...inherited } = process.env;
+    const { WAYLAND_DISPLAY: _wayland, ...inherited } = env;
     const touchpadFile = join(home, "touchpad");
     const port = 4455 + Math.floor(Math.random() * 400);
-    // The driver leads a process group of its own, so `stop` ends it with the application and the file host.
     const driver = spawn("WebKitWebDriver", [`--port=${port}`, "--host=127.0.0.1"], {
       env: {
         ...inherited,
@@ -116,7 +85,6 @@ export class DesktopApp {
       process.kill(-driver.pid!, "SIGTERM");
       display.kill();
     };
-    // A run that ends early leaves no driver, application, or display.
     process.once("exit", end);
     const origin = `http://127.0.0.1:${port}`;
     let started = false;
@@ -124,7 +92,6 @@ export class DesktopApp {
       await expect(async () => {
         await call(origin, "GET", "/status");
       }, "WebKitWebDriver did not start").toPass({ timeout: 10_000 });
-      // The driver makes the session when the application has a window; with no window, this command gets no answer.
       const created = z
         .object({ sessionId: z.string(), capabilities: z.object({ "webkit:processID": z.number() }) })
         .parse(
@@ -145,7 +112,6 @@ export class DesktopApp {
       started = true;
       return app;
     } finally {
-      // A start that fails leaves none of them either.
       if (!started) {
         process.off("exit", end);
         end();
@@ -157,18 +123,15 @@ export class DesktopApp {
     return call(this.origin, method, `${this.session}${path}`, body);
   }
 
-  /** Runs `source` as the body of a function in the current frame and reads its result as `schema`. */
-  async script<T>(schema: z.ZodType<T>, source: string, args: Json[] = []): Promise<T> {
+    async script<T>(schema: z.ZodType<T>, source: string, args: Json[] = []): Promise<T> {
     return schema.parse(await this.command("POST", "/execute/sync", { script: source, args }));
   }
 
-  /** Makes the window's own page the target of `script`. */
-  async enterWindow(): Promise<void> {
+    async enterWindow(): Promise<void> {
     await this.command("POST", "/frame", { id: null });
   }
 
-  /** Makes the canvas editor's frame the target of `script`. */
-  async enterEditor(): Promise<void> {
+    async enterEditor(): Promise<void> {
     await this.enterWindow();
     await this.command("POST", "/frame", { id: await this.element('iframe[title="TikZ visual editor"]') });
   }
@@ -177,8 +140,7 @@ export class DesktopApp {
     return elementSchema.parse(await this.command("POST", "/element", { using: "css selector", value: selector }));
   }
 
-  /** A press and a release of the mouse on the visible control of the current frame that has this accessible name. */
-  async press(name: string): Promise<void> {
+    async press(name: string): Promise<void> {
     const control = await this.script(
       elementSchema.nullable(),
       `const name = arguments[0];
@@ -194,8 +156,7 @@ export class DesktopApp {
     await this.command("POST", `/element/${control[ELEMENT]}/click`, {});
   }
 
-  /** One mouse contact on the canvas: a tap when `path` has one entry, a drag otherwise. The editor's frame must be the target. */
-  async contact(path: Offset[]): Promise<void> {
+    async contact(path: Offset[]): Promise<void> {
     const origin = await this.element('[data-canvas-viewport="true"]');
     const [first, ...rest] = path.map(({ x, y }) => ({ origin, x: Math.round(x), y: Math.round(y) }));
     await this.command("POST", "/actions", {
@@ -216,8 +177,7 @@ export class DesktopApp {
     await this.command("DELETE", "/actions");
   }
 
-  /** Presses and releases each key in turn; `held` stays down for all of them. */
-  async keys(keys: string[], held?: string): Promise<void> {
+    async keys(keys: string[], held?: string): Promise<void> {
     const presses = keys.flatMap((value) => [
       { type: "keyDown", value },
       { type: "keyUp", value },
@@ -228,11 +188,7 @@ export class DesktopApp {
     await this.command("DELETE", "/actions");
   }
 
-  /**
-   * A two-finger pinch on a touchpad, with the pointer at `at`. Each entry of `scales` is the distance
-   * between the fingers relative to their distance at the start. The editor's frame must be the target.
-   */
-  async pinch(at: Offset, scales: number[]): Promise<void> {
+    async pinch(at: Offset, scales: number[]): Promise<void> {
     const centre = await this.script(
       pointSchema,
       `const box = document.querySelector('[data-canvas-viewport="true"]').getBoundingClientRect();
@@ -251,21 +207,18 @@ export class DesktopApp {
     await expect.poll(ended, { message: "the application did not take the pinch" }).toBe(before + 1);
   }
 
-  /** The text of the launch logs of this start (FR-066). */
-  async launchLog(): Promise<string> {
+    async launchLog(): Promise<string> {
     const directory = join(this.stateDirectory, "logs");
     const logs = await Promise.all((await readdir(directory)).map((name) => readFile(join(directory, name), "utf8")));
     return logs.join("");
   }
 
-  /** Writes a picture of the window. */
-  async screenshot(file: string): Promise<void> {
+    async screenshot(file: string): Promise<void> {
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, Buffer.from(z.string().parse(await this.command("GET", "/screenshot")), "base64"));
   }
 
-  /** Ends the driver, the application, the file host, and the display. */
-  async stop(): Promise<void> {
+    async stop(): Promise<void> {
     const ended = new Promise<void>((resolve) => {
       this.driver.once("exit", () => resolve());
     });
@@ -275,7 +228,6 @@ export class DesktopApp {
   }
 }
 
-/** One WebDriver command; a command that fails, or that gets no answer in 30 seconds, throws. */
 async function call(origin: string, method: string, path: string, body?: Json): Promise<Json> {
   const response = await fetch(`${origin}${path}`, {
     method,
