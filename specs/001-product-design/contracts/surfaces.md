@@ -57,7 +57,8 @@ Anchored above the selection. Only the commands that apply, then More. Per selec
 | --- | --- |
 | One curve | Edit Points, Simplify, Restore Original Stroke (when an original exists), Lock, Duplicate, More |
 | One shape | Lock, Duplicate, More |
-| Several objects | Align, Distribute, Lock, Duplicate, More |
+| One group | Ungroup, Lock, Duplicate, More |
+| Several objects | Align, Distribute, Group, Lock, Duplicate, More |
 | Points in Edit Points | Smooth, Corner, Split, Delete, Done |
 
 More holds Cut, Copy, Paste, Delete, Transform, Reorder, Repeat….

@@ -591,7 +591,7 @@ index f72897e2..61667246 100644
    const session = getIncrementalSemanticSession();
    phases.getSemanticSession = performance.now() - phaseStartedAt;
 diff --git a/packages/app/src/context-menu/canvas-context-menu.ts b/packages/app/src/context-menu/canvas-context-menu.ts
-index bc368718..a32ad9bf 100644
+index bc368718..99d16c79 100644
 --- a/packages/app/src/context-menu/canvas-context-menu.ts
 +++ b/packages/app/src/context-menu/canvas-context-menu.ts
 @@ -24,7 +24,7 @@ const REORDER_ITEMS: readonly AppMenuItem[] = [
@@ -660,7 +660,27 @@ index bc368718..a32ad9bf 100644
  };
  
  const TREE_ITEMS: readonly AppMenuItem[] = [
-@@ -362,6 +356,17 @@ function buildSelectionCommandItems(includeFlattenForeach: boolean): readonly Ap
+@@ -288,19 +282,6 @@ function buildNodePositioningItems(action: "position-relative" | "convert-absolu
+ 
+ function buildSelectionCommandItems(includeFlattenForeach: boolean): readonly AppMenuItem[] {
+   const items: AppMenuItem[] = [
+-    {
+-      kind: "command",
+-      commandId: APP_MENU_COMMAND_IDS.UNDO,
+-      label: "Undo",
+-      accelerator: "CmdOrCtrl+Z"
+-    },
+-    {
+-      kind: "command",
+-      commandId: APP_MENU_COMMAND_IDS.REDO,
+-      label: "Redo",
+-      accelerator: "CmdOrCtrl+Shift+Z"
+-    },
+-    { kind: "separator" },
+     {
+       kind: "command",
+       commandId: APP_MENU_COMMAND_IDS.CUT,
+@@ -362,6 +343,17 @@ function buildSelectionCommandItems(includeFlattenForeach: boolean): readonly Ap
    return items;
  }
  
@@ -678,7 +698,7 @@ index bc368718..a32ad9bf 100644
  const PATH_REORDER_TAIL_ITEMS: readonly AppMenuItem[] = [
    { kind: "separator" },
    {
-@@ -393,27 +398,17 @@ function buildSingleSelectionSubmenuItems(includePathSubmenu: boolean): readonly
+@@ -393,27 +385,17 @@ function buildSingleSelectionSubmenuItems(includePathSubmenu: boolean): readonly
    return items;
  }
  
@@ -713,7 +733,7 @@ index bc368718..a32ad9bf 100644
      ...buildSingleSelectionSubmenuItems(includePathSubmenu)
    ];
  }
-@@ -492,6 +487,7 @@ export function buildCanvasContextMenuDefinition(
+@@ -492,6 +474,7 @@ export function buildCanvasContextMenuDefinition(
      includeEditEquationForSingleNode?: boolean;
      nodePositioningAction?: "position-relative" | "convert-absolute" | null;
      includePathSubmenuForSingleSelection?: boolean;
@@ -721,7 +741,7 @@ index bc368718..a32ad9bf 100644
      includeFlattenForeach?: boolean;
      includeMatrixMultiRemoveRow?: boolean;
      includeMatrixMultiRemoveColumn?: boolean;
-@@ -503,13 +499,13 @@ export function buildCanvasContextMenuDefinition(
+@@ -503,37 +486,30 @@ export function buildCanvasContextMenuDefinition(
  ) {
    const includeFlattenForeach = options.includeFlattenForeach === true;
    const includePathSubmenuForSingleSelection = options.includePathSubmenuForSingleSelection === true;
@@ -737,7 +757,24 @@ index bc368718..a32ad9bf 100644
    const selectionMultiItems = withMatrixMultiItems(buildMultiSelectionItems(includeFlattenForeach), options);
    const singleMatrixItems = buildSingleSelectionItems(includeFlattenForeach, false);
  
-@@ -534,6 +530,12 @@ export function buildCanvasContextMenuDefinition(
+   return {
+     "canvas-empty": [
+-      {
+-        kind: "command",
+-        commandId: APP_MENU_COMMAND_IDS.UNDO,
+-        label: "Undo",
+-        accelerator: "CmdOrCtrl+Z"
+-      },
+-      {
+-        kind: "command",
+-        commandId: APP_MENU_COMMAND_IDS.REDO,
+-        label: "Redo",
+-        accelerator: "CmdOrCtrl+Shift+Z"
+-      },
+-      { kind: "separator" },
+       {
+         kind: "command",
+         commandId: APP_MENU_COMMAND_IDS.PASTE,
          label: "Paste",
          accelerator: "CmdOrCtrl+V"
        },
@@ -750,7 +787,7 @@ index bc368718..a32ad9bf 100644
        { kind: "separator" },
        {
          kind: "command",
-@@ -554,7 +556,7 @@ export function buildCanvasContextMenuDefinition(
+@@ -554,7 +530,7 @@ export function buildCanvasContextMenuDefinition(
        {
          kind: "command",
          commandId: APP_MENU_COMMAND_IDS.TOGGLE_GUIDES,
@@ -8939,14 +8976,14 @@ index cf4cf2cf..7bedf97d 100644
 +}
 +.cornerButtonActive { border-color: var(--accent); background: var(--accent); color: #fff; }
 diff --git a/packages/app/src/ui/canvas-panel/CanvasPanel.tsx b/packages/app/src/ui/canvas-panel/CanvasPanel.tsx
-index 4e22ccfa..b50c9f8c 100644
+index 4e22ccfa..debdcbb2 100644
 --- a/packages/app/src/ui/canvas-panel/CanvasPanel.tsx
 +++ b/packages/app/src/ui/canvas-panel/CanvasPanel.tsx
 @@ -1,9 +1,19 @@
 +import { matchesCommand } from "../../settings/keybindings";
 +import { pressClosedAPopup } from "../closing-press";
 +import {
-+  RiAlignItemLeftLine, RiCheckLine, RiDeleteBinLine, RiFileCopyLine, RiHistoryLine, RiLayoutColumnLine, RiMagicLine, RiMoreLine,
++  RiAlignItemLeftLine, RiCheckLine, RiDeleteBinLine, RiFileCopyLine, RiGroup2Line, RiHistoryLine, RiLayoutColumnLine, RiMagicLine, RiMoreLine,
 +  RiPenNibLine, RiRoundedCorner, RiScissorsCutLine, RiTriangleLine, type RemixiconComponentType
 +} from "@remixicon/react";
 +import type { Statement } from "tikz-editor/ast/types";
@@ -11518,7 +11555,7 @@ index 4e22ccfa..b50c9f8c 100644
        contextMenuState?.includeFlattenForeach,
        contextMenuState?.includeMatrixMultiInsertRowAbove,
        contextMenuState?.includeMatrixMultiInsertRowBelow,
-@@ -3841,9 +5144,295 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3841,9 +5144,298 @@ export const CanvasPanel = memo(function CanvasPanel({
      ]
    );
  
@@ -11541,21 +11578,24 @@ index 4e22ccfa..b50c9f8c 100644
 +    const locked = lockedSelection !== null && sameIds(lockedSelection, selectedElementIds);
 +    const lock: StripEntry = { kind: "lock", locked, toggle: () => { setLockedSelection(locked ? null : new Set(selectedElementIds)); } };
 +    const duplicate = commandAction("Duplicate", RiFileCopyLine, APP_MENU_COMMAND_IDS.DUPLICATE);
++    const group = commandAction("Group", RiGroup2Line, APP_MENU_COMMAND_IDS.GROUP);
++    const ungroup = commandAction("Ungroup", RiGroup2Line, APP_MENU_COMMAND_IDS.UNGROUP);
 +    const more: StripEntry = { kind: "menu", label: "More", icon: RiMoreLine, items: OBJECT_MENU_MORE_ITEMS };
 +    if (selectedElementIds.size > 1) {
 +      return [
 +        { kind: "menu", label: "Align", icon: RiAlignItemLeftLine, items: ALIGN_ITEMS },
 +        { kind: "menu", label: "Distribute", icon: RiLayoutColumnLine, items: DISTRIBUTE_ITEMS },
++        ...group,
 +        lock, ...duplicate, more
 +      ];
 +    }
-+    if (!selectedCurve) return [...originalStrokeActions, lock, ...duplicate, more];
++    if (!selectedCurve) return [...originalStrokeActions, ...ungroup, lock, ...duplicate, more];
 +    const pointCount = selectedNodeIndices.size;
 +    if (pointCount === 0 && !touchNodeSelection) {
 +      return [
 +        { kind: "action", label: "Edit Points", icon: RiPenNibLine, run: () => { setTouchNodeSelection(true); } },
 +        ...(simplifiableCurve ? [{ kind: "action" as const, label: "Simplify", icon: RiMagicLine, run: simplifySelectedPath }] : []),
-+        ...originalStrokeActions, lock, ...duplicate, more
++        ...originalStrokeActions, ...ungroup, lock, ...duplicate, more
 +      ];
 +    }
 +    return [
@@ -11814,7 +11854,7 @@ index 4e22ccfa..b50c9f8c 100644
          prefersNonBlinkingTextInsertionIndicator={prefersNonBlinkingTextInsertionIndicator}
          showRulers={showRulers}
          viewportSize={viewportSize}
-@@ -3863,7 +5452,27 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3863,7 +5455,27 @@ export const CanvasPanel = memo(function CanvasPanel({
          onViewportDragOver={onViewportDragOver}
          onViewportDrop={onViewportDrop}
          onBackgroundClick={handleBackgroundClick}
@@ -11843,7 +11883,7 @@ index 4e22ccfa..b50c9f8c 100644
          onViewportPointerUp={onViewportPointerUp}
          svgResult={svgResult}
          noActiveFigure={snapshot.figures.length > 0 && snapshot.activeFigureId == null}
-@@ -3880,12 +5489,14 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3880,12 +5492,14 @@ export const CanvasPanel = memo(function CanvasPanel({
          repeatPreviewModel={repeatPreviewModel}
          interactionSvgRef={interactionSvgRef}
          onInteractionPointerDown={onInteractionPointerDown}
@@ -11859,7 +11899,7 @@ index 4e22ccfa..b50c9f8c 100644
          gridMinorStrokeWidth={gridMinorStrokeWidth}
          gridMajorStrokeWidth={gridMajorStrokeWidth}
          gridAxisStrokeWidth={gridAxisStrokeWidth}
-@@ -3903,16 +5514,33 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3903,16 +5517,33 @@ export const CanvasPanel = memo(function CanvasPanel({
          handleStrokeWidth={handleStrokeWidth}
          previewArrowPoints={previewArrowPoints}
          hitRegions={hitRegions}
@@ -11896,7 +11936,7 @@ index 4e22ccfa..b50c9f8c 100644
          selectionBoxes={selectionBoxes}
          adornmentHighlightBoxes={adornmentHighlightBoxes}
          selectedAdornmentConnectors={selectedAdornmentConnectors}
-@@ -3920,7 +5548,8 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3920,7 +5551,8 @@ export const CanvasPanel = memo(function CanvasPanel({
          textSelectionOverlay={textSelectionOverlay}
          selectionDragStrokeWidth={selectionDragStrokeWidth}
          matrixSelectionSourceIds={matrixSelectionSourceIds}
@@ -11906,7 +11946,7 @@ index 4e22ccfa..b50c9f8c 100644
          curveControlStrokeWidth={curveControlStrokeWidth}
          nodeAnchorOverlay={pendingNodePositionAnchorOverlay ?? nodeAnchorOverlay}
          onNodeAnchorPointerDown={pendingNodePositionTargetPick ? handleNodeAnchorPointerDown : undefined}
-@@ -3932,11 +5561,32 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3932,11 +5564,32 @@ export const CanvasPanel = memo(function CanvasPanel({
          }
          nodePositionTargetTooltip={nodePositionTargetTooltip}
          handleHalfSize={handleHalfSize}
@@ -11943,7 +11983,7 @@ index 4e22ccfa..b50c9f8c 100644
          contextMenuState={contextMenuState}
          commandRuntimeBindings={commandRuntime.bindings}
          contextMenuDefinition={contextMenuDefinition}
-@@ -3947,7 +5597,7 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3947,7 +5600,7 @@ export const CanvasPanel = memo(function CanvasPanel({
          }}
          dragTooltip={dragTooltip}
          dragTooltipBoundary={dragTooltipBoundaryRef.current}
@@ -11952,7 +11992,7 @@ index 4e22ccfa..b50c9f8c 100644
          copyWarningToClipboard={copyWarningToClipboard}
          onWarningBarKeyDown={onWarningBarKeyDown}
          textEditingSession={textEditingSession}
-@@ -3965,7 +5615,6 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3965,7 +5618,6 @@ export const CanvasPanel = memo(function CanvasPanel({
          onTextEditTextareaPaste={handleTextEditTextareaPaste}
          onTextEditTextareaDrop={handleTextEditTextareaDrop}
          onTextEditTextareaKeyDown={handleTextEditTextareaKeyDown}
@@ -11960,7 +12000,7 @@ index 4e22ccfa..b50c9f8c 100644
          showDevPanel={false}
          snapDebugRect={snapDebugRect}
          onSnapDebugMovePointerDown={onSnapDebugMovePointerDown}
-@@ -3974,6 +5623,26 @@ export const CanvasPanel = memo(function CanvasPanel({
+@@ -3974,6 +5626,26 @@ export const CanvasPanel = memo(function CanvasPanel({
          magnifierState={magnifierState}
          RULER_SIZE={RULER_SIZE}
        />
