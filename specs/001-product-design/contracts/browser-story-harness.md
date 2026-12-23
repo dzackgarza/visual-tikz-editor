@@ -1,0 +1,605 @@
+# Workbench browser stories: harness notes
+
+This records the design notes of `test/workbench-browser.spec.ts`, the browser stories
+of the workbench (`bun run test:browser`). Each entry names the declaration or statement
+the note describes, then the note. Requirement numbers (FR-nnn) and task numbers (Tnnn)
+refer to `spec.md` and `tasks.md` of this feature; surface names refer to
+`contracts/surfaces.md`.
+
+- `CanvasProtocol`: The canvas frame's session as its last `loaded` notification names it, its snapshot replies by request, and how many reports that a shell menu opened or closed it has acknowledged.
+- `PenChannels`: The sensor channels of one pen event as the canvas frame received it.
+- `inkStates: { mark: boolean; strokes: number }[];`: Each state of the pen's mark and the count of drawn strokes, one entry for each change, in the canvas frame.
+- `liftTimes: number[];`: The time from each lift of the pen to the next frame, in ms, in the canvas frame.
+- `recordCanvasProtocol`: Records in the top page what the canvas frame tells the shell about its session and its snapshots.
+- `if (canvas === null || event.source !== canvas.contentWindow || typeof event.data !== "str`: The canvas frame posts each notification as a JSON string (vendor/tikz-editor/embed/src/main.tsx).
+- `circleFigure`: The fixture of the canvas stories: one authored circle, whose last authored line ends before the closing line.
+- `documentPath`: The file that the story's editor opened at launch, when its setup names a document.
+- `resources?: string;`: The directory from which the document's relative image paths resolve.
+- `document?: string;`: The source of a diagram file that the editor opens at launch.
+- `drawingToolbar`: The drawing toolbar of the canvas frame.
+- `toolbarItem`: A control of the drawing toolbar, by its accessible name in contracts/surfaces.md.
+- `activeToolMenu`: The Active Tool Menu of the active tool (FR-009).
+- `documentBarButton`: A control of the document bar, by its accessible name in contracts/surfaces.md.
+- `barMenu`: A menu of the document bar: the title menu, Share and Export, or More. Its button and its list (contracts/surfaces.md, Document bar).
+- `barMenuItem`: A choice of an open menu of the document bar.
+- `copyTikz`: Copies the document's TikZ from Share and Export.
+- `documentHistory`: A history control of the document bar (FR-012).
+- `documentPanelButton`: A panel control of the document bar (contracts/surfaces.md, FR-060).
+- `sidePanel`: The Layers or the Properties panel of the canvas frame.
+- `snapToggle`: The Snap toggle at the canvas's lower leading corner (contracts/surfaces.md, Canvas controls).
+- `zoomControl`: The zoom control at the canvas's lower trailing corner; T057 turns it into the readout "Zoom: n %".
+- `chooseTool`: Makes a tool the active tool by a tap, or by a click for "mouse". It taps only an inactive tool: a tap on the active tool opens its Active Tool Menu instead (FR-009).
+- `chooseShape`: Chooses one construction in the Shapes Active Tool Menu, which closes on the choice.
+- `expectToolOptions`: The options that the dock specification names for each drawing tool (#27); Fill's are its colour options (FR-022).
+- `labels`: A visual choice shows its picture above its name; the name is the last line.
+- `await expect(`: Fill's options are the active preset's colour options (FR-022).
+- `curveRefinement`: The curve refinement that Simplify opens on the selected curve (FR-027).
+- `openSimplify`: Selects a stroke with the Lasso and opens Simplify from its object menu. A tap that lands on one of the stroke's points selects that point; Done leaves the point and keeps the curve selected.
+- `simplifyStroke`: Simplifies a stroke and accepts the first simpler pass.
+- `lastPath`: The last path the canvas draws: a new stroke's drawing, inside the scope that keeps its original.
+- `drawCoordinates`: A draw command's coordinates in centimetres; a pen stroke writes its ends in points (TeX's 72.27 pt to 2.54 cm).
+- `settingsFrame`: The frame that shows Settings over the whole window (FR-005).
+- `settingsDialog`: The Settings dialog in its frame.
+- `openSettings`: Opens Settings from More, over the whole window (FR-005), and returns its dialog.
+- `setSnapRule`: Opens the snapping rules beside Snap, puts one rule in the wanted state, and closes them.
+- `setPenSimplification`: Sets the Pen's draw-time simplification in its options (0 keeps the stroke as recorded).
+- `placeOnCanvas`: Where content sits from the centre of the canvas, and its size. A file reopens at the scale and the figure point at the centre of the canvas that it was left with (FR-040), so this place is the same after a reopen although the panels around the canvas can differ.
+- `canvasSession`: The shell's current canvas session.
+- `shellMenuChange`: Runs `change`, which opens or closes one shell menu, and waits until the canvas frame has the report of it. The shell reports the change by a message that the frame gets some milliseconds later. A person presses after that; a press that this driver sends at once overtakes the message.
+- `postCanvasCommand`: Posts one frame-protocol command to the canvas from the shell's window.
+- `requestCanvasSnapshot`: Requests a snapshot of the canvas's current source in the shell's session and returns its request id.
+- `storedSource`: The document source that the shell has stored. The source pane is no witness for it: CodeMirror renders only the visible part of a long line such as a stroke record.
+- `paintedGeometry`: The geometry attributes of each painted source element of an exported SVG, in document order.
+- `recordedDrawing`: The drawing inside the first stroke record's scope.
+- `author`: Fills the source pane, opening it for the fill when it is closed.
+- `// (docs/development.md); https://playwright.dev/docs/videos.`: Each story keeps a video beside its screenshot, for the review of what the stories show
+- `context = await browser.newContext({`: (docs/development.md); https://playwright.dev/docs/videos.
+- `// (https://playwright.dev/docs/test-use-options#recording-options); the dated name`: Only a failed story keeps its trace, as Playwright's retain-on-failure mode does
+- `// keeps the trace of an intermittent failure when a later run of the story passes.`: (https://playwright.dev/docs/test-use-options#recording-options); the dated name
+- `await context.tracing.stop(`: keeps the trace of an intermittent failure when a later run of the story passes.
+- `await expect(bar.getByRole("button", { name: /\b(theme|appearance|dark|light)\b/iu })).toH`: The appearance is a setting, not a control of the document bar (FR-005).
+- `await views("dark");`: By default the editor follows the system.
+- `await openSettings();`: Settings holds Appearance, Canvas, Colours, and Keyboard shortcuts (FR-062).
+- `await settings.getByRole("button", { name: "Canvas", exact: true }).click();`: A changed canvas setting shows its own reset, which restores that setting only.
+- `await views("light");`: Light holds under a dark system, in the shell, the code panel, and the canvas.
+- `// directory holds the figure alone.`: The choice survives a restart; it lives in the config directory, and the figure's
+- `configHome`: directory holds the figure alone.
+- `await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();`: For a tikzcd document, Settings opens over Quiver and its appearance reaches Quiver.
+- `typeComment`: Typing at the end of the first line; the source editor groups the keystrokes into one step.
+- `authored`: The canvas: an authored line, one of its ends dragged, then a comment typed.
+- `diagram`: Quiver: an authored tikzcd, a label edited in Quiver, then a comment typed.
+- `await label.pressSequentially("Typed", { delay: 150 });`: One letter per 150 ms: each letter reaches the document as its own change.
+- `await page.keyboard.press("Escape");`: Escape leaves the label field; Quiver's own Undo shortcut then acts on the document.
+- `await expect(bar.getByRole("button", { name: "Redo", exact: true })).toBeEnabled();`: The step Quiver's Undo took back is on the document's Redo.
+- `await bar.getByRole("button", { name: "Undo", exact: true }).click();`: The document's own Undo also takes back the whole label in one step.
+- `viewControls`: The accessible names of the view controls that the shell offers, in their order.
+- `drawn`: The stroke is where the pen drew it: its box on the screen is the box of the gesture.
+- `await pasteCode(`: The text that q.uiver.app gives for one arrow from A to B with its default export settings.
+- `touchpadPinch`: One step of a pinch on a touchpad, as the desktop shell reports it to the window (src/touchpad-pinch.ts).
+- `await page.getByRole("button", { name: "Preview: right sidebar", exact: true }).click();`: In the desktop app a pinch over the render view magnified the whole window (issue #18).
+- `place`: The pointer is on a place of the figure a quarter across and three quarters down.
+- `bar`: A pinch with the pointer on the document bar is not a pinch on the figure.
+- `// the centre of its view, as its own wheel with Shift does.`: In the desktop app a pinch over Quiver magnified the whole window (issue #18). Quiver zooms about
+- `await page.locator(".cm-content").fill(String.raw'\begin{tikzcd}A \arrow[r] & B\end{tikzcd`: the centre of its view, as its own wheel with Shift does.
+- `gap`: The distance between the two vertices, in the window.
+- `addQuiverVertex`: Two presses on an empty cell of Quiver: the first shows the focus point there, and the second makes a vertex.
+- `at`: Screen position of lattice coordinates (x, y), from the two reference segments of length 10.
+- `await expect`: The next line must not be read back from this one: wait for the undo to land.
+- `zoom`: Zoomed out, a lattice cell is a few pixels wide: points still move freely.
+- `drawLine`: Draws a line from (3.5, 2.5) to (6.5, 4.5), reads its numbers, and undoes it.
+- `snapping`: Inkscape's snap toolbar: one toggle (win.snap-global-toggle, "Snapping") and a popover button beside it.
+- `await setSnapRule(frame, input, "Objects", false);`: Angle starts off and Objects is turned off, so the restore below is of the rules, not of the defaults.
+- `assert.deepEqual((await ruleStates()).states, [`: With snapping off the rules keep their states and cannot be changed, as Inkscape disables them.
+- `await expect(snapToggle(frame)).toHaveAttribute("aria-pressed", "true");`: At rest snapping is on, and the rail holds no separate lattice or angle toggles.
+- `zoom`: The zoom popup keeps the view settings only.
+- `await tap(snap);`: The rules button shows every rule with its state.
+- `await tap(rule("Lattice"));`: Each rule turns on and off by itself, and the settings follow.
+- `drawFromNodeEdge`: Object snapping: a line started at the node's edge is attached to the node in the source.
+- `// left edge x = 2.4 competes with the endpoint (2.3,1.4) as an alignment guide.`: Axes of length 10; a line off the lattice; two crossing lines; a circle; a circle whose
+- `figure`: left edge x = 2.4 competes with the endpoint (2.3,1.4) as an alignment guide.
+- `lattice`: Screen position of lattice coordinates (x, y), from the two axes of length 10.
+- `// named too, and returns the committed line's coordinates after undoing it.`: Hovers a pen at `start`, checks the named target, draws a line to `end` whose target is
+- `draw`: named too, and returns the committed line's coordinates after undoing it.
+- `assert.deepEqual(`: An endpoint beats the alignment guide 0.1 units away and the lattice; the far end lands on the lattice.
+- `assert.deepEqual(`: No object point near (6, 8.5): the circle's top aligns the y coordinate and the lattice owns x.
+- `shy`: Twelve pixels short of the endpoint is out of reach: no object target, so the lattice takes the point.
+- `await load(figure("[x=2cm,y=2cm]"));`: The same figure on a lattice of 2 cm steps, at a zoom preset other than the fit.
+- `offset`: The screen point `dx`, `dy` lattice units away from `from`.
+- `undo`: A tool tap on a diagram whose geometry is still recomputing is dropped, so an undo waits for the editor to settle.
+- `drag`: Drags a pen from `from` to `to` in two moves, checks the target the last move names, and lifts.
+- `await setSnapRule(frame, input, "Lattice", false);`: Angle snapping alone: an arrow drawn at 12.9 degrees is written at 15.
+- `await pick("Rectangle");`: The rectangle tool draws a square and names the constraint.
+- `await chooseTool(frame, input, "Lasso");`: A selection move stays on its dominant axis and names it.
+- `await setSnapRule(frame, input, "Angle", false);`: Alignment snapping alone: the dragged rectangle's bottom meets the circle's bottom, then its left side meets the circle's right side.
+- `slide`: `dx`, `dy` move the rectangle's centre from (-2,-2) in lattice units.
+- `await slide(0.5, 8.15, "Aligned with bottom", /\(-2\.\d+,5\) rectangle \(-0\.\d+,7\)/);`: The rectangle's bottom meets the circle's bottom at y=5; its left side then meets the circle's right side at x=11.
+- `await setSnapRule(frame, input, "Alignment", false);`: The circle and arc tools take the radius from the centre; the written radius is the lattice distance.
+- `for (const point of [at(10, -3), at(12, -1)]) await input.penStroke([point]);`: Centre (10,-3), radius point (12,-1): the half circle ends on the lattice point (8,-5) of that ray.
+- `assert.equal((await editorDebug(page)).tool, "addArc", "the Arc tool stays active across a`: Radius 3 has no lattice point near 31 degrees, so the common angle 30 takes the end.
+- `await input.penHover(at(-1, 4.5));`: A centre on an object point off the lattice still takes an arc; its end lands on the common angle 90.
+- `await input.penMove(at(5.1, 1.6));`: A bend one unit off the chord puts unrounded controls 4/3 of a unit off it.
+- `grab`: Grab the square's left edge and lift its top edge from y = -4 to the circle's top, y = 2.
+- `await expect(async () => {`: The drag is live: the square's top edge is drawn at the circle's top.
+- `await expect(async () => {`: A horizontal guide has no height, so Playwright's area-based visibility cannot judge it; require a drawn length and stroke.
+- `await setSnapRule(frame, input, "Alignment", false);`: With alignment snapping off the same drag draws no guide.
+- `// from the segments of 5 figure units of 2 cm each.`: Screen position of the origin and screen pixels per centimetre along x and y,
+- `axes`: from the segments of 5 figure units of 2 cm each.
+- `// each tick's group is translated to the tick.`: The ruler's length, its label font size, and every tick's screen position with its label:
+- `ruler`: each tick's group is translated to the tick.
+- `// with labels of fontPx: the "general" metric of share/ui/units.xml:3-21 and the selectio`: Inkscape's label step in cm and its subdivision for a ruler lengthPx long at perCm px per cm
+- `// src/ui/widget/ink-ruler.cpp:217-247, both at Inkscape 70feba2.`: with labels of fontPx: the "general" metric of share/ui/units.xml:3-21 and the selection of
+- `inkscapeStep`: src/ui/widget/ink-ruler.cpp:217-247, both at Inkscape 70feba2.
+- `ruleBroken`: The rule for one ruler, or the reason it is broken.
+- `unlabelled`: A tick is on the step when it is nearer to a multiple of the step than to the next tick.
+- `await fitDiagram(frame, await TabletInput.attach(page));`: The startup view depends on the canvas size at mount; the user fits the figure through the zoom popup.
+- `centimetre`: Screen x of x = 0 and the screen width of one centimetre, from the segment (0,0) -- (10,0) of 20 cm.
+- `labels`: Each label with its tick's screen x: the label's group is translated to the tick.
+- `await expect`: Every ruler label sits at its own centimetre once the fitted view has rendered its labels.
+- `// origin is centred in the canvas that the rulers and the dock leave free (research R8).`: Measure the view the author sees once startup layout has settled (FR-041): the
+- `await settledCenter(frame.locator("text", { hasText: "(0,0)" }).first());`: origin is centred in the canvas that the rulers and the dock leave free (research R8).
+- `await input.touch([await stableCenter(zoom)]);`: The popup lists the current zoom beside its presets, so move away first: the startup zoom must still be offered.
+- `// of the pinch as a 'touchpad-pinch' event of the window (src-tauri/src/main.rs; issue #1`: WebKitGTK gives a page no event of a pinch on a touchpad, so the desktop shell reports each step
+- `await editorReady(page);`: of the pinch as a `touchpad-pinch` event of the window (src-tauri/src/main.rs; issue #18).
+- `circle`: The centre and the width of the first circle, in the window.
+- `for (const ratio of [1.25, 1.2, 4 / 3]) {`: Three steps of a pinch whose fingers end at twice their distance, with the pointer on the circle's centre.
+- `bar`: A pinch with the pointer on the document bar is not a pinch on the canvas.
+- `// figure and half a second later in a figure of forty strokes. The lift itself took 80 ms`: #89. The pen's mark left the canvas at the lift, and the stroke came 150 ms later in an empty
+- `// first stroke and 512 ms for the fortieth: each lift read the whole source again, each a`: figure and half a second later in a figure of forty strokes. The lift itself took 80 ms for the
+- `// the store read every statement four times, and every point was compared with every othe`: first stroke and 512 ms for the fortieth: each lift read the whole source again, each action of
+- `// A stroke of 62 samples added 20 kB to the source.`: the store read every statement four times, and every point was compared with every other point.
+- `await editorReady(page);`: A stroke of 62 samples added 20 kB to the source.
+- `// each lift of the pen, the time to the next frame, which the work of the lift holds back`: Each frame of the canvas: whether the pen's mark is shown and how many strokes are drawn; and for
+- `await frame.locator("body").evaluate('(() => {`: each lift of the pen, the time to the next frame, which the work of the lift holds back.
+- `await expect.poll(drawn, { message: 'The canvas did not draw stroke ${stroke + 1}' }).toBe`: The next stroke starts when the canvas has drawn this one, so each lift is timed alone.
+- `gaps`: No frame between a stroke's mark and the stroke itself shows neither.
+- `perSample`: The record holds the name of each reading once and the values of each sample in a row.
+- `// trial parsed the whole source. A zoom step then took 1.2 s in a figure of twelve stroke`: With a curve selected, each change of the view tried Smooth on every point of the curve, and each
+- `// 33 ms with nothing selected; a turn of the wheel stopped the canvas for many seconds (i`: trial parsed the whole source. A zoom step then took 1.2 s in a figure of twelve strokes, against
+- `await editorReady(page);`: 33 ms with nothing selected; a turn of the wheel stopped the canvas for many seconds (issue #18).
+- `zoomStep`: The median time of five zoom steps by the wheel with Ctrl, in ms. A step runs from the wheel event to the second frame after the canvas shows the new scale.
+- `for (const name of ["Shapes", "Text", /^Colour 1: /] as const) {`: A tap on the active tool opens its Active Tool Menu; a tap on the active preset opens its colour options (FR-009, FR-022).
+- `clear(`: A popup beside the rail never covers its other columns or the saved colours.
+- `for (const point of [at(0, 0), at(6, 0), at(-5.955, 0.731)]) {`: Centre, radius point, then an end 7 degrees short of the half circle and clear of the lattice pull.
+- `angle`: The editor writes angles as numbers or as atan2(y,x) of a lattice direction.
+- `for (let degrees = 10; degrees <= 260; degrees += 10) {`: Hover counterclockwise through a quarter, a half, and five eighths of the circle, then tap at three quarters.
+- `// open path, the curve, the circles on a diameter and through three points, and the arcs.`: FR-030, FR-031, SC-003 (T042). The constructions of several stages have stories of their own: the
+- `await editorReady(page);`: open path, the curve, the circles on a diameter and through three points, and the arcs.
+- `sentences`: A line of text that teaches is a sentence; a label is short and has no full stop (FR-031).
+- `await chooseTool(frame, input, "Shapes");`: The Shapes menu groups its choices by family, and each choice is drawn.
+- `choices: [...group.querySelectorAll<HTMLElement>('[role="option"]')].map((choice) => ({`: A choice shows its picture over its name; the Matrix's picture is its four entries.
+- `constructions`: Each construction of one gesture, from (2,2) to (5,4) or at (3,3): its statement, and one Undo removes it.
+- `text`: The Text menu offers Text and Equation, and Equation opens the equation editor.
+- `// construction is in progress from its first placed point (FR-034). The menu showed Cance`: FR-032: Cancel and Finish are in the Active Tool Menu while a construction is in progress, and a
+- `// shape was chosen, and no story finished an open path (T042).`: construction is in progress from its first placed point (FR-034). The menu showed Cancel as soon as a
+- `await editorReady(page);`: shape was chosen, and no story finished an open path (T042).
+- `await openMenu("before a point is placed");`: A chosen construction with no point placed is not in progress.
+- `for (const point of [at(2, 2), at(6, 2), at(6, 5)]) {`: Three points of an open path; the source stays until Finish.
+- `for (const point of [at(2, 7), at(5, 7)]) {`: Cancel drops the placed points and writes nothing; the next taps start a new path.
+- `await page.getByRole("button", { name: "Undo", exact: true }).click();`: One Undo takes back the path.
+- `// placed point and the source stays; with no point left the construction has ended, and U`: FR-034, US4/AC3: with points of a construction placed, the document bar's Undo removes the last
+- `// the document again.`: placed point and the source stays; with no point left the construction has ended, and Undo acts on
+- `await editorReady(page);`: the document again.
+- `await chooseShape(frame, input, "Circle on a diameter");`: A circle is in the document, so the document has a step that Undo could take back.
+- `await chooseShape(frame, input, "Arc through three points");`: Two points of the arc through three points; Undo removes the second, and the source stays.
+- `await input.penStroke([at(8, -2)]);`: The construction still has its first point: two more taps complete the arc, through the new second point.
+- `await input.penStroke([at(2, 6)]);`: Two points again; two Undos remove both, the construction ends, and the source stays.
+- `await undo.click();`: The next Undo acts on the document: it takes back the arc.
+- `await input.penStroke([at(6, 0)]);`: No point of the ended construction is left: three taps make an arc from the first of them.
+- `radius`: Turn the handle 45 degrees counterclockwise about the square's centre (screen y grows downward).
+- `await input.penStroke([await stableCenter(strip.getByRole("button", { name: "More", exact:`: Transform is a secondary command, under More (contracts/surfaces.md, Object menu).
+- `await input.penStroke([at(8, 3.6), at(0.5, 3.6), at(0.5, 0.5), at(8, 0.5), at(8, 3.5)]);`: A loop round both circles and clear of the axes.
+- `unit`: The rendered circles: centres at (3,3) and (11,3), each 4 units across.
+- `circle`: The box of the circle's geometry, without its stroke: at this zoom the stroke is a twentieth of a unit wide.
+- `// A tap within half a second of the first is the second tap of a double tap, which switch`: A second tap on the selected square switches its frame to rotate-and-shear handles, as in Inkscape.
+- `await page.waitForTimeout(600);`: A tap within half a second of the first is the second tap of a double tap, which switches nothing.
+- `await expect(frame.locator('[data-handle-kind="shear"]').first()).toBeAttached();`: The switch waits out the double-tap window; the author sees the edge handles appear.
+- `grip`: Grab the handle at the right edge's midpoint if the frame shows one there, else the edge itself.
+- `// The outline box includes the stroke, so allow a few tenths of a unit.`: A shear that lifts the right edge by 2 keeps the width at 4 and makes the outline 6 tall.
+- `await expect(async () => {`: The outline box includes the stroke, so allow a few tenths of a unit.
+- `// The ruler's box is already in page coordinates.`: A finger drags a guide down out of the top ruler to y = 3.
+- `from`: The ruler's box is already in page coordinates.
+- `zoom`: One control owns ruler guides: turning it off hides them, turning it on restores them.
+- `await input.touch(`: Dragging the guide back onto its ruler deletes it.
+- `at`: Screen position of figure coordinate (x, y), from the two segments of length 5.
+- `scaled`: x=2cm, y=2cm: the end at figure coordinate (1,1) is 2 cm from the origin on each axis.
+- `plain`: With no scaling the readout shows the numbers the source gets.
+- `at`: Screen position of lattice (x, y) in the x=2cm, y=2cm frame, from the two segments of length 5.
+- `assert.deepEqual(rows, ["Width:2", "Height:1"], "The drag readout does not state the size"`: From (1,1) to (3,2) the rectangle is 2 by 1 in figure coordinates; in centimetres it would read 4 by 2.
+- `centre`: Turn the frame's rotate handle (or, without one, the point above the pair's centre) a quarter turn counterclockwise.
+- `centreOf`: About (4,2), (2,2) goes to (4,0) and (6,2) to (4,4).
+- `await input.touch([await stableCenter(toolbarItem(frame, "Pen"))]);`: A tap on the active Pen opens its options (FR-009).
+- `await input.penStroke(waveAcross(viewport, 0.45, 0.2, 120));`: No stroke waits for the canvas to finish redrawing the one before it.
+- `await expect`: The sweep crosses each wave once and cuts it in two.
+- `await chooseTool(frame, input, "Pen");`: A pen stroke stays as drawn, with its recorded original, as one history step; nothing opens after it.
+- `await chooseShape(frame, input, "Line");`: A line placed with the Line tool.
+- `lines`: A straight line has one segment; the pen stroke's polyline has many.
+- `await chooseTool(frame, input, "Lasso");`: The authored red line, picked with the pen and deleted from the selection strip's menu.
+- `await chooseTool(frame, input, "Eraser");`: An eraser sweep across the constructed line cuts it in two.
+- `for (const earlier of steps.slice(1, -1).reverse()) {`: Undo walks back through every step to the authored bytes; Redo walks forward to the final source.
+- `await tap(documentHistory("Undo"));`: The document's own Undo is the same history: it takes the stroke away.
+- `await input.penStroke([`: The red line's appearance becomes a named style, saved from Properties (FR-060a).
+- `await input.penStroke([`: The plain line takes the same style.
+- `await tap(documentPanelButton("Layers"));`: A new layer takes the styled line, picked in the layer list, into its scope.
+- `for (const earlier of steps.slice(0, -1).reverse()) {`: Undo walks back through every step to the authored bytes; Redo walks forward to the final source.
+- `await chooseTool(frame, input, "Lasso");`: The rectangle's stroke takes a color from the rail.
+- `await input.penStroke([await strokePoint(page, line, 0.5)]);`: One end of the line moves; the other end stays as written.
+- `// The Fill tool previews its fill under the pen, which redraws the rectangle, so the rect`: The bucket fills the rectangle. A preset tap also colours a selection (FR-021), so a tap on empty canvas clears it first.
+- `// A tap outside the line in Edit Points only clears its points, so Done ends Edit Points `: The Fill tool previews its fill under the pen, which redraws the rectangle, so the rectangle is measured before.
+- `box`: A tap outside the line in Edit Points only clears its points, so Done ends Edit Points first.
+- `await chooseTool(frame, input, "Text");`: A text label goes on empty canvas; the keys typed make it a part of the document.
+- `for (const earlier of steps.slice(0, -1).reverse()) {`: Undo walks back through every step to the authored bytes; Redo walks forward to the final source.
+- `await page`: TeX compiles the session's source.
+- `figures`: Each figure's text: the first ends at the first \end{tikzpicture}.
+- `await tap(frame.getByRole("button", { name: "Figure 1", exact: true }));`: A line constructed in the first figure leaves the second figure's text as written.
+- `await tap(frame.getByRole("button", { name: "Figure 2", exact: true }));`: The second figure's rectangle takes a stroke color and a bucket fill; the first figure stays as it was.
+- `await input.penStroke([(await emptyCanvasGesture(frame))[0]]);`: A preset tap also colours a selection (FR-021), so a tap on empty canvas clears it before the bucket.
+- `await input.penStroke([await settledCenter(rectangle)]);`: The color choice redraws the picture; the pen waits for the redrawn rectangle.
+- `await tap(frame.getByRole("button", { name: "Figure 1", exact: true }));`: Back in the first figure, the authored line is deleted; the second figure keeps its edits.
+- `await input.penStroke([await strokePoint(page, frame.locator('svg [data-source-id="path:0"`: At a landscape fit the constructed line snaps onto the authored line's row from x=2, so the tap is near x=1.
+- `for (const earlier of steps.slice(0, -1).reverse()) {`: Undo walks back through every step of both figures to the authored bytes; Redo walks forward.
+- `await page.getByRole("button", { name: "Preview: right sidebar", exact: true }).click();`: TeX compiles the session's document.
+- `points`: The pen eases in and out, so samples crowd at both ends, and it trails a small hook as it lifts.
+- `pxPerCm`: The figure has no transform: a centimetre is 28.4528 pt of the rendered picture.
+- `assert.ok(`: Each anchor stays outside the reach in which a pen contact lands on its neighbour.
+- `start`: The pen ends lie 0.5 cm or more from every lattice point and 1.1 cm from both lines.
+- `await input.penStroke(`: The second stroke goes down a few pixels past the first one's end and continues away from it.
+- `// the end's name (FR-023): the old stroke gains 'coordinate (pN)' and keeps every point.`: Snap to objects lands the new stroke on the end, and the new stroke is written against
+- `const [old, added] = await draws();`: the end's name (FR-023): the old stroke gains `coordinate (pN)` and keeps every point.
+- `second`: The canvas draws both strokes, and still does after the render of the new source lands.
+- `await pasteCode(page, String.raw'\begin{tikzpicture}\draw (0.37,0.61) -- (4.23,2.29);\end{`: Neither end is on the lattice, so a stroke that lands on one took the point, not the lattice.
+- `named`: The stroke is written against the point's name, so it follows the point (docs/interaction-model.md, "Attached relationships").
+- `settings`: The delay that turns a held pen into a move is a setting.
+- `await input.penHover(start);`: Hovering the pen over a point marks it as the stroke's attachment, before any contact.
+- `await input.penStroke(`: A stroke that starts on a point draws at once, from exactly that point.
+- `clear`: With a finger of the other hand held down, a pen drag on a point moves the point.
+- `endPoint`: Selecting the moved point can pan the view, so each step measures the point again.
+- `await tap(documentHistory("Undo"));`: The move is one undo step.
+- `heldEnd`: A pen held still on a point past the delay moves it, and the mark says so before the pen moves.
+- `await input.doubleTap(await endPoint());`: A double tap on a point never moves it.
+- `figure`: Axes of length 10; a named node; a line to label; a line whose ends are off the lattice.
+- `centerOf`: Rendered elements carry their source id; the node statement is path:2.
+- `onNode`: The arrow ends on the node's border, so "at the node" means inside its drawn box (frame coordinates, as `ends` reports).
+- `await chooseShape(frame, input, "Arrow");`: An arrow end placed on a node is written against the node's name: the mark names the node before commit.
+- `await chooseTool(frame, input, "Text");`: A label placed on a line is a path-attached node: the mark says "On line" before commit.
+- `await chooseTool(frame, input, "Pen");`: A stroke that starts on a point is written against the point's name.
+- `// A press on the node's text edits the text, so the drag starts on the node's drawn borde`: Moving the node moves the arrow end; the arrow's source keeps the reference; one undo restores all.
+- `await chooseTool(frame, input, "Lasso");`: A press on the node's text edits the text, so the drag starts on the node's drawn border.
+- `await input.touch([at(9, 8)]);`: Moving the line moves its label.
+- `await chooseTool(frame, input, "Pen");`: Moving the point under a held finger moves the stroke's start with it.
+- `await load(attached);`: The attachments are authored references, so they survive save and reopen.
+- `const [lineStart, lineEnd] = await ends("path:3");`: The reopened figure fits differently, so the line's own midpoint is the reference.
+- `sideRail`: The corners of the canvas the docked rail leaves free, in fractions of the viewport.
+- `idsNow`: Each kept stroke stays drawn, so this one is the element numbered by its index once it renders.
+- `await page.keyboard.press("Escape");`: Escape closes the refinement and takes no further action: the stroke stays as drawn.
+- `freeArea`: The canvas left after cutting each occupant away from the viewport edge it is nearest.
+- `ids`: The drawn paths; a preview the canvas draws during a refinement has no path: id.
+- `xs`: Where the pen went, in page coordinates like every box here.
+- `written`: The fitted curve the source holds has one anchor more than its Bézier segments.
+- `fitted`: Moving the simplification slider refits the same samples; the canvas follows the new curve.
+- `assert.match(`: The segments that did not touch the deleted point keep their outer control points.
+- `await input.touch([(await emptyCanvasGesture(frame, [{ x: 0, y: 0 }]))[0]]);`: Start from an empty selection, then tap the simplified path.
+- `wave`: A long wavy stroke, so a fit has many anchors to shed.
+- `ids`: The drawing is the path inside the stroke's envelope scope.
+- `whole`: A tap that lands on an anchor selects that point; the curve's own actions are one tap away.
+- `anchors`: A drawn stroke is a polyline and a simplified one a Bézier curve; either has one anchor more than segments.
+- `await openRefinement();`: Simplify opens the same refinement on the curve, with its first pass previewed.
+- `again`: Simplify again runs another pass on the preview; it is disabled once no pass is simpler.
+- `await input.touch([`: Cancel returns the curve to the state before Simplify.
+- `await openRefinement();`: Accept commits the preview as one step that one Undo reverses.
+- `await expect.poll(async () => (await editorDebug(page)).selection.length).toBe(1);`: The stroke kept its recorded original, so the refinement of a simplified curve offers it.
+- `viewport`: The fill is a committed mark: it stays when the pen leaves and when another tool is chosen.
+- `await tap(documentHistory("Undo"));`: A pen that hovers first shows the fill as a preview; its tap then commits the same single step.
+- `activeColors`: The colours of the active collection, as Settings saved them.
+- `await tap(dialog.getByRole("button", { name: "New collection" }));`: A new collection starts from the current colours and becomes the active one.
+- `await collection.selectOption({ label: "Default" });`: Switching collections switches the active colours.
+- `rootsId`: Collections and the active choice survive a reload.
+- `await tap(dialog.getByRole("button", { name: "Delete collection" }));`: Deleting asks first, then returns to the remaining collection.
+- `unitWord`: Figure coordinates are bare numbers in TikZ, so no unit word follows them.
+- `xshift`: A shift of two figure coordinates is two centimetres in the default frame.
+- `await input.touch([`: In portrait the panel lies over the line; close it before reaching for the line.
+- `figureAxes`: The page point of figure coordinates (x, y), read from the authored axes `path:0` = (0,0) -- (10,0) and `path:1` = (0,0) -- (0,10).
+- `stroke`: Draws a wave with the pen; returns the width of its mark in screen pixels, read before the pen lifts.
+- `await input.touch([await stableCenter(pen)]);`: A second tap on the active Pen opens its Active Tool Menu; a further tap closes it.
+- `statements`: A stroke's colour `{rgb,255:red,0;…}` holds semicolons, so a statement is its whole line.
+- `zigzag`: Draws a zigzag with the pen; returns the mark's dash pattern and opacity, read before the pen lifts, and the statement it wrote.
+- `roughness`: The summed second differences of a statement's written y coordinates, in points.
+- `setSimplification`: The next stroke changes only the simplification, so the point counts compare like with like.
+- `await chooseTool(frame, input, "Pen");`: An unsimplified stroke gives the point count that the persisted simplification must reduce.
+- `await tap(toolbarItem(frame, "Pen"));`: The Pen keeps these nondefault options for the next session.
+- `configHome`: A restart re-reads the preferences, not the open page's store.
+- `markersBefore`: The persisted Simplification reduces the next stroke; the cleared Keep original writes no record.
+- `black`: The Pen's presets are xcolor expressions: black, blue, red (FR-020, FR-022, Principle I).
+- `// inside the reach of a 60 px eraser (30 px radius), outside the default 20 px eraser's.`: The sweep crosses the left and middle lines and ends 20 px short of the right one:
+- `from`: inside the reach of a 60 px eraser (30 px radius), outside the default 20 px eraser's.
+- `choose`: Choosing a construction closes the menu; a second tap on Shapes opens it with that construction's numbers.
+- `await choose("Arc through three points");`: The arc through three points runs from the first point through the second to the third.
+- `from`: One sweep along y = 0 crosses the left and middle lines and stops short of the right one.
+- `// buttons (audit, "File, Export, and other menus are not attached to their buttons"; FR-0`: The lists of File, Export, and More opened at the trailing end of the bar, away from their
+- `// The document bar holds the title menu, Share and Export, and More (contracts/surfaces.m`: buttons (audit, "File, Export, and other menus are not attached to their buttons"; FR-002).
+- `await editorReady(page);`: The document bar holds the title menu, Share and Export, and More (contracts/surfaces.md).
+- `await input.touch([await stableCenter(menu.button)]);`: A second tap on the button closes the list.
+- `await input.touch([await stableCenter(barMenu("title").button)]);`: Opening one menu closes the other.
+- `await input.touch([await stableCenter(barMenuItem("Settings…"))]);`: A choice closes the list.
+- `// "Recovery saved · not saved as file" in two, so the canvas moved 40 px under the pen af`: Development diagnostics run 43821818615, 768 px wide: the bar held "Saving recovery…" in one row and
+- `await editorReady(page);`: "Recovery saved · not saved as file" in two, so the canvas moved 40 px under the pen after each stroke.
+- `await page.evaluate('(() => {`: Each change of the bar records the status line and the top of the canvas.
+- `axesFigure`: A figure with two axes from the origin to 10, three objects, and empty canvas round them.
+- `pointOutside`: The first of `points` that is at least 80 px outside the open `menu`.
+- `await input.touch([await stableCenter(toolbarItem(frame, "Shapes"))]);`: The tap's own effect is complete before the next tap opens the menu again.
+- `from`: With no menu open the same press draws.
+- `await chooseTool(frame, input, "Pen");`: Ink marks on contact: the stroke that closes the Pen's menu is drawn.
+- `empty`: The selection strip sits above the line; these points are below it.
+- `await input.touch([await stableCenter(lasso)]);`: The tap's own effect is complete before the next tap opens the menu again.
+- `more`: A press on the selection strip is a press outside the menu.
+- `await input.penStroke([empty[0]]);`: With no menu open the same tap clears the selection.
+- `empty`: The selection strip sits above the line; these points are below it.
+- `await input.touch([await stableCenter(lasso)]);`: The press's own effect is complete before the next tap opens the Lasso's menu.
+- `await input.penStroke([empty[0]]);`: With no menu open the same tap clears the selection.
+- `await input.touch([await stableCenter(shapes)]);`: The press's own effect is complete before the next tap opens the Shapes menu.
+- `from`: With no menu open the same press draws.
+- `at`: The canvas moves when Properties opens, so the figure is located after that.
+- `empty`: Empty points of the figure that the canvas shows and Properties does not cover.
+- `await input.touch([await stableCenter(lasso)]);`: The press's own effect is complete before the next tap opens the Lasso's menu.
+- `await input.penStroke([empty[0]]);`: With no popup open the same tap clears the selection.
+- `focusPoint`: A press on an empty cell of Quiver shows the focus point there; a second press on it makes a vertex.
+- `await page.mouse.click(cell.x, cell.y);`: With no menu open, the same press shows the focus point: the press above was on an empty cell.
+- `await expect.poll(source).toMatch(/\\node at \([^)]*\) \{x\+y\};/);`: The source states no colour for the stroke or for the text: both have the default colour.
+- `stroke`: The stroke is the one drawn path that has a source identifier; the glyphs of the text have none.
+- `textBox`: A person types when the text box shows; keys sent before it has the keyboard do not reach it.
+- `await input.touch([await stableCenter(toolbarItem(frame, "Colour 2: blue"))]);`: The tool's colour is the colour of the next text; a tap elsewhere ends the first text and starts the next.
+- `expect(await source(), "The first text is not the typed text in the tapped colour, without`: The first text was selected when the colour was tapped, so it took the colour, as text (FR-021).
+- `await chooseShape(frame, input, "Line");`: Text placed on a line is a label of that line; it is in edit and in the Text tool's colour as well.
+- `await input.penStroke([await strokePoint(page, lastPath(frame), 0.5)]);`: The tap is on the line as it is drawn: the lattice moved the line from the pen's path.
+- `for (const [name, point] of [`: Escape with no key typed, for a text on empty canvas and for a label on a line.
+- `await input.penStroke([at(9, 9)]);`: A tap elsewhere moves the text that got no key; the keys typed next go to the new place only.
+- `await input.touch([await stableCenter(documentHistory("Undo"))]);`: The typed text is one step of the history; the placements that got no key are no step.
+- `await chooseTool(frame, input, "Text");`: A change of tool with no key typed.
+- `await input.penStroke([at(9, 9)]);`: A first text is one step of the history: a later step that changes nothing shows at Undo.
+- `await input.penStroke([at(9, 6)]);`: A new text: typed, emptied, ended. A space alone shows nothing.
+- `await input.penStroke([at(9, 3)]);`: A new text that is emptied, and whose edit a tap elsewhere ends: the tap places the next text.
+- `await chooseTool(frame, input, "Lasso");`: A text of the diagram: opened by a double tap, emptied, ended.
+- `await input.touch([await stableCenter(documentHistory("Undo"))]);`: The removal of the first text is one step. Before it, the history holds the two texts that stay, one step each.
+- `contacts`: The pen lifts and stays in hover range; the mouse stays where it clicked and moves a little.
+- `await page.keyboard.press("Escape");`: With no text in edit, the tool shows where the next text goes.
+- `unreadableInkRecord`: A stroke record with a field this build does not define, as an older build wrote it.
+- `.toEqual(["path:0", "path:1", "path:3", "path:4"]);`: Statement 2 is the scope of the record; its drawing is statement 3.
+- `await chooseTool(frame, input, "Lasso");`: The drawing is an ordinary path: a Lasso tap selects it, and a new stroke is recorded beside it.
+- `await author(textFigure);`: Issue #83: a button that took the keyboard focus at a press took the keys from the canvas.
+- `await selectLine();`: A colour of the bar, by touch.
+- `await selectLine();`: A button of the selection bar, by mouse.
+- `await selectLine();`: An item of the More menu, by pen: the item is gone when the key comes.
+- `await page.keyboard.press("Control+z");`: A control of the document bar, by mouse: the press is in the shell's window.
+- `await input.penStroke([`: A tap selects the object under it.
+- `// a tap on empty canvas clears both first.`: The line's selection strip sits above it and, at the landscape fit, over the loop's start;
+- `await input.penStroke([at(10, -1)]);`: a tap on empty canvas clears both first.
+- `await input.penStroke([at(8, 5.5), at(0.5, 5.5), at(0.5, 2.5), at(8, 2.5), at(8, 5.4)]);`: Freehand is the default shape: a loop round both circles.
+- `await input.penStroke([at(10, 10)]);`: The selection's object menu sits beside it; a tap on empty canvas clears both first.
+- `await drag(at(0.4, 2.4), at(3.6, 5.6));`: The ellipse inscribed in this drag's box holds the left circle.
+- `grip`: A drag on the selection moves it: here by 2 along x.
+- `ariaEntries`: The accessible entries of a surface, read from its ARIA snapshot without the surface's own line: one `role "name"` string per child, so a heading or a sentence shows as an entry of its own.
+- `clear`: (10,-1) is empty canvas below every object, where no object menu reaches.
+- `// names the selection, and no other text.`: The object menu holds buttons only (contracts/surfaces.md, Object menu; FR-070): no heading
+- `// Every command the menu shows applies: none is greyed out, and no launcher hides the`: names the selection, and no other text.
+- `// commands behind a second tap.`: Every command the menu shows applies: none is greyed out, and no launcher hides the
+- `commands`: commands behind a second tap.
+- `await input.penStroke([await strokePoint(page, curve, 0.3)]);`: One curve: Edit Points, Simplify, Lock, Duplicate, More; no original stroke, so no Restore.
+- `menuBox`: The figure has room above the curve, so the menu goes there (FR-050).
+- `await expect.poll(() => menu.evaluate((element: HTMLElement) => element.scrollHeight <= el`: Every command shows; none is scrolled out of the menu.
+- `// joint at (5,6), in that order; Smooth applies to its corner, and Split, Delete, and Don`: Points in Edit Points: of Smooth, Corner, Split, Delete, Done, only those that apply to the
+- `// interior point.`: joint at (5,6), in that order; Smooth applies to its corner, and Split, Delete, and Done to an
+- `await input.touch([await stableCenter(menu.getByRole("button", { name: "Edit Points", exac`: interior point.
+- `await input.touch([await stableCenter(menu.getByRole("button", { name: "Done", exact: true`: Done ends point editing: no point stays chosen, and the curve's own menu returns.
+- `await input.penStroke([await strokePoint(page, rectangle, 0.1)]);`: One shape: Lock, Duplicate, More.
+- `await input.touch([await stableCenter(menu.getByRole("button", { name: "More", exact: true`: More holds Cut, Copy, Paste, Delete, Transform, Reorder, Repeat…, and nothing else.
+- `assert.deepEqual(`: A menu item's name is its label, then its keyboard shortcut when it has one.
+- `// so the lasso takes the curve, the rectangle, and the circle.`: Several objects: Align, Distribute, Lock, Duplicate, More. Distribute spaces three or more objects,
+- `await input.penStroke([at(0.5, 1.5), at(8, 1.5), at(8, 8.5), at(0.5, 8.5), at(0.5, 1.6)]);`: so the lasso takes the curve, the rectangle, and the circle.
+- `await tap(menu.getByRole("button", { name: "Simplify", exact: true }));`: Simplify is an object-menu command of every curve it can refit, authored ones included (FR-027).
+- `assert.match(drawn, /^\\draw\[blue\] \(1,6\) /, 'Simplify rewrote the start: ${drawn}');`: The refit keeps the draw options and the coordinates written at both ends, so the curve stays attached to (a).
+- `assert.match(drawn, /^\\draw\[blue\] \(1,6\) \.\. controls \([^)]+\) and \([^)]+\) \.\. \(`: The wave refits to one curve, and the corner at (7,6) and the straight run to (a) stay as drawn.
+- `canvasSettled`: Two animation frames of the canvas frame, after which a handled tap shows in its state.
+- `/** The active tool's preset colours, in toolbar order, read from each preset's name "Colo`: The values of the drawing toolbar's presets, in order, read from their names "Colour n: value".
+- `presetValues`: The active tool's preset colours, in toolbar order, read from each preset's name "Colour n: value".
+- `noWords`: No word on the toolbar names what a preset colours (FR-021), and the toolbar takes no typed colour.
+- `await chooseTool(frame, input, "Lasso");`: Each tool shows its own presets (FR-020).
+- `await chooseTool(frame, input, "Lasso");`: With a selection, a Lasso preset colours its stroke and a Fill preset fills it.
+- `await chooseTool(frame, input, "Lasso");`: With nothing selected, a preset leaves every object as written and colours the next line drawn.
+- `await chooseTool(frame, input, "Pen");`: At most 12 presets: every tool and Add colour stay in view, and only the chosen preset is pressed.
+- `await expect(options).toBeVisible();`: A tap on the active preset, the new one, closes its colour options.
+- `await chooseTool(frame, input, "Pen");`: The Pen gains two presets and keeps the second one chosen; the Fill keeps its third.
+- `assert.equal((await editorDebug(page)).source, source, "A preset change entered the source`: Presets are preferences: choosing and adding them leaves the figure's source as written.
+- `await input.penStroke([await strokePoint(page, rectangle, 0.1)]);`: A locked selection survives a tap that misses (FR-052); unlocked, the same tap clears it.
+- `await input.penStroke([await strokePoint(page, curve, 0.3)]);`: Edit Points dims the rest of the figure and locks it (FR-053).
+- `paintedOpacity`: The opacity an element is painted with: the product of its own and its ancestors' opacities.
+- `area`: Each line goes one row lower on the free canvas; the result is the \draw statement it added.
+- `await toggleOptions(true);`: The colour options hold the palette, the wheel, Opacity, Hex, the exact xcolor field, and Edit.
+- `removeColour`: Edit shows the commands that reorder and remove the toolbar's colours; until then they are hidden.
+- `paletteColours`: The palette is the active collection of Settings › Colors, laid out in rows.
+- `await exact.fill("red!50!blue");`: An xcolor expression applied in the exact field becomes the preset and is written as authored.
+- `await toggleOptions(true);`: One typed, then dismissed by Escape, is discarded.
+- `await toggleOptions(true);`: A wheel colour at full opacity is written as an rgb triple, never as HTML hex.
+- `await toggleOptions(true);`: A hex code at full opacity is written as its rgb triple, with no opacity.
+- `await tap(hex);`: The field puts the caret after its digits when it takes focus; a user selects them and types over them.
+- `// such as \begin{scope} repeat between strokes, so only the \draw lines identify it.`: Three upright strokes; each one's text is the drawing it added to the source. Its record lines
+- `strokes`: such as \begin{scope} repeat between strokes, so only the \draw lines identify it.
+- `await chooseTool(frame, input, "Eraser");`: A sweep across the first stroke only.
+- `await chooseTool(frame, input, "Lasso");`: A Freehand lasso round the other two, then a drag on one of them moves both.
+- `await fitDiagram(frame, input);`: The startup view depends on the canvas size at mount; the user fits the figure through the zoom popup.
+- `// nodes of each element joined, since React writes one label as several nodes.`: The text an author reads on a surface, outside `outside`, in document order: the text
+- `texts`: nodes of each element joined, since React writes one label as several nodes.
+- `snap`: Inkscape's snapping popover lists the rules by name only (docs/prior-art/instructional-text.md, item 1).
+- `// beside the construction families (data-model Tool).`: The Shapes menu's circle numbers with lattice lock on: field labels and the insert button,
+- `await setSnapRule(frame, input, "Lattice", true);`: beside the construction families (data-model Tool).
+- `settings`: Settings rows carry a label and, for a slider, its value in a user unit (item 5).
+- `await tap(settings.getByRole("button", { name: "Keyboard shortcuts", exact: true }));`: VS Code prompts for the keys only once recording starts (item 6).
+- `await chooseTool(frame, input, "Pen");`: The curve refinement names its sliders and its buttons (item 8); its values are figure coordinates, with no unit word.
+- `await chooseTool(frame, input, "Lasso");`: The shipped default acts before we replace it.
+- `rowTexts`: Each row reads its command name, then its keys.
+- `all`: VS Code prefixes each command with its category; the category here is the command's menu.
+- `await search.fill("left");`: The search field finds a command by name.
+- `await tap(row("Align: Left"));`: A press on the row records; keys that another command has move with a warning, as GNOME moves them.
+- `await search.fill("");`: The search field finds a command by the keys pressed while it records keys.
+- `assert.deepEqual(await keysOf("View: Zoom In"), ["Ctrl+=", "Ctrl+Shift+="]);`: Moving one of two keys leaves the other with its command.
+- `await search.fill("Insert: Grid");`: Escape cancels a pending move.
+- `menu`: The row menu, by long press or right-click, removes or resets the row's keys.
+- `await tap(settings.getByRole("button", { name: "Close settings", exact: true }));`: A double tap on an equation opens its editor, as a double-click opens an equation in Word.
+- `anchors`: A drawn stroke is a polyline and a simplified one a Bézier curve.
+- `latticeStep`: The lattice step Properties shows, with nothing selected, after the figure's options are set to `options`.
+- `// alignment guide, is written on whole lattice points.`: A line placed between two off-lattice pen positions, away from every object point and
+- `await chooseShape(frame, input, "Line");`: alignment guide, is written on whole lattice points.
+- `await chooseTool(frame, input, "Lasso");`: A Bézier control point dragged to an off-lattice pen position lands on a whole lattice point.
+- `// The lattice point (9,9) is clear of every object, of the object menu, and of the canvas`: The placed line stays selected, with its controls near the curve; clear it on empty canvas first.
+- `await input.touch([at(9, 9)]);`: The lattice point (9,9) is clear of every object, of the object menu, and of the canvas corners.
+- `await input.touch([await stableCenter(frame.getByRole("toolbar", { name: "Selection", exac`: Control handles show next to a point chosen in Edit Points: choose the start (2,4) to reach (4,7).
+- `ownPanel`: Each panel is its own: its title and its close button, with no tab to the other panel.
+- `await tap(documentPanelButton("Properties"));`: Scenario 1: Properties replaces Layers.
+- `await tap(properties.getByRole("button", { name: "Close properties", exact: true }));`: The panel's own close button closes it, and the bar follows.
+- `for (const [name, panel] of [["Layers", layers], ["Properties", properties]] as const) {`: Scenario 2: a second tap on the bar button closes its panel.
+- `await tap(documentPanelButton("Layers"));`: Code is in the same one-panel state (data-model Panel `open`).
+- `showsFigure`: The figure's attributes: its scale, lattice step, and bounds (FR-060a).
+- `// the tool's options live in its Active Tool Menu.`: With a drawing tool chosen and nothing selected, Properties still shows the figure;
+- `await chooseTool(frame, input, "Pen");`: the tool's options live in its Active Tool Menu.
+- `await chooseTool(frame, input, "Lasso");`: A selection replaces the figure with the object.
+- `canvas`: A tap on empty canvas, above and left of the line and clear of the panel, clears the selection; the figure returns.
+- `await barMenu("title").button.click();`: No other surface holds the figure's attributes.
+- `if ((await trigger.getAttribute("aria-pressed")) === "false") {`: A tool's first tap activates it and a preset's first tap chooses it; the next tap opens its popover.
+- `checkControls`: The figure's Properties hold X scale, Y scale, and the bounds Mode (FR-060a); a rectangle's hold more.
+- `await expect(panel).toBeVisible();`: The panel opens after the tap; count its controls once they are shown.
+- `await input.touch([(await emptyCanvasGesture(frame, [{ x: 0, y: 0 }]))[0]]);`: The inserted line stays selected and its control may cover the circle; tap empty canvas to dismiss it.
+- `await tap(panel.getByRole("button", { name: "New layer", exact: true }));`: A new layer is a named scope; layers are listed front first.
+- `await tap(panel.getByRole("button", { name: "Rename Layer 1", exact: true }));`: Renaming writes the scope's name.
+- `await tap(panel.getByRole("button", { name: "Line", exact: true }));`: The selected line moves into the layer's scope.
+- `layered`: Hiding takes the line off the canvas and leaves the source as it is; showing brings it back (data-model Layer).
+- `await chooseTool(frame, input, "Lasso");`: The pen drags the line of an unlocked layer, and not of a locked one.
+- `await fitDiagram(frame, input);`: With the panel open, the fitted view keeps the line in the canvas left of it.
+- `await expect`: A press on an object in a layer takes the object, not the whole layer.
+- `aside`: The selected line's control stays off the open panel.
+- `await tap(panel.getByRole("button", { name: "Raise Ground", exact: true }));`: Raising puts the layer in front: later in the source, first in the list.
+- `await tap(panel.getByRole("button", { name: "Delete Layer 2", exact: true }));`: Deleting asks first, then removes the scope.
+- `badge`: A long name may ellipsize; the type badge must remain legible.
+- `await tap(panel.getByRole("button", { name: "Line", exact: true }));`: The line itself may join the later layer.
+- `keyboardTop`: iPadOS reports the keyboard as a shorter visual viewport over an unchanged layout.
+- `await drag(await stableCenter(toolbarItem(frame, "Lasso")), edges.right);`: A drag that starts on a tool or on the toolbar's edge is not a dock drag (FR-010).
+- `from`: While a drag runs, each screen edge shows a drop zone, and no zone holds a word.
+- `y`: One sweep along y = 0 crosses both left lines and the curve, and stops short of the right line.
+- `await input.touch([`: The whole sweep is one undo step.
+- `sweepTop`: Each shape's top point is the top centre of its box; a short vertical sweep crosses only that point.
+- `assertOpenedAtTop`: The remaining arc of a closed curve centred at `centre`: its radii, its start on the curve, and a small gap around the top.
+- `await input.touch([`: One sweep is one undo step.
+- `codeSelection`: The source lines the code pane's selection highlight spans, as the author sees them.
+- `authored`: The line's bounds reach down beside the circle, so only a short place beside the circle is free.
+- `lock`: The strip still offers the selection's actions: the lock is in view and works.
+- `await input.penStroke([`: The pen picks the neighbour directly, without clearing the selection first.
+- `stroke`: The curve's stroke, as 101 points on the page.
+- `await tap(`: The other line is separated from the curve and its floating control.
+- `await tap(await settledCenter(anchor));`: In Selecting, a tap on a point of the curve is a tap on the curve.
+- `await tap(`: Positive baseline: that same line is selectable once the curve is unlocked.
+- `await expect.poll(() => strip.getByRole("button").allInnerTexts()).toEqual(["Lock", "Dupli`: One shape: Lock, Duplicate, More (contracts/surfaces.md, Object menu).
+- `await expect(selectedPoints(frame)).toHaveCount(1);`: The session stays in point editing with the moved point as its scope.
+- `await input.penStroke([await center()]);`: A tap on the selected point takes it out of the scope and moves nothing.
+- `await expect(selectedPoints(frame)).toHaveCount(1);`: The step changed the cornered point, which stays selected (FR-054).
+- `await expect(selectedPoints(frame)).toHaveCount(2);`: The Undo restored the two deleted points, which stay selected (FR-054); a tap adds a third.
+- `await history("Undo", authored);`: Undo and Redo select the rectangle that the step changed, whatever was selected before (FR-054).
+- `await chooseTool(frame, input, "Pen");`: Undo of a drawn stroke leaves nothing selected, though the stroke was selected.
+- `drawn`: The stroke is the one rendered object besides the rectangle and the line.
+- `await input.penStroke([await strokePoint(page, line, 0.5)]);`: A Code edit that removes the selected object leaves nothing selected, and Properties shows the figure (FR-060a).
+- `command`: Undo selects the circles that the step moved (FR-054).
+- `anchors`: Anchors are the square handles; round ones are control points.
+- `await expect(selectedPoints(frame)).toHaveCount(1);`: The point stays chosen after a point command.
+- `contacts`: Each contact adds its point at its own place: a double tap on a point that is already there adds none.
+- `await doubleTap(await strokePoint(page, curve, 0.25));`: The first tap selects the curve; the second makes the pair a double tap, which opens its points.
+- `await doubleTap(await strokePoint(page, curve, along));`: In point editing a double tap on the curve adds a point there, as a double-click does in Inkscape's node tool.
+- `await doubleTap((await emptyCanvasGesture(frame, [{ x: 0, y: 0 }]))[0]);`: A double tap off the curve leaves point editing and keeps the curve selected.
+- `await expect(frame.locator("svg [data-source-id]").first()).toBeAttached();`: The source has the stroke before the canvas has drawn it.
+- `box`: A lasso selects the whole curve: a tap on so dense a stroke lands on one of its points.
+- `menu`: More holds Cut, Copy, Paste, and Delete; Duplicate is on the Object menu itself (contracts/surfaces.md).
+- `// editor's throttled change notification arrive before this rapid sequence.`: Use the observed button positions: locator stability waits can let the
+- `await page.mouse.click(render.x + render.width / 2, render.y + render.height / 2);`: editor's throttled change notification arrive before this rapid sequence.
+- `buttons.find((button) => button.getAttribute("aria-label") === "Share and Export")!.click(`: The list of Share and Export is in the page one task after the press on its button.
+- `await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();`: The whole width goes to the canvas.
+- `await setSnapRule(frame, input, "Lattice", false);`: The corpus measures the fitter on the drawn samples, so no snap moves a stroke's ends.
+- `// point and the whole trace, at most 140 pt across, on the canvas.`: 100% is the printed size, 96/72 px to the point. A view of 200% puts a few screen pixels on each
+- `zoom`: point and the whole trace, at most 140 pt across, on the canvas.
+- `await chooseTool(frame, input, "Lasso");`: A tap on empty canvas clears the selection, so each trace starts with none.
+- `// and each trace is written as the pen recorded it (#27).`: This story measures the fitter on every recorded sample, so the draw-time simplification is off
+- `await setPenSimplification(frame, input, "0");`: and each trace is written as the pen recorded it (#27).
+- `pixelsPerPoint`: Screen pixels per point of the figure, from the canvas's own drawing surface.
+- `box`: The free canvas is the part above the floating rail.
+- `screen`: The trace drawn about the canvas centre at the figure's scale; screen y runs down.
+- `drawn`: A stroke stays as drawn (FR-025): its drawing is the recorded samples joined by straight segments.
+- `assert.deepEqual(`: Every pen event's channels, in order, are in the record.
+- `const [first] = stroke.samples;`: The recorded samples are the corpus trace, moved to where the pen drew it.
+- `// The command starts from the Simplification option, so restore its default after drawing`: Simplify refits the stroke (FR-027); the accepted curve stays within the trace's error of the samples.
+- `await setPenSimplification(frame, input, "0.25");`: The command starts from the Simplification option, so restore its default after drawing the trace raw.
+- `await chooseTool(frame, input, "Lasso");`: Restore Original Stroke returns the source as drawn.
+- `whole`: A tap that lands on an anchor of a short stroke selects that point; Done returns to the stroke.
+- `// that delivery window, then use the canvas again to catch hidden mutation.`: The old bridge throttles source notifications by 250 ms. Observe beyond
+- `await page.waitForTimeout(600);`: that delivery window, then use the canvas again to catch hidden mutation.
+- `await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();`: Properties closed the Code panel: one panel is open at a time (FR-060).
+- `await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();`: Code and Properties are panels, one open at a time (FR-060).
+- `// view state a moment after, and a page reports its console to the launch log; none is th`: Copy TikZ writes no file of the document. The panels opened above write the preferences and the
+- `assert.deepEqual(`: view state a moment after, and a page reports its console to the launch log; none is the document.
+- `assert.equal(result.revision, initial.revision);`: A Code edit replaces the source in the canvas's session (research R3).
+- `packed`: The record names the readings once and holds one row of values for each sample.
+- `PRINTED_PX_PER_CM`: CSS px per figure centimetre at printed size: 96 CSS px per inch (FR-041).
+- `PRINTED_SCALE`: The canvas scale at printed size: the canvas draws in TeX points, 72.27 to the inch.
+- `canvasFreeArea`: The part of the canvas, in page coordinates, that the dock leaves: the canvas viewport less the dock on the edge it is docked to.
+- `rulerLabels`: Each labelled tick of a ruler, in page coordinates: its label and its position along the ruler.
+- `figurePoint`: The page position of a figure point, in centimetres, read from the labelled ticks of both rulers.
+- `shownTransform`: The canvas transform that the canvas shows.
+- `shownZoom`: The zoom that the canvas shows, as a whole percentage of printed size.
+- `// right edges, and at least 44 px clear of its top and of the dock (research R8).`: A figure four times wider than high is fitted across the canvas: 44 px from its left and
+- `fitted`: right edges, and at least 44 px clear of its top and of the dock (research R8).
+- `await page.setViewportSize({ width: 1000, height: 700 });`: While the view is fitted, a change of window size fits it again.
+- `canvas`: A zoom ends the fit: a later change of window size keeps the scale.
+- `configHome`: After a restart the file opens at the view it was left in, and the file holds no view.
+- `await author(String.raw'\begin{tikzpicture}`: Normal Size after a zoom: one centimetre of the figure is 96 / 2.54 CSS px.
+- `await page.locator(".document-bar").click({ position: { x: 3, y: 3 } });`: A press on the document bar, so the key goes to the shell.
+- `for (const testId of ["canvas-top-ruler", "canvas-left-ruler"] as const) {`: The ruler labels are figure numbers, without a unit, one centimetre apart in figure units.
+- `input`: The status line reads the pointer in figure coordinates, without a unit.
+- `readout`: The readout at the canvas's lower trailing corner, Zoom out and Zoom in beside it.
+- `await chooseTool(frame, input, "Lasso");`: Select the rectangle with the Lasso.
+- `snap`: Snap at the lower leading corner toggles; Snapping rules opens the four rules.
+- `draw`: A bowed stroke; it stays as drawn, one history step.
+- `assert.equal(loaded.revision, initial.revision);`: A Code edit replaces the source in the canvas's session (research R3).
+- `await chooseTool(frame, "mouse", "Pen");`: A drawn stroke reaches the source pane; every authored line stays as written.
+- `await postCanvasCommand({`: A load of no newer revision than the session's does not replace the drawing.
+- `await undo();`: One Undo returns the authored bytes; one Redo returns the stroke.
+- `release`: A snapshot cancelled while its image is pending leaves the drawing ready for the next request.
+- `await page.reload();`: The reopened document shows the same drawing in the same editor state and goes on editing.
+- `lines`: The record's lines are the opening record, the scope, its drawing, and the closing record: none blank, none indented.
+- `draw`: One gesture in the same view of the first figure, so both drawings record the same samples; Simplify refits it.
+- `await expect(restore).toBeVisible();`: The stroke stays selected, so its object menu offers its original.
+- `// is written as the pen recorded it rather than simplified as it is drawn (#27).`: This story compares the drawn stroke with an identical drawing in a later figure, so the stroke
+- `await setPenSimplification(frame, input, "0");`: is written as the pen recorded it rather than simplified as it is drawn (#27).
+- `duplicateFigure`: The later figure carries the recorded drawing's text without its record.
+- `assert.equal(`: The later figure stays byte for byte.
+- `whole`: A tap that lands on an anchor selects that point; Done returns to the stroke.
+- `simplify`: Simplify refits the selected stroke from its recorded ink; Accept writes the refit (FR-027).
+- `await chooseTool(frame, input, "Pen");`: New strokes take #112233 at half opacity, from the Pen's first preset.
+- `// written as the pen recorded it rather than simplified as it is drawn (#27).`: This story follows the ink's colour and opacity through Restore and Simplify, so the stroke is
+- `await setPenSimplification(frame, input, "0");`: written as the pen recorded it rather than simplified as it is drawn (#27).
+- `await tap(hex);`: The field puts the caret after its digits when it takes focus; a user selects them and types over them.
+- `await expect.poll(async () => (await canvasSnapshot()).originalInk.length).toBe(1);`: The Pen keeps the stroke as drawn, with its recorded ink (FR-025).
+- `await selectStroke();`: Restore and Simplify repeat exactly from the same record.
+- `await expect.poll(storedSource).toBe(refitted);`: The record survives a reopened session and still drives restore and refit.
+- `copied`: The copy is the editor's complete current source, not the host pane's throttled copy of it.
+- `await page.getByRole("button", { name: "Preview: right sidebar", exact: true }).click();`: TeX compiles the edited diagram, and the edit survives the view switches.
+- `// the final source.`: The document bar's Undo walks back to the authored bytes, and its Redo walks forward to
+- `bar`: the final source.
+- `await documentHistory("Undo").click();`: The stroke is one step of the document's history (FR-012b): one Undo returns the authored source.
+- `// at least one device pixel wide at every zoom, as pdf.js paints the lines of a PDF`: The first stroke is no longer selected, so only its own paint shows it. A line is painted
+- `// ('getScaleForStroking', src/display/canvas.js) and as Inkscape's Visible Hairlines mode`: at least one device pixel wide at every zoom, as pdf.js paints the lines of a PDF
+- `paintedWidths`: (`getScaleForStroking`, src/display/canvas.js) and as Inkscape's Visible Hairlines mode does.
+- `await expect(strokes).toHaveCount(1);`: The canvas paints the stroke that remains.
+- `emptied`: A record whose drawing is removed in the Code panel does not stop the canvas.
+- `wave`: Samples 6 px apart: every part of the ink is within reach of a point of the stroke.
+- `assert.ok(`: A moved stroke keeps its extent. A stroke with one point pulled away grows by the drag.
+- `assert.ok(Math.abs(after.x - before.x - 120) < 40 && Math.abs(after.y - before.y - 150) < `: Snap rounds the move to the grid, so the displacement is within one grid step of the drag.
+- `point`: A finger held by the other hand is the move modifier: the same drag then moves one point.
+- `point`: The lowest part of the wave: a point pulled down from there makes the stroke taller and moves no edge but the bottom.
+- `await new Promise((resolve) => setTimeout(resolve, 900));`: Past the default of "Hold to move a point" (450 ms).
+- `await page.locator(".document-bar").getByRole("button", { name: "Undo", exact: true }).cli`: A drag with no hold still moves the stroke.
+- `input`: A pan makes the page report its view, and the host then writes the view of this draft.
+- `written`: An entry of an older build has no `locked` and no `hidden` (issue #80).
+- `await page.goto("about:blank");`: The person moves the file away, as the window says; the next start opens the draft.

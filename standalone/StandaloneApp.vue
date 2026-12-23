@@ -2,12 +2,14 @@
   <div class="tikz-standalone" :class="theme">
     <header class="document-bar">
       <div class="bar-menu title-menu" data-menu="title">
-        <button type="button" class="title-button" aria-haspopup="menu" :aria-expanded="openMenu === 'title'"
+        <button ref="titleMenuButton" type="button" class="title-button" aria-haspopup="menu" :aria-expanded="openMenu === 'title'"
           @click="toggleMenu('title')">{{ fileName }}</button>
         <div v-if="openMenu === 'title'" class="bar-menu-items" role="menu" :aria-label="fileName" @click="closeMenuAtChoice">
           <button type="button" role="menuitem" :disabled="document === null" @click="newDocument('tikzpicture')">New tikzpicture</button>
           <button type="button" role="menuitem" :disabled="document === null" @click="newDocument('tikzcd')">New tikzcd</button>
+          <hr class="menu-separator" />
           <button type="button" role="menuitem" :disabled="document === null" @click="openDocument">Open…</button>
+          <hr class="menu-separator" />
           <button type="button" role="menuitem" :disabled="document === null || !dirty" @click="save">Save</button>
           <button type="button" role="menuitem" :disabled="document === null" @click="saveAs">Save As…</button>
         </div>
@@ -32,19 +34,20 @@
           <RiEqualizerLine aria-hidden="true" size="22" />
         </button>
         <div class="bar-menu trailing" data-menu="share">
-          <button type="button" aria-label="Share and Export" title="Share and Export" aria-haspopup="menu"
+          <button ref="shareMenuButton" type="button" aria-label="Share and Export" title="Share and Export" aria-haspopup="menu"
             :aria-expanded="openMenu === 'share'" @click="toggleMenu('share')">
             <RiShareBoxLine aria-hidden="true" size="22" />
           </button>
           <div v-if="openMenu === 'share'" class="bar-menu-items" role="menu" aria-label="Share and Export" @click="closeMenuAtChoice">
             <button type="button" role="menuitem" :disabled="document === null" @click="copySource">Copy TikZ</button>
+            <hr class="menu-separator" />
             <button type="button" role="menuitem" :disabled="document === null" @click="exportDiagram('pdf')">PDF…</button>
             <button type="button" role="menuitem" :disabled="document === null" @click="exportDiagram('svg')">SVG…</button>
             <button type="button" role="menuitem" :disabled="document === null" @click="exportDiagram('png')">PNG…</button>
           </div>
         </div>
         <div class="bar-menu trailing" data-menu="more">
-          <button type="button" aria-label="More" title="More" aria-haspopup="menu"
+          <button ref="moreMenuButton" type="button" aria-label="More" title="More" aria-haspopup="menu"
             :aria-expanded="openMenu === 'more'" @click="toggleMenu('more')">
             <RiMoreLine aria-hidden="true" size="22" />
           </button>
@@ -89,7 +92,7 @@
             @panel="canvasPanel = $event" @status="onEditorStatus(view, $event)"
             @undo-request="undoDocument" @redo-request="redoDocument" @popover-opened="closeShellMenus"
             @construction="constructing = view === 'editor' && $event"
-            @host-popover-dismissed="closeShellMenus"
+            @host-popover-dismissed="closeShellMenus(true)"
             @settings-request="openSettings" />
         </div>
         <div v-if="bothOpen" class="pane-divider" role="separator" aria-label="Resize sidebars"
@@ -158,7 +161,7 @@ function savePreference(key: string, value: string): Promise<void> {
 }
 function editorPageUrl(view: { view?: "settings" }): string {
   const url = new URL("/tikz-editor/index.html", window.location.href);
-  url.hash = new URLSearchParams({ storage: JSON.stringify(preferences), ...view }).toString();
+  url.hash = new URLSearchParams({ storage: JSON.stringify(preferences), shell: "1", ...view }).toString();
   return url.href;
 }
 const settingsUrl = ref<string | null>(null);
@@ -218,14 +221,29 @@ const active = reactive<Record<Side, ViewId | null>>({ left: null, right: "edito
 const visited = reactive(new Set<ViewId>());
 type BarMenu = "title" | "share" | "more";
 const openMenu = ref<BarMenu | null>(null);
+const titleMenuButton = ref<HTMLButtonElement | null>(null);
+const shareMenuButton = ref<HTMLButtonElement | null>(null);
+const moreMenuButton = ref<HTMLButtonElement | null>(null);
+function menuButton(menu: BarMenu): HTMLButtonElement | null {
+  return menu === "title" ? titleMenuButton.value : menu === "share" ? shareMenuButton.value : moreMenuButton.value;
+}
 function toggleMenu(menu: BarMenu): void {
   openMenu.value = openMenu.value === menu ? null : menu;
 }
 function closeMenuAtChoice(event: MouseEvent): void {
   if (event.target instanceof Element && event.target.closest('[role="menuitem"]')) openMenu.value = null;
 }
-function closeShellMenus(): void {
+function closeShellMenus(focusButton = false): void {
+  const menu = openMenu.value;
   openMenu.value = null;
+  if (focusButton && menu !== null) {
+    const button = menuButton(menu);
+    button?.focus();
+    void nextTick(() => {
+      button?.focus();
+      setTimeout(() => button?.focus(), 0);
+    });
+  }
 }
 function closeShellMenusNotPressed(event: PointerEvent): void {
   if (openMenu.value === null) return;
@@ -666,7 +684,8 @@ async function exportDiagram(format: "pdf" | "svg" | "png"): Promise<void> {
 
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === "Escape" && openMenu.value !== null) {
-    closeShellMenus();
+    event.preventDefault();
+    closeShellMenus(true);
     return;
   }
   if ((event.ctrlKey || event.metaKey) && !event.altKey &&
@@ -684,9 +703,20 @@ function onKeydown(event: KeyboardEvent): void {
     else undoDocument();
     return;
   }
-  if ((event.ctrlKey || event.metaKey) && event.key === "s") {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
     event.preventDefault();
-    void save();
+    if (event.shiftKey) void saveAs();
+    else void save();
+    return;
+  }
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "o") {
+    event.preventDefault();
+    void openDocument();
+    return;
+  }
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "n") {
+    event.preventDefault();
+    void newDocument("tikzpicture");
   }
 }
 
@@ -707,7 +737,7 @@ async function copySource(): Promise<void> {
 }
 
 onMounted(() => {
-  window.addEventListener("keydown", onKeydown);
+  window.addEventListener("keydown", onKeydown, true);
   window.addEventListener("pointerdown", closeShellMenusNotPressed, true);
   window.addEventListener("mousedown", keepFocusAtButtonPress, true);
   window.addEventListener("beforeunload", onBeforeUnload);
@@ -733,7 +763,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  window.removeEventListener("keydown", onKeydown);
+  window.removeEventListener("keydown", onKeydown, true);
   window.removeEventListener("pointerdown", closeShellMenusNotPressed, true);
   window.removeEventListener("mousedown", keepFocusAtButtonPress, true);
   window.removeEventListener("beforeunload", onBeforeUnload);
@@ -832,6 +862,12 @@ body,
 .document-bar .bar-menu-items button {
   justify-content: flex-start;
   white-space: nowrap;
+}
+
+.menu-separator {
+  margin: 2px 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
 }
 
 .document-bar button[aria-expanded="true"] {
