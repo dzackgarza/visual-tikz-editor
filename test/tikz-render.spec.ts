@@ -1,4 +1,15 @@
-
+import {
+  latexBaseFontSizePt,
+  resolveTikzDataDir,
+  resolveTikzTemplatePath,
+  renderTikz as sharedRenderTikz,
+  type TikzRenderConfig,
+  type TikzRenderRequest,
+  type TikzRenderResult,
+  tikzTemplateCommands,
+  tikzTemplateCompletions,
+  tikzTemplateDependencyHash,
+} from "@dzack/tikz-render/tikz-render";
 import { strict as assert } from "assert";
 import { ChildProcess, spawnSync } from "child_process";
 import { randomBytes } from "crypto";
@@ -7,18 +18,6 @@ import { existsSync, readdirSync, readFileSync, statSync } from "fs";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import path from "path";
-import {
-  latexBaseFontSizePt,
-  renderTikz as sharedRenderTikz,
-  type TikzRenderRequest,
-  type TikzRenderConfig,
-  resolveTikzDataDir,
-  resolveTikzTemplatePath,
-  type TikzRenderResult,
-  tikzTemplateCommands,
-  tikzTemplateCompletions,
-  tikzTemplateDependencyHash,
-} from "@dzack/tikz-render/tikz-render";
 
 const renderTikz = (request: TikzRenderRequest, config: Omit<TikzRenderConfig, "timeoutMs">) =>
   sharedRenderTikz(request, { ...config, timeoutMs: 30_000 }, "preview");
@@ -318,6 +317,13 @@ describe("TikZ render service (issue #14)", function () {
     }
     const sessionBin = await mkdtemp(path.join(tmpdir(), "zettlr-tikz-session-"));
     try {
+      for (let render = 0; render < 3; render++) {
+        await writeFile(
+          path.join(sessionBin, `diagram-${render}.tikz`),
+          "\\begin{tikzpicture}\n\\draw (0,0) -- (1,1);\n\\end{tikzpicture}\n",
+        );
+      }
+      const docPath = path.join(sessionBin, "test.md");
       const config = {
         tikzAssetDir: TIKZ_ASSET_DIR,
         templatePath: TIKZ_TEMPLATE,
@@ -329,7 +335,12 @@ describe("TikZ render service (issue #14)", function () {
         for (let render = 0; render < 3; render++) {
           results.push(
             await renderTikz(
-              { source: TIKZCD_OK, kind: "raw", language: "tikzcd", docPath: NO_DOC_PATH },
+              {
+                source: `\\input{diagram-${render}.tikz}`,
+                kind: "raw",
+                language: "tikz",
+                docPath,
+              },
               config,
             ),
           );
@@ -370,18 +381,32 @@ describe("TikZ render service (issue #14)", function () {
       for (const tool of ["pandoc", "pdflatex"]) {
         await symlink(hostToolPath(tool), path.join(binDir, tool));
       }
+      const figuresDir = path.join(binDir, "figures");
+      await mkdir(path.join(figuresDir, "tikz", "shapes"), { recursive: true });
+      await writeFile(
+        path.join(figuresDir, "tikz", "shapes", "diagram.tikz"),
+        "\\begin{tikzpicture}\n\\draw (0,0) -- (1,1);\n\\end{tikzpicture}\n",
+      );
       const request = {
-        source: TIKZCD_OK,
+        source: "\\input{diagram.tikz}",
         kind: "raw" as const,
-        language: "tikzcd" as const,
-        docPath: NO_DOC_PATH,
+        language: "tikz" as const,
+        docPath: path.join(binDir, "test.md"),
       };
       const config = {
         tikzAssetDir: TIKZ_ASSET_DIR,
         templatePath: TIKZ_TEMPLATE,
         cacheDir,
+        figuresSourceDir: figuresDir,
         env: { ...process.env, PATH: binDir },
       };
+
+      const compiled = await renderTikz(request, { ...config, env: process.env });
+      assert.ok(
+        compiled.ok,
+        `the figure compiles with each tool: ${JSON.stringify(compiled).slice(0, 400)}`,
+      );
+      await mkdir(path.join(figuresDir, "tikz", "later"));
 
       const before = await renderTikz(request, config);
       assert.deepEqual(before, { ok: false, kind: "missing-tools", missing: ["pdf2svg"] });
@@ -919,7 +944,7 @@ describe("TikZ render service (issue #14)", function () {
     await mkdir(path.join(configuredDir, "filters"), { recursive: true });
     await writeFile(
       path.join(configuredDir, "filters/tikzcd.lua"),
-      "-- ZETTLR_TIKZ_RENDER_PROTOCOL=3\n-- configured filter\n",
+      "-- ZETTLR_TIKZ_RENDER_PROTOCOL=4\n-- configured filter\n",
     );
     await writeFile(path.join(configuredDir, "filters/utilities.lua"), "-- configured utilities\n");
 
@@ -937,7 +962,7 @@ describe("TikZ render service (issue #14)", function () {
     await mkdir(path.join(userPandocDir, "templates"), { recursive: true });
     await writeFile(
       path.join(userPandocDir, "filters/tikzcd.lua"),
-      "-- ZETTLR_TIKZ_RENDER_PROTOCOL=3\n-- live user filter\n",
+      "-- ZETTLR_TIKZ_RENDER_PROTOCOL=4\n-- live user filter\n",
     );
     await writeFile(path.join(userPandocDir, "filters/utilities.lua"), "-- live user utilities\n");
     await writeFile(

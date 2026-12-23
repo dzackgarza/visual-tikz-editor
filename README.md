@@ -33,7 +33,7 @@ To use the editor in a browser without the desktop package, run `just run` from 
 
 ### TeX render and export
 
-The **TeX render** view and **Export** compile the diagram with `pandoc`, `pdflatex`, and `pdf2svg`. They read a Pandoc filter and template from `~/.pandoc`, which must support renderer protocol 3. If `~/.pandoc` does not exist, copy the filter and template from this repository:
+The **TeX render** view and **Export** compile the diagram with `pandoc`, `pdflatex`, and `pdf2svg`. They read a Pandoc filter and template from `~/.pandoc`, which must support renderer protocol 4. If `~/.pandoc` does not exist, copy the filter and template from this repository:
 
 ```sh
 mkdir -p ~/.pandoc

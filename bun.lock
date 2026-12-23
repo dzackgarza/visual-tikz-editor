@@ -11,7 +11,7 @@
         "@codemirror/state": "^6.7.1",
         "@codemirror/theme-one-dark": "6.1.3",
         "@codemirror/view": "6.43.9",
-        "@dzack/tikz-render": "https://github.com/dzackgarza/zettlr-pandoc/releases/download/tikz-render-v0.2.0/dzack-tikz-render-0.2.0.tgz",
+        "@dzack/tikz-render": "https://github.com/dzackgarza/zettlr-pandoc/releases/download/tikz-render-v0.3.0/dzack-tikz-render-0.3.0.tgz",
         "@remixicon/vue": "4.9.0",
         "@tauri-apps/api": "^2",
         "@tauri-apps/plugin-clipboard-manager": "2.3.2",
@@ -59,9 +59,9 @@
 
     "@codemirror/view": ["@codemirror/view@6.43.9", "", { "dependencies": { "@codemirror/state": "^6.7.0", "crelt": "^1.0.6", "style-mod": "^4.1.0", "w3c-keyname": "^2.2.4" } }, "sha512-sTuUzTpPMFebRhg6dawChoKKgndIwfjmJgKVxBefPElcU2NwQ6AFroupk0SFqEerQyZOGRfDNnSN8Dw/lMAsXw=="],
 
-    "@dzack/external-process": ["@dzack/external-process@https://github.com/dzackgarza/zettlr-pandoc/releases/download/tikz-render-v0.2.0/dzack-external-process-0.2.0.tgz", {}, "sha512-UN/munwlI9e5VWnr47FdTdGHbJbxR253tFU1utlbXJRlk2P18JWkYqDCYzqWSek+z4dIfvrIsDnYLPCdScmSKw=="],
+    "@dzack/external-process": ["@dzack/external-process@https://github.com/dzackgarza/zettlr-pandoc/releases/download/tikz-render-v0.3.0/dzack-external-process-0.3.0.tgz", {}, "sha512-9L7kE0INT7hEf3K9Lbc3pF9O7u1AKFmer47o/LZQ1ox3jtM5GGafD+kxde49lLPJsh+wjcdu0Bhjpm96/2uRRg=="],
 
-    "@dzack/tikz-render": ["@dzack/tikz-render@https://github.com/dzackgarza/zettlr-pandoc/releases/download/tikz-render-v0.2.0/dzack-tikz-render-0.2.0.tgz", { "dependencies": { "@dzack/external-process": "https://github.com/dzackgarza/zettlr-pandoc/releases/download/tikz-render-v0.2.0/dzack-external-process-0.2.0.tgz", "async-mutex": "^0.5.0", "viewerjs": "1.14.0", "vue": "^3.5.43" } }, "sha512-PdR3HiWu9WIX15MaKgR8qAS2BakVFtp/aZGBmgfI0/1pM3JLx+ecZjBZUE4R3ZBRCA/KTUonRUYcGs3BVFZkPw=="],
+    "@dzack/tikz-render": ["@dzack/tikz-render@https://github.com/dzackgarza/zettlr-pandoc/releases/download/tikz-render-v0.3.0/dzack-tikz-render-0.3.0.tgz", { "dependencies": { "@dzack/external-process": "https://github.com/dzackgarza/zettlr-pandoc/releases/download/tikz-render-v0.3.0/dzack-external-process-0.3.0.tgz", "async-mutex": "^0.5.0", "viewerjs": "1.14.0", "vue": "^3.5.43", "zod": "^4.6.5" } }, "sha512-59eUMPy3QRfkq/6ZsEjb5VRa5yKq/8g12+nIiwvU//doNupI594XAHX6PcOKVR0Kc7iy5zYRjEdWhcJRi+L9xQ=="],
 
     "@esbuild/aix-ppc64": ["@esbuild/aix-ppc64@0.28.2", "", { "os": "aix", "cpu": "ppc64" }, "sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ=="],
 

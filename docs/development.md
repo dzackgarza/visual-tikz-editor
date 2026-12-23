@@ -121,7 +121,7 @@ gh release create workbench-<short sha> --target <sha> --title "Standalone workb
 
 The production renderer uses the user's Pandoc filter and standalone template.
 An explicit filter directory is authoritative; otherwise the filter is read
-from the user's Pandoc data tree. The filter must declare protocol 3, either as
+from the user's Pandoc data tree. The filter must declare protocol 4, either as
 the current Lua constant or the legacy comment header used by older compatible
 trees. The current filter uses Pandoc's Lua modules directly and does not
 require a separate utilities file. The standalone template and its sibling
