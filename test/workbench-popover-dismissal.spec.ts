@@ -3,6 +3,7 @@ import {
   editorDebug,
   editorFrame,
   editorReady,
+  emptyCanvasGesture,
   fitDiagram,
   stableCenter,
   TABLET_VIEWPORTS,
@@ -69,13 +70,13 @@ describe("standalone workbench host boundary", function () {
         const input = await TabletInput.attach(page);
         await fitDiagram(frame, input);
         const at = await figureAxes(frame);
-        const empty = [at(10, 10), at(-1, -1), at(10, -1)];
+        const empty = async () => [at(10, 10), at(-1, -1), at(10, -1), ...(await emptyCanvasGesture(frame, [{ x: 0, y: 0 }]))];
         const menu = activeToolMenu(frame);
         const paths = async () => ((await editorDebug(page)).source.match(/\\draw/g) ?? []).length;
         await chooseTool(frame, input, "Shapes");
         await input.touch([await stableCenter(toolbarItem(frame, "Shapes"))]);
         await expect(menu).toBeVisible();
-        await input.penStroke([await pointOutside(menu, empty)]);
+        await input.penStroke([await pointOutside(menu, await empty())]);
         await expect(menu, "A tap on the canvas did not close the menu").toHaveCount(0);
         await input.touch([await stableCenter(toolbarItem(frame, "Shapes"))]);
         await expect(menu).toBeVisible();
@@ -88,7 +89,7 @@ describe("standalone workbench host boundary", function () {
         await chooseTool(frame, input, "Pen");
         await input.touch([await stableCenter(toolbarItem(frame, "Pen"))]);
         await expect(menu).toBeVisible();
-        const start = await pointOutside(menu, empty);
+        const start = await pointOutside(menu, await empty());
         await input.penStroke(Array.from({ length: 8 }, (_, i) => ({ x: start.x + i * 5, y: start.y + (i % 2) * 6 })));
         await expect(menu, "A pen stroke on the canvas did not close the Pen's menu").toHaveCount(0);
         await expect.poll(paths, { message: "The stroke that closed the Pen's menu was not drawn" }).toBe(7);

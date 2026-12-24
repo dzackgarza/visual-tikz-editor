@@ -122,10 +122,11 @@ describe("standalone workbench host boundary", function () {
             );
           }).toPass({ timeout: 5_000 });
           const sourceBefore = (await editorDebug(page)).source;
-          const xField = panel.getByRole("spinbutton", { name: "X shift", exact: true });
-          await tap(xField);
-          await page.keyboard.type("1");
-          await page.keyboard.press("Enter");
+          await tap(
+            panel
+              .getByRole("group", { name: "Paint type", exact: true })
+              .getByRole("button", { name: "Flat", exact: true }),
+          );
           await expect.poll(async () => (await editorDebug(page)).source).not.toBe(sourceBefore);
           await expect(grabber).toBeVisible();
           await tap(grabber);

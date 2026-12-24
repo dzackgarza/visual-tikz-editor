@@ -3,6 +3,7 @@ import {
   editorDebug,
   editorFrame,
   editorReady,
+  emptyCanvasGesture,
   fitDiagram,
   pasteCode,
   stableCenter,
@@ -37,11 +38,7 @@ describe("standalone workbench host boundary", function () {
             frame.getByRole("menu").first().getByRole("menuitem", { name: "Copy", exact: true }),
           ),
         ]);
-        const viewport = (await frame.locator('[data-canvas-viewport="true"]').boundingBox())!;
-        await input.longPress({
-          x: viewport.x + viewport.width * 0.85,
-          y: viewport.y + viewport.height * 0.2,
-        });
+        await input.longPress((await emptyCanvasGesture(frame, [{ x: 0, y: 0 }]))[0]);
         await input.touch([
           await stableCenter(
             frame.getByRole("menu").first().getByRole("menuitem", { name: "Paste", exact: true }),

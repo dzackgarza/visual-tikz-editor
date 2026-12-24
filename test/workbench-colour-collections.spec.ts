@@ -160,7 +160,7 @@ describe("standalone workbench host boundary", function () {
         const popup = frame.getByRole("dialog", { name: "Colour options" });
         await expect(popup).toBeVisible();
         await popup.getByLabel("Exact xcolor", { exact: true }).fill("red!50!blue");
-        await popup.getByRole("button", { name: "Apply exact color", exact: true }).click();
+        await popup.getByRole("button", { name: "Apply", exact: true }).click();
         await tap(blue);
         await expect(popup).toHaveCount(0);
         const mixed = await stroke(0.7);

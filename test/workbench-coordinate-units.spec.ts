@@ -45,18 +45,16 @@ describe("standalone workbench host boundary", function () {
           await stableCenter(documentPanelButton("Properties")),
         ]);
         await expect(panel).toBeVisible();
-        await expect(panel.getByText("X shift", { exact: true })).toBeVisible();
+        await expect(panel.getByText("Line width", { exact: true })).toBeVisible();
         const lineText = await panel.innerText();
         assert.doesNotMatch(lineText, unitWord, `Line inspector: ${lineText.match(unitWord)?.[0]}`);
-        const xshift = panel
-          .locator('[class*="compactNumberField"]', { hasText: "X shift" })
-          .locator("input");
-        await xshift.fill("2");
-        await xshift.press("Enter");
-        await expect.poll(async () => (await editorDebug(page)).source).toMatch(/xshift=2cm/);
         await input.touch([await strokePoint(page, grid, 0.5)]);
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual(["path:1"]);
-        await expect(panel.getByText("Step", { exact: false }).first()).toBeVisible();
+        const step = panel.getByRole("spinbutton", { name: "Step", exact: true });
+        await expect(step, "The grid's step is not in figure coordinates").toHaveValue("1");
+        await step.fill("2");
+        await step.press("Enter");
+        await expect.poll(async () => (await editorDebug(page)).source).toMatch(/step=2(?![\d.])/);
         const gridText = await panel.innerText();
         assert.doesNotMatch(gridText, unitWord, `Grid inspector: ${gridText.match(unitWord)?.[0]}`);
         await input.touch([

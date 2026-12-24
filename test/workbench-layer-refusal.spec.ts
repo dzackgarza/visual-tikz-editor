@@ -39,14 +39,26 @@ describe("standalone workbench host boundary", function () {
           documentPanelButton("Layers"),
         );
         const panel = sidePanel(frame, "Layers");
+        const front = panel.getByRole("button", { name: "Front layer", exact: true });
+        // The first tap on the layer selects it and the second opens its menu, which still acts
+        // on the selection that the first tap replaced.
+        const moveSelectionToFront = async () => {
+          await tap(front);
+          await tap(front);
+          await tap(
+            panel
+              .getByRole("menu", { name: "Actions for Front", exact: true })
+              .getByRole("menuitem", { name: "Move selection here", exact: true }),
+          );
+        };
         const before = await source();
         await tap(panel.getByRole("button", { name: "Coordinate", exact: true }));
         await expect.poll(async () => (await editorDebug(page)).selection.length).toBe(1);
-        await tap(panel.getByRole("button", { name: "Move selection to Front", exact: true }));
+        await moveSelectionToFront();
         await expect(frame.getByTestId("canvas-warning-message")).toContainText("out of order");
         assert.equal(await source(), before, "The coordinate moved after the line that uses it");
         await tap(panel.getByRole("button", { name: "Line", exact: true }));
-        await tap(panel.getByRole("button", { name: "Move selection to Front", exact: true }));
+        await moveSelectionToFront();
         await expect
           .poll(source)
           .toMatch(/\\begin\{scope\}\[name=Front\]\s*\\draw \(a\) -- \(-4,-16\);\s*\\end\{scope\}/);

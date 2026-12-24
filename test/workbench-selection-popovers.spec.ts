@@ -69,8 +69,8 @@ describe("standalone workbench host boundary", function () {
           ],
           [
             "the colour picker",
-            properties.locator('[aria-haspopup="dialog"][aria-label="Color"]'),
-            frame.getByRole("group", { name: "Color", exact: true }),
+            properties.locator('[aria-haspopup="dialog"][aria-label="Stroke color"]'),
+            frame.getByRole("group", { name: "Stroke color", exact: true }),
           ],
         ];
         for (const [name, trigger, popup] of popups) {

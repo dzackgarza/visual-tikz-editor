@@ -122,7 +122,10 @@ export function refinementClearanceStories(tablets: (typeof TABLET_VIEWPORTS)[nu
                 height: Math.max(...ys) - Math.min(...ys),
               };
               const popup = (await result.boundingBox())!;
-              assert.ok(clear(popup, stroke), `${label}: the curve refinement covers its stroke`);
+              assert.ok(
+                clear(popup, stroke),
+                `${label}: the curve refinement ${JSON.stringify(popup)} covers its stroke ${JSON.stringify(stroke)}`,
+              );
               assert.ok(
                 clear(popup, (await rail.boundingBox())!),
                 `${label}: the curve refinement covers the rail`,

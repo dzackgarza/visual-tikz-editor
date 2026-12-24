@@ -36,7 +36,7 @@ describe("standalone workbench host boundary", function () {
         ]);
         const panel = sidePanel(frame, "Layers");
         const title = panel.getByRole("button", {
-          name: "Long foreground layer Layer",
+          name: "Long foreground layer layer",
           exact: true,
         });
         const badge = title.getByText("Layer", { exact: true });
