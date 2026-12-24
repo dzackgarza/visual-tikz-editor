@@ -34,7 +34,7 @@ build: install tikz-editor
 
 [doc("Build a Linux desktop package with an application entry and icon.")]
 [private]
-package:
+package: install
     bun run package
     @just -f ~/ai-review-ci/justfiles/rust.just -d . _rust-sweep
 

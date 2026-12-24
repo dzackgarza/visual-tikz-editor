@@ -1,10 +1,3 @@
-/**
- * Stories of the built desktop package: the Tauri shell, its file host, and the page in
- * WebKitGTK. Run them with `just test-desktop`, which builds the package first. The
- * Chromium stories of `test/workbench-browser.spec.ts` hold the same behaviour for pen
- * and finger; `package.ts` gives the limits of the driver.
- */
-
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -33,7 +26,6 @@ describe("desktop package", function () {
     );
   const source = async () => (await debug()).source;
   const strokeRecords = async () => ((await source()).match(/% workbench-ink:/g) ?? []).length;
-  /** The window boxes of the drawn paths, in document order. */
   const pathBoxes = () =>
     app.script(
       z.array(z.object({ id: z.string(), x: z.number(), y: z.number(), width: z.number(), height: z.number() })),
@@ -74,7 +66,6 @@ describe("desktop package", function () {
     await editorReady();
     assert.equal(await strokeRecords(), 0);
 
-    // Three strokes, one after another: each is in the source and on the canvas with no step between them.
     await app.press("Pen");
     const starts = [
       { x: -380, y: -250 },
@@ -91,7 +82,6 @@ describe("desktop package", function () {
       })
       .toBe(3);
 
-    // Lasso: a tap on a stroke selects it, and a drag on its ink moves it whole.
     await app.press("Lasso");
     const onInk = wave(-380, -250)[5];
     await app.contact([onInk]);
@@ -107,7 +97,6 @@ describe("desktop package", function () {
       `the drag changed the extent of the stroke: ${JSON.stringify(before)} -> ${JSON.stringify(moved)}`,
     );
 
-    // A colour tap colours the selected stroke, and no other.
     await app.press("Colour 2");
     await expect
       .poll(async () => ((await source()).match(/\\draw\[blue\]/g) ?? []).length, {
@@ -115,7 +104,6 @@ describe("desktop package", function () {
       })
       .toBe(1);
 
-    // Delete removes the stroke with its record, and Undo returns both.
     await app.keys([KEY.delete]);
     await expect.poll(strokeRecords, { message: "Delete did not remove the stroke" }).toBe(2);
     assert.equal((await pathBoxes()).length, 2);
@@ -123,7 +111,6 @@ describe("desktop package", function () {
     await expect.poll(strokeRecords, { message: "Undo did not return the stroke" }).toBe(3);
     await expect.poll(async () => (await pathBoxes()).length).toBe(3);
 
-    // The press that closes the Shapes menu places nothing.
     await app.press("Shapes");
     await app.press("Shapes");
     await expect.poll(toolOptions, { message: "the Shapes menu did not open" }).toBe(1);
@@ -132,7 +119,6 @@ describe("desktop package", function () {
     await expect.poll(toolOptions, { message: "the press on the canvas did not close the Shapes menu" }).toBe(0);
     assert.equal(await source(), withMenu, "the press that closed the Shapes menu changed the diagram");
 
-    // Text: a tap places a text in edit, the typed keys are its text, and Escape ends the edit.
     await app.press("Text");
     await app.contact([{ x: 250, y: 200 }]);
     await expect
@@ -149,7 +135,6 @@ describe("desktop package", function () {
       .toEqual([expect.stringMatching(/^\s*\\node at \([^)]*\) \{x\+y\};$/)]);
     const drawn = await source();
 
-    // Zoom by the control and by the wheel with Ctrl, to both limits: the canvas renders and keeps the diagram.
     const zoomTo = async (level: string): Promise<void> => {
       await app.press("Zoom and display");
       await app.press(level);
@@ -158,7 +143,6 @@ describe("desktop package", function () {
         "const zoom = document.querySelector('button[aria-label=\"Zoom and display\"]'); if (zoom.getAttribute('aria-expanded') === 'true') zoom.click(); return null;",
       );
     };
-    // The driver's wheel does not reach the page, so the page makes the events that the canvas's handler takes.
     const wheel = (deltaY: number, count: number) =>
       app.script(
         z.null(),
@@ -189,7 +173,6 @@ describe("desktop package", function () {
     assert.equal(await source(), drawn, "the zoom changed the diagram");
     await expect.poll(async () => (await pathBoxes()).filter((path) => path.width > 150).length).toBe(3);
 
-    // A stroke after the zoom is recorded as the first strokes were.
     await app.press("Pen");
     await app.contact(wave(-100, 260));
     await expect.poll(strokeRecords, { message: "the stroke after the zoom is not in the source" }).toBe(4);
@@ -201,12 +184,8 @@ describe("desktop package", function () {
   });
 
   it("shows none of the observations of the usability report of 2026-11-12", async function () {
-    // specs/001-product-design/audit.md, "The report": eleven observations of the running app that a
-    // predicate can read (SC-001). The twelfth, that the interface departs from the patterns of notebook
-    // applications, is the subject of the specification as a whole.
     app = await DesktopApp.start();
     await editorReady();
-    /** The accessible names of the visible controls of the current frame that match `selector`. */
     const names = (selector: string) =>
       app.script(
         z.array(z.string()),
@@ -214,10 +193,8 @@ describe("desktop package", function () {
            .map((control) => (control.getAttribute('aria-label') ?? control.textContent ?? '').trim());`,
         [selector],
       );
-    /** The visible lines of text of the current frame. */
     const lines = () =>
       app.script(z.array(z.string()), "return document.body.innerText.split('\\n').map((line) => line.trim()).filter(Boolean);");
-    /** A line that teaches is a sentence; a label is short and has no full stop. */
     const sentences = async () => (await lines()).filter((line) => line.length > 30 || /[.!?]$/.test(line));
     const count = (selector: string) =>
       app.script(z.number(), "return [...document.querySelectorAll(arguments[0])].filter((item) => item.getClientRects().length > 0).length;", [selector]);
@@ -228,19 +205,16 @@ describe("desktop package", function () {
         [selector],
       );
 
-    // "The drawing toolbar holds a Layers button"; "Settings is a word, not an icon"; "'New strokes' beside a
-    // colour selector": the toolbar holds the tools and the colours, each by its symbol, and no word.
     const toolbar = await names("[data-diagram-tools] button, [data-diagram-tools] [role=radio]");
     assert.deepEqual(
       toolbar.map((name) => name.replace(/:.*$/, "")),
-      ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill", "Colour 1", "Colour 2", "Colour 3", "Add colour"],
+      ["Lasso", "Pen", "Eraser", "Shapes", "Text", "Fill", "Colour 1", "Colour 2", "Colour 3", "Add colour", "Snap", "Snapping rules"],
     );
     assert.equal(
       await app.script(z.string(), "return document.querySelector('[data-diagram-tools]').innerText.trim();"),
       "",
       "the drawing toolbar shows a word",
     );
-    // "The lasso icon is a rectangle": the symbol is a loop with its tail, drawn as paths, and holds no rectangle.
     assert.deepEqual(
       await app.script(
         z.object({ rectangles: z.number(), paths: z.number() }),
@@ -249,15 +223,12 @@ describe("desktop package", function () {
       ),
       { rectangles: 0, paths: 2 },
     );
-    // "The default zoom is 15 %": an untitled figure opens at printed size.
     assert.equal(await zoomReadout(), "100%");
-    // "The app teaches at every step; the eraser has help text": no surface shows a sentence.
     assert.deepEqual(await sentences(), [], "the canvas shows a sentence");
     await app.press("Eraser");
     await app.press("Eraser");
     await expect.poll(toolOptions, { message: "the Eraser's menu did not open" }).toBe(1);
     assert.deepEqual(await sentences(), [], "the Eraser's menu shows a sentence");
-    // "Buttons open a popup but a second press does not close it".
     await app.press("Eraser");
     await expect.poll(toolOptions, { message: "a second press on the Eraser did not close its menu" }).toBe(0);
     const zoomOpen = () =>
@@ -267,10 +238,8 @@ describe("desktop package", function () {
     await app.press("Zoom and display");
     await expect.poll(zoomOpen, { message: "a second press on the zoom readout did not close its popover" }).toBe("false");
 
-    // "Properties and Layers open in one popup": each is a panel of its own, one at a time.
     const panels = async () => {
       await app.enterEditor();
-      // A panel is an aside that its title names.
       const open = await app.script(
         z.array(z.string()),
         `return [...document.querySelectorAll('aside')].filter((panel) => panel.getClientRects().length > 0)
@@ -287,7 +256,6 @@ describe("desktop package", function () {
     await app.press("Properties");
     await expect.poll(panels, { message: "a second press on Properties did not close its panel" }).toEqual([]);
 
-    // "A Dark Theme button": the document bar holds the title, the history, the panels, and the two menus.
     assert.deepEqual(await names(".document-bar button"), [
       "Unsaved Document",
       "Undo",
@@ -297,8 +265,6 @@ describe("desktop package", function () {
       "Share and Export",
       "More",
     ]);
-    // "File, Export, and other menus are not attached to their buttons": each list opens under its button,
-    // and a second press closes it.
     for (const [menu, button] of [["title", "Unsaved Document"], ["share", "Share and Export"], ["more", "More"]] as const) {
       const list = `.document-bar [data-menu="${menu}"] [role="menu"]`;
       await app.press(button);
@@ -313,11 +279,9 @@ describe("desktop package", function () {
       await app.press(button);
       await expect.poll(() => count(list), { message: `a second press on ${button} did not close its list` }).toBe(0);
     }
-    // "A tikzpicture document can switch to Quiver, and long text explains why Quiver is unavailable".
     assert.deepEqual(await names(".view-rail button"), ["Code: left sidebar", "Preview: right sidebar", "Canvas: right sidebar"]);
     assert.deepEqual(await sentences(), [], "the window shows a sentence");
 
-    // "Zooming in or out makes the renderer fail": the keys zoom in and out, and the canvas draws.
     await app.enterEditor();
     await app.contact([{ x: 200, y: 100 }]);
     for (const key of ["=", "=", "=", "-", "-", "-", "-", "-"]) {
@@ -328,8 +292,6 @@ describe("desktop package", function () {
   });
 
   it("zooms the figure by a touchpad pinch, about the place of the pinch, and keeps the window at its size", async function () {
-    // WebKitGTK answers a touchpad pinch itself: it magnifies the page, up to three times, and the page
-    // gets no event of it (ViewGestureController::setMagnification; issue #18).
     const file = join(await mkdtemp(join(tmpdir(), "desktop-pinch-")), "figure.tikz");
     await writeFile(file, "\\begin{tikzpicture}\n\\draw (0,0) circle (1);\n\\draw (3,0) circle (1);\n\\end{tikzpicture}\n");
     app = await DesktopApp.start({ args: [file] });
@@ -342,7 +304,6 @@ describe("desktop package", function () {
     };
     const canvasScale = () =>
       app.script(z.number(), "return Number(document.querySelector('[data-testid=\"canvas-world-stage\"]').dataset.canvasScale);");
-    /** The first circle in the window: its centre as an offset from the centre of the canvas, and its width. */
     const circle = () =>
       app.script(
         z.object({ x: z.number(), y: z.number(), width: z.number() }),
@@ -351,7 +312,6 @@ describe("desktop package", function () {
          return { x: box.x + box.width / 2 - (canvas.x + canvas.width / 2), y: box.y + box.height / 2 - (canvas.y + canvas.height / 2), width: box.width };`,
       );
     await expect.poll(async () => (await circle()).width, { message: "the canvas does not show the figure" }).toBeGreaterThan(100);
-    // The figure opens fitted to the canvas, and the fit follows the canvas until its layout has settled.
     let read = Number.NaN;
     await expect
       .poll(
@@ -365,7 +325,6 @@ describe("desktop package", function () {
       .toBe(true);
     const opened = { scale: await canvasScale(), circle: await circle() };
 
-    // The fingers move apart to twice their distance, with the pointer on the centre of the first circle.
     await app.pinch(opened.circle, [1.1, 1.25, 1.5, 1.75, 2]);
     assert.equal(await magnification(), 1, "the pinch magnified the window");
     await expect
@@ -378,7 +337,6 @@ describe("desktop package", function () {
       `the place under the pinch moved from (${opened.circle.x}, ${opened.circle.y}) to (${zoomed.x}, ${zoomed.y})`,
     );
 
-    // The fingers move together to half their distance: the figure is at its first size again.
     await app.pinch(zoomed, [0.9, 0.75, 0.6, 0.5]);
     assert.equal(await magnification(), 1, "the pinch magnified the window");
     await expect
@@ -388,7 +346,6 @@ describe("desktop package", function () {
   });
 
   it("shows the file and the reason in the window at a start on a view-state file of an older build", async function () {
-    // An entry of an older build has no `locked` and no `hidden` (issue #80).
     const seed = await mkdtemp(join(tmpdir(), "desktop-seed-"));
     const older = JSON.stringify({
       "untitled:41fd0c84-39a0-4f5d-9942-33af148f9ed6": {
@@ -413,7 +370,6 @@ describe("desktop package", function () {
 });
 
 describe("desktop package, when the file host stops before the window opens", function () {
-  // A start that opens no window gets no session; the harness then ends its own processes, and no application is left to stop.
   let app: DesktopApp | undefined;
 
   afterEach(async function () {
@@ -422,7 +378,6 @@ describe("desktop package, when the file host stops before the window opens", fu
   });
 
   it("shows in a window why the file host stopped, for a command line that names no file", async function () {
-    // The host cannot open a diagram that is not there, and stops before it serves a page (issue #80).
     const absent = join(await mkdtemp(join(tmpdir(), "desktop-absent-")), "absent.tikz");
     const started = await DesktopApp.start({ args: [absent] });
     app = started;
@@ -435,13 +390,11 @@ describe("desktop package, when the file host stops before the window opens", fu
 describe("desktop package, the launch log", function () {
   let app: DesktopApp;
 
-  // The web process has ended when this story ends, so the window has no page to picture.
   afterEach(async function () {
     await app.stop();
   });
 
   it("holds an error thrown in the editor frame, with the frame and the stack, and the end of the web process, with WebKit's reason", async function () {
-    // FR-066 and the "Done when" of issue #71: the log is the evidence of a failure on a person's machine.
     app = await DesktopApp.start();
     await app.enterWindow();
     await expect
@@ -461,8 +414,6 @@ describe("desktop package, the launch log", function () {
     assert.ok(frame!.includes("tikz-editor"), `the log names the frame ${frame}, not the editor frame`);
     assert.ok(stack!.includes("thrownInTheEditorFrame"), `the log gives "${stack}" as the stack`);
 
-    // The web process is the child of the shell that renders the page. SIGKILL ends it as the kernel does when memory
-    // runs out; WebKit's own handler takes a SIGSEGV that another process sends, and the process goes on.
     const webProcess = spawnSync("pgrep", ["-P", String(app.pid), "-f", "WebKitWebProcess"], { encoding: "utf8" }).stdout.trim();
     assert.match(webProcess, /^\d+$/, "the shell has not exactly one web process");
     process.kill(Number(webProcess), "SIGKILL");
@@ -479,11 +430,9 @@ describe("desktop package, when the application gets a signal", function () {
     await app.stop();
   });
 
-  // SIGTERM is the signal of a session logout and of `kill`; SIGKILL gives the application no step of its own (issue #81).
   for (const signal of ["SIGTERM", "SIGKILL"] as const) {
     it(`leaves no file host after ${signal}`, async function () {
       app = await DesktopApp.start();
-      // The file host is the child process of the shell that serves the window's page.
       const hostOfShell = () => {
         const found = spawnSync("pgrep", ["-P", String(app.pid), "-x", "workbench-host"], { encoding: "utf8" });
         return found.stdout.trim();
