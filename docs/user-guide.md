@@ -25,7 +25,7 @@ Three views show the same source: Code, the editor of the diagram, and TeX rende
 
 ## Drawing dock
 
-The dock holds these controls in this order: Select, Lasso, Pen, Eraser, Geometry, Label, Bucket, Color with saved swatches, Undo, Redo, Layers, Properties, and Settings. Drag the dock from its edge to move it: drop it on a screen edge to dock it there, or anywhere else to let it float.
+The dock holds these controls in this order: Lasso, Pen, Eraser, Shapes, Text, Fill, the colour presets of the active tool, Add colour, Snap, and Snapping rules. The Lasso is the one selection tool: a tap selects an object, and a drag from empty canvas selects the objects inside its shape. Drag the dock from its edge to move it: drop it on a screen edge to dock it there, or anywhere else to let it float.
 
 | Control | Action |
 | --- | --- |
