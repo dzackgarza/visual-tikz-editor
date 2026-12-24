@@ -21,7 +21,7 @@ export const TABLET_VIEWPORTS = [
 ] as const;
 
 /** The weekly run repeats what a push proves on its smallest case (.github/workflows/development.yml). */
-export const WEEKLY = process.env.GITHUB_EVENT_NAME === "schedule";
+export const WEEKLY = ["schedule", "workflow_dispatch"].includes(process.env.GITHUB_EVENT_NAME ?? "");
 
 /**
  * The viewports of a story whose claim does not depend on the window's layout. Such a story proves
