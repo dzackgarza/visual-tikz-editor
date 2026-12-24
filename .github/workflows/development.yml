@@ -14,6 +14,13 @@ jobs:
       profile: 'bun'
       infra_ref: 'main'
       setup_recipe: _ci-environment
+      # The parts share one build of the canvas. The second file holds the commit that the submodule pins.
+      setup_cache_paths: |
+        vendor/tikz-editor/src
+        vendor/tikz-editor/.built
+      setup_cache_key_files: |
+        scripts/build-tikz-editor.mjs
+        .git/modules/vendor/tikz-editor/fork/HEAD
       # test-ci gives each part its share; the stories take most of the time, so they have twelve jobs.
       parts: >-
         ["checks", "logic",
