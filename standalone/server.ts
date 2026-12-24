@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { editorStateSchema } from "../vendor/tikz-editor/embed/src/editor-state";
+import { editorStateSchema } from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/editor-state";
 import { parseMathJaxMacros } from "@dzack/tikz-render/mathjax-config";
 import { projectQuiverMacros } from "../src/quiver-macros";
 import { reportPageErrors } from "./page-reporter";

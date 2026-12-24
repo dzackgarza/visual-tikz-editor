@@ -130,9 +130,9 @@ import type { QuiverMacroProjection } from "../src/quiver-macros";
 import { contiguousSourceLineRanges, isTikzcdSource } from "../src/source-block";
 import type { TikzRenderResult } from "@dzack/tikz-render/tikz-render";
 import { tikzEditorMode, type TikzPreviewModeId } from "../src/preview-modes";
-import { keepFocusAtButtonPress } from "../vendor/tikz-editor/embed/src/button-focus";
+import { keepFocusAtButtonPress } from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/button-focus";
 import { focusFrame } from "../src/keyboard-focus";
-import type { Panel } from "../vendor/tikz-editor/embed/src/commands";
+import type { Panel } from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/commands";
 import TikzWorkbench from "../src/ui/TikzWorkbench.vue";
 import SourceEditor from "./SourceEditor.vue";
 

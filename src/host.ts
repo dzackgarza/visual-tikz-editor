@@ -2,28 +2,28 @@
 import type { TikzRenderSuccess } from "@dzack/tikz-render/live-preview";
 import type { QuiverMacroProjection } from "./quiver-macros";
 import type { TikzRenderRequest, TikzRenderResult } from "@dzack/tikz-render/tikz-render";
-import type { EditorState } from "../vendor/tikz-editor/embed/src/editor-state";
-import type { ChangedRange } from "../vendor/tikz-editor/embed/src/commands";
+import type { EditorState } from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/editor-state";
+import type { ChangedRange } from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/commands";
 
-export type { ChangedRange, HostCommand } from "../vendor/tikz-editor/embed/src/commands";
+export type { ChangedRange, HostCommand } from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/commands";
 export type {
   CommandFailure,
   CommandReply,
   EditorEvent,
   EditorNotification,
-} from "../vendor/tikz-editor/embed/src/events";
-export { editorStateSchema } from "../vendor/tikz-editor/embed/src/editor-state";
+} from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/events";
+export { editorStateSchema } from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/editor-state";
 export {
   commandReplySchema,
   editorEventSchema,
   editorNotificationSchema,
-} from "../vendor/tikz-editor/embed/src/events";
-export type { EditorState } from "../vendor/tikz-editor/embed/src/editor-state";
-export type { OriginalStroke } from "../vendor/tikz-editor/embed/src/original-ink";
+} from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/events";
+export type { EditorState } from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/editor-state";
+export type { OriginalStroke } from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/original-ink";
 export type {
   EditorSnapshot,
   EditorSnapshotResult,
-} from "../vendor/tikz-editor/embed/src/snapshot-protocol";
+} from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/snapshot-protocol";
 export { requestEditorSnapshot } from "./editor-snapshot";
 export { requestEditorSource } from "./editor-source";
 

@@ -1,4 +1,4 @@
-import { sourceReplySchema } from "../vendor/tikz-editor/embed/src/events";
+import { sourceReplySchema } from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/events";
 import { requestEditor } from "./editor-request";
 
 export async function requestEditorSource(

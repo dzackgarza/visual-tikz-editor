@@ -121,7 +121,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { TikzWorkbenchHost, TikzWorkbenchTheme } from "../host";
 import type { TikzLivePreviewTarget } from "@dzack/tikz-render/live-preview";
 import { defaultTikzPreviewMode, type TikzPreviewModeId } from "../preview-modes";
-import type { Panel } from "../../vendor/tikz-editor/embed/src/commands";
+import type { Panel } from "../../vendor/tikz-editor/fork/apps/zettlr-embed/src/commands";
 import { TIKZ_PREVIEW_PROVIDERS, type TikzPreviewProvider } from "./providers";
 
 const props = withDefaults(

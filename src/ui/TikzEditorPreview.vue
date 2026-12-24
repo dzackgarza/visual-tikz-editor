@@ -19,12 +19,12 @@
 <script setup lang="ts">
 
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
-import type { HostCommand, Panel } from "../../vendor/tikz-editor/embed/src/commands";
+import type { HostCommand, Panel } from "../../vendor/tikz-editor/fork/apps/zettlr-embed/src/commands";
 import {
   type EditorNotification,
   editorNotificationSchema,
   FRAME_PROTOCOL_VERSION,
-} from "../../vendor/tikz-editor/embed/src/events";
+} from "../../vendor/tikz-editor/fork/apps/zettlr-embed/src/events";
 import {
   type TikzEditorSourceSession,
   tikzEditorReplacement,

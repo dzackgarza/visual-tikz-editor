@@ -1,16 +1,10 @@
 <template>
-  <!-- A frame whose color-scheme differs from its page's paints an opaque backdrop (CSS Color Adjustment 1, §2.3). -->
   <iframe ref="frame" class="settings-window" title="Settings" :src="url" :style="{ colorScheme: theme }" />
 </template>
 
 <script setup lang="ts">
-/**
- * The canvas editor's Settings window over the whole app (FR-062): the editor page in its
- * Settings view. It saves each setting through the shell and closes on its own close button.
- */
-
 import { onBeforeUnmount, onMounted, ref } from "vue";
-import { editorNotificationSchema } from "../vendor/tikz-editor/embed/src/events";
+import { editorNotificationSchema } from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/events";
 import type { TikzWorkbenchHost, TikzWorkbenchTheme } from "../src/host";
 
 const props = defineProps<{ url: string; host: TikzWorkbenchHost; theme: TikzWorkbenchTheme }>();
