@@ -115,6 +115,10 @@ tikz-editor-watch:
 tikz-editor-patch:
     bun run scripts/tikz-editor-dev.mjs patch
 
+[doc("Prepare the focused checks: the dependencies and the built page.")]
+[private]
+_prepare-test: build
+
 [doc("Rebuild the pinned Quiver assets.")]
 [private]
 update-quiver-vendor:
