@@ -62,10 +62,10 @@ test-commit:
 test-push:
     @just -f ~/ai-review-ci/justfiles/bun.just -d . test-push
 
-[doc("CI gate: the commit check, the whole suite under coverage, and the lint and debt checks.")]
+[doc("CI gate: the commit check, the whole suite under coverage, and the lint and debt checks. CI runs one QC_PART per parallel job (development.yml): the part logic is the fork's typecheck and tests, and the shared recipe divides the rest.")]
 [private]
 test-ci:
-    @just -f ~/ai-review-ci/justfiles/bun.just -d . test-ci
+    {{ if env("QC_PART", "all") == "logic" { "bun run test:logic" } else { "just -f ~/ai-review-ci/justfiles/bun.just -d . test-ci" } }}
 
 [doc("Scheduled whole-tree audit.")]
 [private]
@@ -86,6 +86,9 @@ _ci-environment:
         exit 1
     fi
     bun install --frozen-lockfile
+    if [[ "${QC_PART:-all}" == logic || "${QC_PART:-all}" == checks ]]; then
+        exit 0
+    fi
     bunx playwright install --with-deps chromium
     sudo apt-get update
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
