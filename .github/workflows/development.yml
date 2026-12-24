@@ -14,3 +14,9 @@ jobs:
       profile: 'bun'
       infra_ref: 'main'
       setup_recipe: _ci-environment
+      # test-ci gives each part its share; the stories take most of the time, so they have twelve jobs.
+      parts: >-
+        ["checks", "logic",
+        "tests-1-of-12", "tests-2-of-12", "tests-3-of-12", "tests-4-of-12", "tests-5-of-12",
+        "tests-6-of-12", "tests-7-of-12", "tests-8-of-12", "tests-9-of-12", "tests-10-of-12",
+        "tests-11-of-12", "tests-12-of-12"]

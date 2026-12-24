@@ -11,7 +11,11 @@ const distRoot = path.join(repoRoot, "standalone", "dist");
 const nodeCoverageDir = await mkdtemp(path.join(tmpdir(), "tikz-workbench-v8-node-"));
 const browserCoverageDir = await mkdtemp(path.join(tmpdir(), "tikz-workbench-v8-browser-"));
 
-const logic = spawnSync("bun", ["run", "test:logic"], { stdio: "inherit" });
+// The logic tests give no coverage of this repository, and a shard of the stories leaves them to the CI part "logic".
+const logic =
+  process.env.QC_TEST_SHARD === undefined
+    ? spawnSync("bun", ["run", "test:logic"], { stdio: "inherit" })
+    : { status: 0 };
 const suite =
   logic.status === 0
     ? spawnSync("bun", ["run", "test:browser"], {
