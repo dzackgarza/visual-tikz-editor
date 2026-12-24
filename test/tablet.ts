@@ -20,13 +20,15 @@ export const TABLET_VIEWPORTS = [
   { name: "landscape", width: 1024, height: 768 },
 ] as const;
 
+/** The weekly run repeats what a push proves on its smallest case (.github/workflows/development.yml). */
+export const WEEKLY = process.env.GITHUB_EVENT_NAME === "schedule";
+
 /**
  * The viewports of a story whose claim does not depend on the window's layout. Such a story proves
  * the same thing in both orientations, so a push runs it in one, and the weekly run in both. A story
  * about where something is placed, or about a panel that changes its form, uses TABLET_VIEWPORTS.
  */
-export const BEHAVIOUR_VIEWPORTS =
-  process.env.GITHUB_EVENT_NAME === "schedule" ? TABLET_VIEWPORTS : TABLET_VIEWPORTS.slice(0, 1);
+export const BEHAVIOUR_VIEWPORTS = WEEKLY ? TABLET_VIEWPORTS : TABLET_VIEWPORTS.slice(0, 1);
 
 export type Point = { x: number; y: number };
 

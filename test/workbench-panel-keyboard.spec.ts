@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import {
+  type Box,
   editorDebug,
   editorFrame,
   editorReady,
@@ -9,7 +10,6 @@ import {
   pasteCode,
   stableCenter,
   storyScreenshot,
-  strokePoint,
   TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
@@ -32,15 +32,47 @@ describe("standalone workbench host boundary", function () {
         \end{tikzpicture}`);
         await page.getByRole("button", { name: "Code: left sidebar", exact: true }).click();
         const frame = editorFrame(page);
-        const corner = frame.locator('svg [data-source-id="path:1"]').first();
-        await expect(corner).toBeVisible();
+        // A line of a grid has no area, so Playwright calls it hidden: the grid's box is that of all its lines.
+        const gridBox = async (): Promise<Box> => {
+          const inside = await frame
+            .locator('svg [data-source-id="path:1"]')
+            .evaluateAll((lines) => {
+              const boxes = lines.map((line) => line.getBoundingClientRect());
+              return {
+                left: Math.min(...boxes.map((box) => box.left)),
+                top: Math.min(...boxes.map((box) => box.top)),
+                right: Math.max(...boxes.map((box) => box.right)),
+                bottom: Math.max(...boxes.map((box) => box.bottom)),
+              };
+            });
+          const origin = await layoutBox(page.locator('iframe[title="TikZ visual editor"]'));
+          return {
+            x: origin.x + inside.left,
+            y: origin.y + inside.top,
+            width: inside.right - inside.left,
+            height: inside.bottom - inside.top,
+          };
+        };
+        const settledGridBox = async (): Promise<Box> => {
+          let settled!: Box;
+          await expect(async () => {
+            const earlier = await gridBox();
+            await page.waitForTimeout(100);
+            settled = await gridBox();
+            expect(settled).toEqual(earlier);
+            expect(settled.width * settled.height, "The grid is not drawn").toBeGreaterThan(0);
+          }).toPass({ timeout: 5_000 });
+          return settled;
+        };
+        await settledGridBox();
         const input = await TabletInput.attach(page);
         const tap = async (locator: Locator) => {
           await input.touch([await stableCenter(locator)]);
         };
         await fitDiagram(frame, input);
         await chooseTool(frame, input, "Lasso");
-        await input.penStroke([await strokePoint(page, corner, 0.1)]);
+        const drawn = await settledGridBox();
+        await input.penStroke([{ x: drawn.x, y: drawn.y + drawn.height * 0.1 }]);
         await expect.poll(async () => (await editorDebug(page)).selection).toEqual(["path:1"]);
         await tap(documentPanelButton("Properties"));
         const panel = frame.getByRole("complementary", { name: "Properties", exact: true });
@@ -58,13 +90,13 @@ describe("standalone workbench host boundary", function () {
         await reportVisibleHeight(keyboardTop);
         const viewport = (await frame.locator('[data-canvas-viewport="true"]').boundingBox())!;
         await expect(async () => {
-          const box = await layoutBox(corner);
+          const box = await gridBox();
           expect(box.y + box.height, "The keyboard covers the selected grid").toBeLessThanOrEqual(
             keyboardTop,
           );
         }).toPass({ timeout: 5_000 });
         assert.ok(
-          (await corner.boundingBox())!.y >= viewport.y,
+          (await gridBox()).y >= viewport.y,
           "The selected grid left the top of the canvas",
         );
         const panelBottom = async () => {
@@ -90,7 +122,7 @@ describe("standalone workbench host boundary", function () {
           Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
         await expect(async () => {
           expect(
-            overlap(await layoutBox(panel), await layoutBox(corner)),
+            overlap(await layoutBox(panel), await gridBox()),
             "The raised panel covers the selected grid",
           ).toBe(0);
         }).toPass({ timeout: 5_000 });

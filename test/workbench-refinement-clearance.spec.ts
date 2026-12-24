@@ -5,9 +5,10 @@ import {
   editorFrame,
   editorReady,
   stableCenter,
-  type TABLET_VIEWPORTS,
+  BEHAVIOUR_VIEWPORTS,
   TabletInput,
   waveAcross,
+  WEEKLY,
 } from "./tablet";
 import {
   chooseTool,
@@ -17,13 +18,24 @@ import {
   openSimplify,
   page,
   story,
+  useWorkbench,
 } from "./workbench-story";
 
-export function refinementClearanceStories(tablets: (typeof TABLET_VIEWPORTS)[number][]): void {
-  for (const tablet of tablets) {
+/**
+ * The fork picks the corner from the area that the rail and an open panel leave free, and unit tests
+ * cover that choice (test/web/freehand-popup-place.spec.ts). A push proves here that the area counts
+ * both the rail and the panel, with the rail at the left, where it leaves the least width.
+ */
+const DOCKS = WEEKLY ? (["bottom", "right", "top", "left"] as const) : (["left"] as const);
+
+describe("standalone workbench host boundary", function () {
+  this.timeout(240_000);
+  useWorkbench({ domSnapshots: false });
+
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
-      `keeps the curve refinement clear of its stroke, the rail, and Properties in every dock in ${tablet.name}`,
+      `keeps the curve refinement clear of its stroke, the rail, and Properties, docked ${DOCKS.join(", ")}, in ${tablet.name}`,
       async function () {
         await editorReady(page);
         const frame = editorFrame(page);
@@ -72,7 +84,8 @@ export function refinementClearanceStories(tablets: (typeof TABLET_VIEWPORTS)[nu
           top: { x: viewport.x + viewport.width / 2, y: viewport.y + 10 },
           left: { x: viewport.x + 10, y: viewport.y + viewport.height / 2 },
         };
-        for (const [dock, target] of Object.entries(dockTargets)) {
+        for (const dock of DOCKS) {
+          const target = dockTargets[dock];
           const from = await dockGripPoint(rail);
           await input.touch(
             Array.from({ length: 13 }, (_, i) => ({
@@ -152,4 +165,4 @@ export function refinementClearanceStories(tablets: (typeof TABLET_VIEWPORTS)[nu
       },
     );
   }
-}
+});

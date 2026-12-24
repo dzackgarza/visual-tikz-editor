@@ -1,12 +1,13 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
-import { editorDebug, editorFrame, editorReady, TABLET_VIEWPORTS, TabletInput, waveAcross } from "./tablet";
+import { BEHAVIOUR_VIEWPORTS, editorDebug, editorFrame, editorReady, TabletInput, waveAcross } from "./tablet";
 import { chooseTool, curveRefinement, openSimplify, page, story, useWorkbench } from "./workbench-story";
 
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  // The choice of the corner is unit-tested in the fork (test/web/freehand-popup-place.spec.ts).
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `places the curve refinement clear of its stroke wherever it is drawn, and Escape leaves the stroke as it was, in ${tablet.name}`,
