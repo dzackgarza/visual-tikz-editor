@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
-import { canvasSnapshot } from "./editor-snapshot";
+import { canvasSnapshot } from "./canvas-snapshot";
 import { editorDebug, editorFrame, editorReady, pasteCode } from "./tablet";
 import {
   author,

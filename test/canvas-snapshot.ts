@@ -1,8 +1,8 @@
 import { strict as assert } from "node:assert";
 import { randomUUID } from "node:crypto";
 import { expect } from "@playwright/test";
-import type { EditorSnapshot, EditorSnapshotResult, HostCommand } from "../src/host";
-import { snapshotResultSchema } from "../vendor/tikz-editor/embed/src/snapshot-protocol";
+import type { HostCommand } from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/commands";
+import { type EditorSnapshot, type EditorSnapshotResult, snapshotResultSchema } from "../vendor/tikz-editor/fork/apps/zettlr-embed/src/snapshot-protocol";
 import { editorDebug, editorReady } from "./tablet";
 import { page } from "./workbench-story";
 

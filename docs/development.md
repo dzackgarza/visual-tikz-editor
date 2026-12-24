@@ -71,7 +71,7 @@ A task or a phase of `specs/001-product-design/tasks.md` is complete only after 
 
 ### Writing a browser story
 
-- `test/workbench-<surface>.spec.ts` holds the stories of one surface. Each file finishes in 60 s, the bound of `just test-file` and of the push check; divide a file that comes near it. `test/workbench-story.ts` owns the server, the browser context, the recorders, and the helpers. Import from the host source only to assert a host type: the push check runs each story file that imports a changed host file. `test/editor-snapshot.ts` holds the helpers that check a snapshot of the canvas against the host's schema.
+- `test/workbench-<surface>.spec.ts` holds the stories of one surface. Each file finishes in 60 s, the bound of `just test-file` and of the push check; divide a file that comes near it. `test/workbench-story.ts` owns the server, the browser context, the recorders, and the helpers. Import from the host source only to assert a host type: the push check runs each story file that imports a changed host file. `test/canvas-snapshot.ts` holds the helpers that check a snapshot of the canvas against the frame protocol of the fork.
 - A story drives the real page with pen, touch, and mouse events through the helpers in `test/tablet.ts`. Each story runs in portrait and in landscape.
 - A defect gets a failing story before its repair.
 - Seven combined-session stories carry one drawing through a whole session: drawing, history, view switches, saving, export, and reopening. A new feature adds its step to the session story it belongs to.

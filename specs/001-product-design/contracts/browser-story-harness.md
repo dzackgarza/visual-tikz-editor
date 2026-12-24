@@ -1,7 +1,7 @@
 # Workbench browser stories: harness notes
 
 This records the design notes of the browser stories of the workbench (`bun run test:browser`):
-the shared setup `test/workbench-story.ts`, the canvas snapshot helpers `test/editor-snapshot.ts`,
+the shared setup `test/workbench-story.ts`, the canvas snapshot helpers `test/canvas-snapshot.ts`,
 and the story files `test/workbench-<surface>.spec.ts`. Each entry names the declaration or statement
 the note describes, then the note. Requirement numbers (FR-nnn) and task numbers (Tnnn)
 refer to `spec.md` and `tasks.md` of this feature; surface names refer to

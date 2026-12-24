@@ -7,7 +7,7 @@ import {
   canvasSnapshotReply,
   postCanvasCommand,
   requestCanvasSnapshot,
-} from "./editor-snapshot";
+} from "./canvas-snapshot";
 import { editorFrame, editorReady, pasteCode } from "./tablet";
 import {
   author,

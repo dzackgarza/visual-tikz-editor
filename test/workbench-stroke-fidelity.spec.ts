@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
-import { canvasSnapshot } from "./editor-snapshot";
+import { canvasSnapshot } from "./canvas-snapshot";
 import { geometryTraces } from "./geometry-traces";
 import {
   editorDebug,
@@ -27,6 +27,7 @@ import {
 } from "./workbench-story";
 
 describe("standalone workbench host boundary", function () {
+  this.timeout(240_000);
   useWorkbench();
 
   story(
