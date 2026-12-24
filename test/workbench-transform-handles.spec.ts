@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -9,7 +10,6 @@ import {
   settledCenter,
   stableCenter,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { chooseTool, documentHistory, page, story, useWorkbench } from "./workbench-story";
@@ -17,7 +17,7 @@ import { chooseTool, documentHistory, page, story, useWorkbench } from "./workbe
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `rotates a square 45 degrees by its handle with the pen in ${tablet.name}`,
@@ -58,7 +58,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `undoes a handle rotation, then a quarter-turn and a flip, and keeps transforming in ${tablet.name}`,

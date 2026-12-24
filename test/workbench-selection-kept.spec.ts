@@ -1,12 +1,12 @@
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
   fitDiagram,
   stableCenter,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import {
@@ -28,7 +28,7 @@ import {
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `the pen tap that closes the Lasso's Active Tool Menu keeps the selection, in ${tablet.name}`,
@@ -67,7 +67,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `after a press on a button, the arrow keys, Escape, and Delete act on the selection, in ${tablet.name}`,

@@ -2,12 +2,12 @@ import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import { canvasSnapshot } from "./editor-snapshot";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   fitDiagram,
   stableCenter,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import {
@@ -58,7 +58,7 @@ describe("standalone workbench host boundary", function () {
     String.raw`\end{tikzpicture}`,
   ].join("\n");
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `a stroke record the editor cannot read leaves its drawing on the canvas, is reported, and stays in the source, in ${tablet.name}`,

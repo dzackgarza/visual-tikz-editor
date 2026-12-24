@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -25,7 +26,7 @@ import {
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `reaches zoom and canvas aids by touch in ${tablet.name}`,
@@ -92,7 +93,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       {
         viewport: tablet,
@@ -141,7 +142,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `a zoom step with a pen stroke selected takes no longer than with nothing selected, in ${tablet.name}`,

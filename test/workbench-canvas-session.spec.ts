@@ -9,11 +9,11 @@ import {
   requestCanvasSnapshot,
 } from "./editor-snapshot";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorFrame,
   editorReady,
   fitDiagram,
   storyScreenshot,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import {
@@ -33,7 +33,7 @@ import {
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `keeps palm contact out of pen drawing and supports finger pan and pinch afterward in ${tablet.name}`,

@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -8,7 +9,6 @@ import {
   pasteCode,
   stableCenter,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { chooseTool, context, page, story, useWorkbench } from "./workbench-story";
@@ -16,7 +16,7 @@ import { chooseTool, context, page, story, useWorkbench } from "./workbench-stor
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `copies and pastes an element through long presses in ${tablet.name}`,

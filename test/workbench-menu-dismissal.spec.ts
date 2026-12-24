@@ -1,11 +1,11 @@
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   fitDiagram,
   type Point,
   stableCenter,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import {
@@ -27,7 +27,7 @@ describe("standalone workbench host boundary", function () {
   this.timeout(240_000);
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `a press on the canvas closes the title menu, Share and Export, and More and places nothing, and Escape closes them, in ${tablet.name}`,

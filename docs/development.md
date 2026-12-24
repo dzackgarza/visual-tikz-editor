@@ -72,7 +72,7 @@ A task or a phase of `specs/001-product-design/tasks.md` is complete only after 
 ### Writing a browser story
 
 - `test/workbench-<surface>.spec.ts` holds the stories of one surface. Each file finishes in 60 s, the bound of `just test-file` and of the push check; divide a file that comes near it. `test/workbench-story.ts` owns the server, the browser context, the recorders, and the helpers. Import from the host source only to assert a host type: the push check runs each story file that imports a changed host file. `test/editor-snapshot.ts` holds the helpers that check a snapshot of the canvas against the host's schema.
-- A story drives the real page with pen, touch, and mouse events through the helpers in `test/tablet.ts`. Each story runs in portrait and in landscape.
+- A story drives the real page with pen, touch, and mouse events through the helpers in `test/tablet.ts`. A story about where something is placed, or about a panel that changes its form, loops over `TABLET_VIEWPORTS`, portrait and landscape. Every other story loops over `BEHAVIOUR_VIEWPORTS`: its claim does not depend on the orientation, so a second one costs runner time and shows nothing new. A push runs it in portrait, and the weekly run repeats every story in both.
 - A defect gets a failing story before its repair.
 - Seven combined-session stories carry one drawing through a whole session: drawing, history, view switches, saving, export, and reopening. A new feature adds its step to the session story it belongs to.
 - Tap a control with `stableCenter`, which scrolls the control into view after its box settles. In the frame after a tool or colour choice, read a position with `settledCenter`.

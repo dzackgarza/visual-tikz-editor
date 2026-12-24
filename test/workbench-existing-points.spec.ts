@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -9,7 +10,6 @@ import {
   pasteCode,
   stableCenter,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
   waveAcross,
 } from "./tablet";
@@ -18,7 +18,7 @@ import { chooseTool, documentHistory, openSettings, page, story, useWorkbench } 
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `starts a new stroke near a raw stroke's end and leaves that stroke unchanged in ${tablet.name}`,
@@ -57,7 +57,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `draws from an existing point with the pen, and moves it under a held finger or a held pen, in ${tablet.name}`,

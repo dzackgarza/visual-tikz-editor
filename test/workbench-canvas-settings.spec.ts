@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
-import { editorFrame, editorReady, stableCenter, TABLET_VIEWPORTS, TabletInput } from "./tablet";
+import { BEHAVIOUR_VIEWPORTS, editorFrame, editorReady, stableCenter, TabletInput } from "./tablet";
 import {
   openSettings,
   page,
@@ -14,7 +14,7 @@ import {
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `offers only settings that act in the embedded editor in ${tablet.name}`,
@@ -52,7 +52,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `persists canvas aids and grid controls after reload in ${tablet.name}`,

@@ -1,12 +1,12 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
-import { editorDebug, editorFrame, editorReady, TABLET_VIEWPORTS, TabletInput } from "./tablet";
+import { BEHAVIOUR_VIEWPORTS, editorDebug, editorFrame, editorReady, TabletInput } from "./tablet";
 import { canvasFreeArea, chooseTool, page, story, useWorkbench } from "./workbench-story";
 
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `the ink of a pen stroke stays on the canvas after the pen lifts, and the thirtieth stroke is written as fast as the first, in ${tablet.name}`,

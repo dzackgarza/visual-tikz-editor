@@ -1,12 +1,12 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorFrame,
   editorReady,
   pasteCode,
   stableCenter,
   storyScreenshot,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { documentPanelButton, page, sidePanel, story, useWorkbench } from "./workbench-story";
@@ -14,7 +14,7 @@ import { documentPanelButton, page, sidePanel, story, useWorkbench } from "./wor
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `shows the physical size of one lattice step from the figure's own options in Properties in ${tablet.name}`,

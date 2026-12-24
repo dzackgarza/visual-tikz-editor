@@ -1,12 +1,12 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
   pasteCode,
   stableCenter,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { documentPanelButton, page, sidePanel, story, useWorkbench } from "./workbench-story";
@@ -14,7 +14,7 @@ import { documentPanelButton, page, sidePanel, story, useWorkbench } from "./wor
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `refuses to move a coordinate into a layer drawn after the line that uses it in ${tablet.name}`,

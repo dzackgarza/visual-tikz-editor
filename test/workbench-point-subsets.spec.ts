@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -9,7 +10,6 @@ import {
   selectedPoints,
   stableCenter,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { chooseTool, documentHistory, page, story, useWorkbench } from "./workbench-story";
@@ -17,7 +17,7 @@ import { chooseTool, documentHistory, page, story, useWorkbench } from "./workbe
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `leaves point editing with Escape and keeps the curve ready to edit in ${tablet.name}`,
@@ -54,7 +54,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `moves the touched point with a pen drag in point editing, as one undo step, in ${tablet.name}`,

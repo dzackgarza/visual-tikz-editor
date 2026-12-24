@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -8,7 +9,6 @@ import {
   pasteCode,
   stableCenter,
   storyScreenshot,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { chooseShape, documentHistory, page, story, useWorkbench, zoomControl } from "./workbench-story";
@@ -17,7 +17,7 @@ describe("standalone workbench host boundary", function () {
   this.timeout(240_000);
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `names the snap target it chooses, object points before alignment before the lattice, at two zooms and on a scaled lattice, in ${tablet.name}`,

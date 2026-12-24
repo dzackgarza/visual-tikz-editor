@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -8,7 +9,6 @@ import {
   pasteCode,
   stableCenter,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { chooseTool, documentPanelButton, page, sidePanel, story, useWorkbench } from "./workbench-story";
@@ -16,7 +16,7 @@ import { chooseTool, documentPanelButton, page, sidePanel, story, useWorkbench }
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `saves and applies an authored style by name after reopening in ${tablet.name}`,
@@ -70,7 +70,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `lists named styles from the preamble, figure, and picture body in ${tablet.name}`,

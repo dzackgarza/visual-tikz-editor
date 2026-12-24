@@ -36,7 +36,8 @@ for the Code panel; zod 4 for the protocol schemas. Research R6 and R7 add
 (viewport, layer visibility and lock) are kept outside the source through `persistence-save`, in `$XDG_CONFIG_HOME` and `$XDG_STATE_HOME`; the render cache is in `$XDG_CACHE_HOME` (FR-063).
 
 **Testing**: Mocha browser stories in Playwright Chromium (`bun run test:browser`) with the pen,
-touch, and mouse helpers of `test/tablet.ts`, in portrait and landscape; the fork's Vitest specs
+touch, and mouse helpers of `test/tablet.ts`, in portrait, with the stories about layout and the
+weekly run in landscape too; the fork's Vitest specs
 (`bun run test:logic`).
 
 **Target Platform**: Linux: the Tauri desktop window, and the local page in Chromium on a pen tablet and on a desktop. iPadOS drives the design and is not a target platform; a later use in a browser on an iPad is possible and has no task.

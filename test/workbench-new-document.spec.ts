@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect } from "@playwright/test";
 import { z } from "zod";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorFrame,
   editorReady,
   emptyCanvasGesture,
@@ -11,7 +12,6 @@ import {
   pasteCode,
   stableCenter,
   storyScreenshot,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import {
@@ -115,7 +115,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `recovers an untitled authored diagram after a server interruption in ${tablet.name}`,
@@ -192,7 +192,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `starts a new tikzpicture or tikzcd by touch in ${tablet.name}`,

@@ -1,13 +1,13 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
   fitDiagram,
   pasteCode,
   stableCenter,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { documentHistory, page, story, useWorkbench } from "./workbench-story";
@@ -15,7 +15,7 @@ import { documentHistory, page, story, useWorkbench } from "./workbench-story";
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `erases only the swept part of a circle, an ellipse, an arc path, and a rectangle, each sweep one undo step, in ${tablet.name}`,

@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   fitDiagram,
@@ -8,7 +9,6 @@ import {
   stableCenter,
   storyScreenshot,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { chooseTool, documentPanelButton, page, story, useWorkbench } from "./workbench-story";
@@ -16,7 +16,7 @@ import { chooseTool, documentPanelButton, page, story, useWorkbench } from "./wo
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `offers touch-sized floating Properties controls with no tabs in ${tablet.name}`,

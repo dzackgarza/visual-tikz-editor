@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -122,7 +123,7 @@ describe("standalone workbench host boundary", function () {
     },
   );
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `draws the axes distinct from major grid lines, undimmed, in both themes in ${tablet.name}`,
@@ -197,7 +198,7 @@ describe("standalone workbench host boundary", function () {
     },
   );
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `draws a dark canvas with a black stroke legible on it in ${tablet.name}`,

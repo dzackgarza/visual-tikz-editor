@@ -1,6 +1,13 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
-import { editorDebug, editorFrame, editorReady, stableCenter, TABLET_VIEWPORTS, TabletInput } from "./tablet";
+import {
+  BEHAVIOUR_VIEWPORTS,
+  editorDebug,
+  editorFrame,
+  editorReady,
+  stableCenter,
+  TabletInput,
+} from "./tablet";
 import {
   activeToolMenu,
   canvasFreeArea,
@@ -18,7 +25,7 @@ import {
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `Simplification in cm and Keep original stroke in the Pen's Active Tool Menu apply to each stroke as it is drawn, in ${tablet.name}`,
@@ -91,7 +98,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `the Pen's Simplification and Keep original stroke survive a restart and apply to the next stroke, in ${tablet.name}`,

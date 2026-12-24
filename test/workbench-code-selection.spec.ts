@@ -1,13 +1,13 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
   fitDiagram,
   pasteCode,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { chooseTool, page, story, useWorkbench } from "./workbench-story";
@@ -15,7 +15,7 @@ import { chooseTool, page, story, useWorkbench } from "./workbench-story";
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `shows a tapped element's source in the code pane, even one opened afterward, in ${tablet.name}`,

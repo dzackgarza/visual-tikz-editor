@@ -1,12 +1,12 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
   fitDiagram,
   pasteCode,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { chooseShape, page, setSnapRule, story, useWorkbench } from "./workbench-story";
@@ -14,7 +14,7 @@ import { chooseShape, page, setSnapRule, story, useWorkbench } from "./workbench
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `snaps a free arc's end to the nearby common angle by pen in ${tablet.name}`,
@@ -75,7 +75,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `sweeps an arc the way the pen went round, past a half circle, in ${tablet.name}`,
@@ -139,7 +139,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `builds circles on a diameter and through three points, and an arc through three points, by pen in ${tablet.name}`,
