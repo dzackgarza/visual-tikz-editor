@@ -1,11 +1,11 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import {
-  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
   pasteCode,
+  SESSION_VIEWPORTS,
   stableCenter,
   strokePoint,
   TabletInput,
@@ -27,7 +27,7 @@ import {
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of BEHAVIOUR_VIEWPORTS) {
+  for (const tablet of SESSION_VIEWPORTS) {
     story(
       { viewport: tablet, initialPage: "blank" },
       `carries one offline pen session through a pen stroke, a constructed line, a deletion, an erasure, and the whole history in ${tablet.name}`,

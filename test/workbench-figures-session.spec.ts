@@ -1,13 +1,13 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import {
-  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
   emptyCanvasGesture,
   fitDiagram,
   pasteCode,
+  SESSION_VIEWPORTS,
   settledCenter,
   stableCenter,
   strokePoint,
@@ -27,7 +27,7 @@ describe("standalone workbench host boundary", function () {
   this.timeout(240_000);
   useWorkbench();
 
-  for (const tablet of BEHAVIOUR_VIEWPORTS) {
+  for (const tablet of SESSION_VIEWPORTS) {
     story(
       { viewport: tablet },
       `carries one two-figure document through edits in each figure, the whole history, and a TeX compile in ${tablet.name}`,

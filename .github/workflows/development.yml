@@ -1,8 +1,9 @@
 name: Development diagnostics
 on:
   push: {}
-  # A push runs a story in both orientations only where its claim is about layout; this run repeats
-  # every tablet story in both.
+  # A push runs a story in both orientations only where its claim is about layout, and each feature's own
+  # story; this run repeats every tablet story in both, and adds the stories that carry one document
+  # through several features or wait for the renderer's whole time limit.
   schedule:
     - cron: '37 18 * * 6'
   workflow_dispatch: {}

@@ -15,12 +15,12 @@ import {
   useNativeFiles,
   workbench,
 } from "./native-files-story";
-import { editorReady, pasteCode, TABLET_VIEWPORTS } from "./tablet";
+import { BEHAVIOUR_VIEWPORTS, editorReady, pasteCode } from "./tablet";
 
 describe("standalone native file workflow", function () {
   useNativeFiles("files-layers");
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     it(`a hidden, locked layer reopens hidden and locked, and the source holds only its scope with name=, in ${tablet.name}`, async function () {
       await page.setViewportSize(tablet);
       const authored = String.raw`\begin{tikzpicture}

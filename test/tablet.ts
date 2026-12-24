@@ -30,6 +30,12 @@ export const WEEKLY = process.env.GITHUB_EVENT_NAME === "schedule";
  */
 export const BEHAVIOUR_VIEWPORTS = WEEKLY ? TABLET_VIEWPORTS : TABLET_VIEWPORTS.slice(0, 1);
 
+/**
+ * The viewports of a story that carries one document through several features. Each feature has its own
+ * story, which a push runs; the weekly run also proves that they work one after the other.
+ */
+export const SESSION_VIEWPORTS = WEEKLY ? TABLET_VIEWPORTS : [];
+
 export type Point = { x: number; y: number };
 
 /** Build the standalone page once per spec; every server in the spec serves this build. */

@@ -3,10 +3,17 @@ import { writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { chromium, expect } from "@playwright/test";
 import { createRenderProcessFixture } from "./render-process-fixture";
-import { buildWorkbench, editorReady, pasteCode, startWorkbench } from "./tablet";
+import { buildWorkbench, editorReady, pasteCode, startWorkbench, WEEKLY } from "./tablet";
 
+// The story waits for the renderer's whole time limit, so the weekly run has it. A push keeps its two
+// claims: @dzack/tikz-render stops a converter group at a short limit in its own tests, and
+// tikz-live-preview.spec.ts keeps the last good figure when a render fails.
 describe("render process lifetime through the standalone page", function () {
   this.timeout(120_000);
+
+  if (!WEEKLY) {
+    return;
+  }
 
   before(async function () {
     await buildWorkbench();

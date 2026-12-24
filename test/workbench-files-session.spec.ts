@@ -40,10 +40,16 @@ describe("standalone native file workflow", function () {
     };
     const onDisk = () => readFile(filePath, "utf8");
     const strokes = (source: string) => (source.match(/^[ \t]*% workbench-ink:/gm) ?? []).length;
-    /** One stroke on canvas that no tool rail, control or drawing covers; the canvas itself then holds `count` strokes. */
+    /**
+     * One stroke on canvas that no tool rail, control or drawing covers; the canvas itself then holds `count` strokes.
+     * Each stroke runs 40 px below the last, because a stroke that starts at another's end attaches to it there.
+     */
     const draw = async (count: number) => {
       await editorReady(page);
-      const path = await emptyCanvasGesture(frame, [{ x: 0, y: 0 }, { x: 50, y: 15 }, { x: 100, y: 30 }]);
+      const path = await emptyCanvasGesture(
+        frame,
+        [0, 50, 100].map((x) => ({ x, y: 0.3 * x + 40 * (count - 1) })),
+      );
       await page.mouse.move(path[0].x, path[0].y);
       await page.mouse.down();
       await page.mouse.move(path[2].x, path[2].y, { steps: 12 });
