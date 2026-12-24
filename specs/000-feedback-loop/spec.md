@@ -10,7 +10,7 @@
 | Command | What it runs | Bound |
 |---|---|---|
 | `bun run test:browser --grep '<story>'` | matching Mocha stories of the 12 files `test/*.spec.ts`, in Playwright Chromium | Mocha per-test `--timeout 240000`; no process bound |
-| `bun run test:logic` | `scripts/tikz-editor-dev.mjs test`: materializes `.cache/tikz-editor` from the pinned commit and `ZETTLR.patch` when absent, then `tsc --noEmit` and `vitest run` over the whole fork | none |
+| `bun run test:logic` | `tsc --noEmit` and `vitest run` over the whole fork, in the submodule `vendor/tikz-editor/fork` | none |
 | `just test-desktop` (private) | `just package`, then the stories of `test/desktop/` on Xvfb through WebKitWebDriver | none |
 | `just test-commit` (pre-commit) | shared `bun.just test-commit`: syntax check of staged files | shared QC |
 | `just test-push` (pre-push) | shared `bun.just test-push`: syntax check of outgoing commits | shared QC |
@@ -39,7 +39,7 @@ Runs keep screenshots and failure traces under `test-results/` (CI artifact `tes
 ### Functional Requirements
 
 - **FR-001**: The focused loop MUST run one story file or one story under a process bound: the shared runner `ai-test-focus` (Mocha runner) with its 60 s default, raised only with a reason recorded here. *Current state: not met. The documented focused command is `bun run test:browser --grep`, with a 240 s per-test timeout and no process bound; the repository has no `test-file` recipe.*
-- **FR-002**: The focused loop MUST NOT fetch, install or build. *Current state: not met for `test:logic` on a fresh checkout, which materializes `vendor/tikz-editor/fork` from the pinned fork; met once that checkout exists.*
+- **FR-002**: The focused loop MUST NOT fetch, install or build. *Current state: met. `test:logic` runs in the submodule `vendor/tikz-editor/fork` and builds nothing; `just build` checks the submodule out and installs its packages.*
 - **FR-003**: The hooks MUST run only the syntax checks. *Current state: met.*
 - **FR-004**: Each test run MUST record its timing durably (shared default). *Current state: not met; no run records timing. Where records are kept is open ([ai#84](https://github.com/dzackgarza/ai/issues/84)).*
 - **FR-005**: CI MUST run `just test-ci` on every push and block on correctness failures. *Current state: met.*

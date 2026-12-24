@@ -568,8 +568,7 @@ await browser.close(); await workbench.stop(); process.exit(0);
   padding, which parsed the source again.
 - **The fork's quick build.** `bunx vite build --outDir <repo>/vendor/tikz-editor/src
   --emptyOutDir false` in `vendor/tikz-editor/fork/apps/zettlr-embed` rebuilds the canvas in 25 s for
-  such a trial. It does not copy `vendor/tikz-editor/fork/apps/zettlr-embed/src`; the vendor script does.
-
+  such a trial.
 The causes, in the order found: a trial of Smooth on every point at each zoom step ([#18](https://github.com/dzackgarza/visual-tikz-editor/issues/18));
 the stroke's record and its 17-digit coordinates; a parse of the whole source at each lift; the
 locked and hidden ids read from every statement at each action of the store; the handles that can
