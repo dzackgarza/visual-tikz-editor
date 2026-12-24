@@ -13,7 +13,7 @@ Captured in the installed desktop app at 1600×1000 with a fresh profile and a f
 | After Fit diagram | ![The figure fills the canvas at 115 %; the popover stays open over the arrow; the rulers show only 0](images/zoom-fit.png) |
 | At 100 % | ![A 1 cm radius circle is 142 pixels in radius; the popover still open](images/zoom-hundred.png) |
 
-Source: fork `.cache/tikz-editor/packages/app/src/` unless a path says otherwise.
+Source: fork `vendor/tikz-editor/fork/packages/app/src/` unless a path says otherwise.
 
 - **Launch view.** The first view of a figure centres the origin and picks the largest preset that fits a 40 cm square around it (`ui/canvas-panel/useCanvasViewportPersistence.ts:143-163`, called at `:286`). The figure's own size plays no part, so a figure of a few centimetres opens as a speck. The scale is chosen once, for the canvas size at that moment: two fresh launches that ended at 1600×1000 opened at 8 % (window resized 20 s after start) and 10 % (window resized as it appeared). Upstream tikz-editor at `be197d85` opens a figure fitted to its content, with fit-to-content mode on (same file, `:179-185`).
 - **Return to a figure.** The last view of each figure is kept in memory for the session (`useCanvasViewportPersistence.ts:94,208,268-277`). Nothing is saved, so every launch shows the launch view again.

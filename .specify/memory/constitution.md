@@ -206,16 +206,18 @@ Requirement: [docs/development.md](../../docs/development.md), Writing a browser
 ## Architecture and Boundaries
 
 - The `tikzpicture` canvas is the pinned TikZ Editor fork; `tikzcd` diagrams use the pinned
-  Quiver fork. Each fork owns the interaction inside it. Fork changes MUST be made in the fork
-  checkout and carried by the maintained patch (`just tikz-editor-patch`,
-  `just update-tikz-editor-vendor`). Code under `vendor/` MUST NOT be edited in place.
+  Quiver fork. Each fork owns the interaction inside it. A TikZ Editor change MUST be a commit of the
+  fork repository `dzackgarza/tikz-editor`, which the submodule `vendor/tikz-editor/fork` pins;
+  the build makes the canvas bundle from that commit, and the bundle MUST NOT be tracked. A
+  Quiver change MUST be made in its checkout and carried by its maintained patch
+  (`just update-quiver-vendor`). Other code under `vendor/` MUST NOT be edited in place.
 - A document kind opens only in the editor that can hold it. A `tikzpicture` MUST NOT offer
   Quiver.
 - The editor is a standalone application, and no other application embeds it. It keeps its
   files in the XDG base directories
   ([XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/)).
   The shell reaches the canvas and Quiver frames only through the typed and versioned frame
-  protocol (`vendor/tikz-editor/embed/src/`). Requirement: the user's statement of 2026-11-13.
+  protocol (`vendor/tikz-editor/fork/apps/zettlr-embed/src/`). Requirement: the user's statement of 2026-11-13.
 - The editor serves its page on `127.0.0.1` and makes no requests to other hosts.
 - No fallbacks, compatibility shims, or migrations. An unsupported state MUST fail loudly.
 - Tooling uses Bun and uv.

@@ -26,7 +26,7 @@ dependencies between the stories and the user's reports; `/speckit-tasks` orders
 JavaScript in the Quiver fork; Rust in the Tauri 2 desktop shell.
 
 **Primary Dependencies**: The TikZ Editor fork at upstream 0.5.2
-(`vendor/tikz-editor/PROVENANCE.toml`) with `@remixicon/react` 4.9, `@uiw/react-color-wheel`
+(the submodule `vendor/tikz-editor/fork`) with `@remixicon/react` 4.9, `@uiw/react-color-wheel`
 2.10, xstate 5, and zustand 5; the Quiver fork (`vendor/quiver/PROVENANCE.toml`); CodeMirror 6
 for the Code panel; zod 4 for the protocol schemas. Research R6 and R7 add
 `@uiw/react-color-alpha`, `@uiw/react-color-editable-input`, `@remixicon/vue`, and `lucide-react`
@@ -46,7 +46,7 @@ touch, and mouse helpers of `test/tablet.ts`, in portrait and landscape; the for
 **Performance Goals**: The pen makes its mark on the first contact (Principle II).
 
 **Constraints**: The page is served on `127.0.0.1` and makes no requests to other hosts. Fork
-code changes go through `.cache/tikz-editor` and `ZETTLR.patch`, never `vendor/` in place.
+code changes are commits of the fork repository in `vendor/tikz-editor/fork`.
 
 **Scale/Scope**: Eight user stories; the surfaces of the surfaces contract; two document kinds.
 
@@ -98,9 +98,10 @@ src/
 ├── source-block.ts      # document kind detection
 └── ui/                  # TikzWorkbench.vue (the document bar and views), previews
 vendor/tikz-editor/
-├── embed/src/           # repository-owned embed: commands.ts, events.ts, main.tsx
-├── ZETTLR.patch         # the fork's changes, made in .cache/tikz-editor/packages/app/src/ui
-└── src/                 # built assets, from just update-tikz-editor-vendor
+├── fork/                # submodule: dzackgarza/tikz-editor at the pinned commit
+│   ├── apps/zettlr-embed/src/   # the embed: commands.ts, events.ts, main.tsx
+│   └── packages/app/src/ui/     # the canvas surfaces
+└── src/                 # build output of just build, not tracked
 vendor/quiver/
 ├── ZETTLR.patch         # the Quiver fork's changes
 └── src/                 # built assets, from just update-quiver-vendor
@@ -113,9 +114,9 @@ docs/                    # interaction model, prior-art specifications, user gui
 ```
 
 **Structure Decision**: The layout is the standalone shell and the two forks. The document bar is built in
-`src/ui/TikzWorkbench.vue`; the canvas surfaces are fork changes
-carried by `vendor/tikz-editor/ZETTLR.patch`; the protocol messages are in
-`vendor/tikz-editor/embed/src/` and `vendor/quiver/ZETTLR.patch`. The documents under `docs/`
+`src/ui/TikzWorkbench.vue`; the canvas surfaces are commits of the fork
+in `vendor/tikz-editor/fork`; the protocol messages are in
+`vendor/tikz-editor/fork/apps/zettlr-embed/src/` and `vendor/quiver/ZETTLR.patch`. The documents under `docs/`
 that disagree with the specification are corrected in the same work (spec, Assumptions).
 
 ## Complexity Tracking

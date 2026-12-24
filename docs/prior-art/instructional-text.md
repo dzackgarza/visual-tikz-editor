@@ -15,7 +15,7 @@ Captured in the installed desktop app at 1600×1000 with a fresh profile and a f
 | Path selected | ![Path hint at the bottom right, clipped by the dock](images/text-path-hint.png) |
 | Freehand result | ![Sample and anchor counts in the Freehand result popover](images/text-freehand-result.png) |
 
-Source: fork `.cache/tikz-editor/packages/app/src/ui/` unless a path says otherwise.
+Source: fork `vendor/tikz-editor/fork/packages/app/src/ui/` unless a path says otherwise.
 
 - **Tooltips.** Every dock tool has its name as tooltip ("Select", "Lasso selection", "Circle") except the eraser: "Erase every stroke you sweep across" (`tool-config.tsx:258-277`). No tooltip shows a shortcut. The eraser erases part of a stroke, so the tooltip also states the wrong behaviour ([dock specification](drawing-dock.md), departures).
 - **Step lane.** During a construction the dock grows a lane with the tool name and the stage, for example "Circle: drag from the centre to the edge", "Path: place the next point, drag to bend, or tap the start to close", and a Cancel button (`Toolbar.tsx:749-753`, `canvas-panel/canvas-session.ts:234-256`). Text opens a "Label" picker first, then shows "Text: tap to place".

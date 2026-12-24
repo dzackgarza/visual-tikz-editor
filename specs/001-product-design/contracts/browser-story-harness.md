@@ -11,7 +11,7 @@ refer to `spec.md` and `tasks.md` of this feature; surface names refer to
 - `inkStates: { mark: boolean; strokes: number }[];`: Each state of the pen's mark and the count of drawn strokes, one entry for each change, in the canvas frame.
 - `liftTimes: number[];`: The time from each lift of the pen to the next frame, in ms, in the canvas frame.
 - `recordCanvasProtocol`: Records in the top page what the canvas frame tells the shell about its session and its snapshots.
-- `if (canvas === null || event.source !== canvas.contentWindow || typeof event.data !== "str`: The canvas frame posts each notification as a JSON string (vendor/tikz-editor/embed/src/main.tsx).
+- `if (canvas === null || event.source !== canvas.contentWindow || typeof event.data !== "str`: The canvas frame posts each notification as a JSON string (vendor/tikz-editor/fork/apps/zettlr-embed/src/main.tsx).
 - `circleFigure`: The fixture of the canvas stories: one authored circle, whose last authored line ends before the closing line.
 - `documentPath`: The file that the story's editor opened at launch, when its setup names a document.
 - `resources?: string;`: The directory from which the document's relative image paths resolve.

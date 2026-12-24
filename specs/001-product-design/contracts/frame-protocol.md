@@ -2,7 +2,7 @@
 
 The workbench reaches each editor frame only through messages (constitution, Architecture and
 Boundaries). This contract states the messages that the [surfaces](surfaces.md) need. The
-schemas live in `vendor/tikz-editor/embed/src/commands.ts` and `events.ts` for the canvas editor,
+schemas live in `vendor/tikz-editor/fork/apps/zettlr-embed/src/commands.ts` and `events.ts` for the canvas editor,
 and in `vendor/quiver/ZETTLR.patch` for Quiver. A change to a message changes the protocol
 version that `init` reports; the workbench refuses an editor that reports another version.
 

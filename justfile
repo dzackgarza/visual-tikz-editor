@@ -22,9 +22,14 @@ run file="": build
 install:
     bun install
 
+[doc("Build the TikZ Editor bundle of the pinned fork commit into vendor/tikz-editor/src.")]
+[private]
+tikz-editor:
+    bun run scripts/build-tikz-editor.mjs
+
 [doc("Build the standalone browser page.")]
 [private]
-build: install
+build: install tikz-editor
     bun run build
 
 [doc("Build a Linux desktop package with an application entry and icon.")]
@@ -81,6 +86,7 @@ _ci-environment:
         echo "_ci-environment provisions a CI runner only (CI=true); it writes ~/.pandoc and system packages." >&2
         exit 1
     fi
+    bun run scripts/build-tikz-editor.mjs
     if [ -e "$HOME/.pandoc" ]; then
         echo "$HOME/.pandoc already exists; the runner's render tree must come from test/fixtures/tikz-data." >&2
         exit 1
@@ -94,26 +100,6 @@ _ci-environment:
     mkdir -p "$HOME/.pandoc"
     cp -R test/fixtures/tikz-data/filters test/fixtures/tikz-data/templates "$HOME/.pandoc/"
     kpsewhich standalone.cls tikz.sty tikz-cd.sty amsmath.sty amssymb.sty import.sty graphicx.sty >/dev/null
-
-[doc("Rebuild the pinned TikZ Editor assets.")]
-[private]
-update-tikz-editor-vendor:
-    bun run scripts/update-tikz-editor-vendor.mjs
-
-[doc("Materialize the tikz-editor fork for editing in .cache/tikz-editor.")]
-[private]
-tikz-editor-checkout:
-    bun run scripts/tikz-editor-dev.mjs checkout
-
-[doc("Rebuild the editor assets on every save in the fork checkout.")]
-[private]
-tikz-editor-watch:
-    bun run scripts/tikz-editor-dev.mjs watch
-
-[doc("Typecheck the fork checkout and its embed, then write its changes to ZETTLR.patch.")]
-[private]
-tikz-editor-patch:
-    bun run scripts/tikz-editor-dev.mjs patch
 
 [doc("Prepare the focused checks: the dependencies and the built page.")]
 [private]

@@ -31,7 +31,7 @@ just install-desktop            # package, then install it for this user; later 
 
 | Command | What it runs |
 | --- | --- |
-| `bun run test:logic` | The fork's Vitest specs, in the fork checkout `.cache/tikz-editor` (made on first use) |
+| `bun run test:logic` | The typecheck and the Vitest specs of the fork, in `vendor/tikz-editor/fork` at the pinned commit |
 | `bun run test:browser --grep '<story>'` | Matching Mocha browser stories, in Playwright Chromium |
 | `just test-desktop` | The stories of the desktop package (`test/desktop/`): `just package`, then the built application on an Xvfb display, driven through WebKitWebDriver. The stories load `test/desktop/touchpad.c` into the application to give it a pinch on a touchpad, so the machine needs `cc` and the GTK 3 development files (`pkg-config gtk+-3.0`). The harness reads the application's process from the driver's `webkit:processID`; WebKitWebDriver 2.54 gives it and 2.52.6 does not. `just release-assets` runs it first |
 | `just test-commit` | The syntax check of staged files; the pre-commit hook runs it |
@@ -81,18 +81,22 @@ A task or a phase of `specs/001-product-design/tasks.md` is complete only after 
 
 ## The vendored editors
 
-`vendor/tikz-editor/PROVENANCE.toml` pins the upstream commit of [TikZ Editor](https://github.com/DominikPeters/tikz-editor). `vendor/tikz-editor/ZETTLR.patch` is the maintained change to upstream source, and `vendor/tikz-editor/src/` holds the built assets, so a build needs no network. [`vendor/tikz-editor/README-ZETTLR.md`](../vendor/tikz-editor/README-ZETTLR.md) states what the fork changes and what upstream owns.
+The canvas is a fork of [TikZ Editor](https://github.com/DominikPeters/tikz-editor): the repository [dzackgarza/tikz-editor](https://github.com/dzackgarza/tikz-editor), branch `workbench`. The submodule `vendor/tikz-editor/fork` pins one commit of it. `just build` checks that commit out, builds its bundle (`bun run build:workbench` in the fork) and copies it to `vendor/tikz-editor/src/`, which Git ignores. The build also makes the link `vendor/tikz-editor/embed` to the embed application in the fork (`fork/apps/zettlr-embed`); the host reads the frame protocol through it, and Git ignores it. A new clone has neither the fork source nor the link before its first `just build`. A bundle of the pinned commit is built once; `just package` and each start of the installed application go through `just build`. [`vendor/tikz-editor/README-ZETTLR.md`](../vendor/tikz-editor/README-ZETTLR.md) states what the fork changes and what upstream owns.
 
-To change the fork:
+To change the canvas:
 
 ```sh
-just tikz-editor-checkout   # the pinned commit with the patch applied, in .cache/tikz-editor
-just tikz-editor-watch      # rebuild vendor/tikz-editor/src on each save
-just tikz-editor-patch      # typecheck, then write the checkout's changes to ZETTLR.patch
-just update-tikz-editor-vendor  # rebuild the assets from upstream and the patch, to prove the patch
+cd vendor/tikz-editor/fork
+git switch workbench            # the submodule is at a detached commit after a build
+# edit; then, in the repository root: just build   (a fork with uncommitted changes is built each time)
+bunx tsc --noEmit -p tsconfig.json && bunx vitest run
+git commit && git push
+cd ../../.. && git add vendor/tikz-editor/fork   # move the pin; commit it with the change that needs it
 ```
 
-Commit the patch and the rebuilt assets together. `just update-quiver-vendor` rebuilds Quiver's assets; [`vendor/quiver/README-ZETTLR.md`](../vendor/quiver/README-ZETTLR.md) states its contract.
+`just build` checks out the pinned commit. Move the pin (`git add vendor/tikz-editor/fork`) before the next build, or the build returns the fork to the old commit; the new commits stay on `workbench`.
+
+`just update-quiver-vendor` rebuilds Quiver's assets; [`vendor/quiver/README-ZETTLR.md`](../vendor/quiver/README-ZETTLR.md) states its contract.
 
 ## Releases
 

@@ -19,7 +19,7 @@ Captured in the installed desktop app at 1600×1000 with a fresh profile and a f
 | Keyboard shortcuts | ![One card per command with Set keys, Clear, Reset](images/settings-shortcuts.png) |
 | Shortcut labels | ![Cards "Top", "Middle", "Bottom", "Rotate Left 90°", each "Unassigned"](images/settings-shortcut-labels.png) |
 
-Source: fork `.cache/tikz-editor/packages/app/src/` unless a path says otherwise.
+Source: fork `vendor/tikz-editor/fork/packages/app/src/` unless a path says otherwise.
 
 - **Selection strip.** A floating strip opens by itself for every selection made with Select or Lasso while no Freehand result is open (`ui/canvas-panel/CanvasPanel.tsx:4935-5169`, `ui/canvas-panel/SelectionStrip.tsx`). It shows a scope line ("Circle", "Curve · 2 points", "3 objects"), a Lock toggle drawn with the 🔒 and 🔓 emoji, text buttons for the kind of selection, and More. A shape gets "Fill and stroke", "Style", "Duplicate", and a Transform menu; a curve gets "Edit points", "Simplify", "Style", "Duplicate"; several objects get Align, Distribute, and Transform menus; a curve with an original stroke also gets "Restore original stroke" or "Reapply original fit". A straight two-point arrow is called "Curve". The strip has no close control and leaves only when the selection ends.
 - **Edit points.** "Edit points" turns the strip into "Curve · 2 points" with Lock, Done, and More; with points selected it shows Smooth, Corner, Delete, and Split.

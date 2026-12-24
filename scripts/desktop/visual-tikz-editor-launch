@@ -31,7 +31,8 @@ fingerprint() {
     LC_ALL=C sort -zu |
     (cd -- "$repo" && while IFS= read -r -d '' file; do
       if [[ -f "$file" ]]; then sha256sum --zero -- "$file"; fi
-    done) | sha256sum | cut -d' ' -f1
+    done
+    git -C "$repo" ls-files --stage -- vendor/tikz-editor/fork) | sha256sum | cut -d' ' -f1
 }
 
 mkdir -p "$HOME/.cache"

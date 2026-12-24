@@ -1,14 +1,14 @@
 # Zettlr TikZ editor vendor
 
-This directory embeds a pinned fork/build of `DominikPeters/tikz-editor` at the exact commit in `PROVENANCE.toml`. The upstream editor remains the owner of TikZ parsing, semantic evaluation, canvas rendering, edit capabilities, source patches, history, selection, and direct manipulation.
+The submodule `fork/` pins one commit of `dzackgarza/tikz-editor`, a fork of `DominikPeters/tikz-editor` (MIT, upstream version 0.5.2). The upstream editor remains the owner of TikZ parsing, semantic evaluation, canvas rendering, edit capabilities, source patches, history, selection, and direct manipulation.
 Zettlr does not maintain a parallel TikZ semantic subset.
 
-`embed/` provides the iframe-oriented platform adapter and postMessage bridge.
-`ZETTLR.patch` is the maintained upstream-source delta. It redirects MathJax's browser component loader to checked-in local assets, limits the font picker to the locally shipped New Computer Modern runtime, hides the auxiliary CDN-backed TikZJax compiled-picture command, and adapts the embedded toolbar for the workbench. The embedded toolbar groups line and shape modes, starts with freehand drawing, and uses wheel or touch scrolling.
-It does not replace or fork the upstream parser, semantic model, scene graph, or editing machinery.
-`src/` is checked-in generated static output, so ordinary Zettlr builds never need network access or an npm install inside the vendored project.
+`fork/apps/zettlr-embed/` provides the iframe-oriented platform adapter and postMessage bridge; the build makes the link `embed` to it.
+The commits of the fork on top of upstream redirect MathJax's browser component loader to local assets, limit the font picker to the locally shipped New Computer Modern runtime, hide the auxiliary CDN-backed TikZJax compiled-picture command, and adapt the embedded toolbar for the workbench. The embedded toolbar groups line and shape modes, starts with freehand drawing, and uses wheel or touch scrolling.
+They do not replace the upstream parser, semantic model, scene graph, or editing machinery.
+`src/` is the build output of `just build` and is not tracked.
 
-`node scripts/update-tikz-editor-vendor.mjs` reconstructs `src/` from the pinned upstream commit plus `ZETTLR.patch` and `embed/`. The generated output also contains the exact MathJax 4.1.1 browser component package selected by upstream's lockfile and the matching NewCM SVG font component tree.
+`scripts/build-tikz-editor.mjs` builds `src/` from the pinned commit. The output also contains the exact MathJax 4.1.1 browser component package selected by upstream's lockfile and the matching NewCM SVG font component tree.
 No editor/runtime JavaScript is fetched from a CDN when Zettlr runs.
 
 The host contract is intentionally source-authoritative:

@@ -9,3 +9,6 @@ test-results/
 coverage/
 lcov.info
 .tmp/
+vendor/tikz-editor/src/
+vendor/tikz-editor/embed
+vendor/tikz-editor/.built

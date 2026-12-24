@@ -16,7 +16,7 @@ just run diagram.tikzcd    # a tikzcd file opens in Quiver
 
 ```bash
 bun run test:browser --grep '<story>'   # matching stories, in portrait and landscape
-bun run test:logic                      # the fork's specs, in .cache/tikz-editor
+bun run test:logic                      # the fork's specs, in vendor/tikz-editor/fork
 ```
 
 A failed story keeps its Playwright trace in `test-results/workbench/`

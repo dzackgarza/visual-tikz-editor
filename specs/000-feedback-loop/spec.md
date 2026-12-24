@@ -39,7 +39,7 @@ Runs keep screenshots and failure traces under `test-results/` (CI artifact `tes
 ### Functional Requirements
 
 - **FR-001**: The focused loop MUST run one story file or one story under a process bound: the shared runner `ai-test-focus` (Mocha runner) with its 60 s default, raised only with a reason recorded here. *Current state: not met. The documented focused command is `bun run test:browser --grep`, with a 240 s per-test timeout and no process bound; the repository has no `test-file` recipe.*
-- **FR-002**: The focused loop MUST NOT fetch, install or build. *Current state: not met for `test:logic` on a fresh checkout, which materializes `.cache/tikz-editor` from the pinned fork; met once that checkout exists.*
+- **FR-002**: The focused loop MUST NOT fetch, install or build. *Current state: not met for `test:logic` on a fresh checkout, which materializes `vendor/tikz-editor/fork` from the pinned fork; met once that checkout exists.*
 - **FR-003**: The hooks MUST run only the syntax checks. *Current state: met.*
 - **FR-004**: Each test run MUST record its timing durably (shared default). *Current state: not met; no run records timing. Where records are kept is open ([ai#84](https://github.com/dzackgarza/ai/issues/84)).*
 - **FR-005**: CI MUST run `just test-ci` on every push and block on correctness failures. *Current state: met.*

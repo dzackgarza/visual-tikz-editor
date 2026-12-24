@@ -1,0 +1,3 @@
+[submodule "vendor/tikz-editor/fork"]
+	path = vendor/tikz-editor/fork
+	url = https://github.com/dzackgarza/tikz-editor.git

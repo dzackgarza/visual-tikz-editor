@@ -7,10 +7,9 @@
   "scripts": {
     "standalone": "bun run standalone/server.ts",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
-    "update-tikz-editor-vendor": "bun run scripts/update-tikz-editor-vendor.mjs",
     "update-quiver-vendor": "bun run scripts/update-quiver-vendor.mjs",
     "build": "vite build",
-    "test:logic": "bun run scripts/tikz-editor-dev.mjs test",
+    "test:logic": "bun run scripts/build-tikz-editor.mjs && cd vendor/tikz-editor/fork && bunx tsc --noEmit -p tsconfig.json && bunx vitest run",
     "test:browser": "mocha --no-config --no-package --require tsx --timeout 240000 test/*.spec.ts",
     "test": "bun run test:logic && bun run test:browser",
     "package": "tauri build --bundles deb",
