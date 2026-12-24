@@ -521,7 +521,7 @@ refer to `spec.md` and `tasks.md` of this feature; surface names refer to
 - `await setSnapRule(frame, input, "Lattice", false);`: The corpus measures the fitter on the drawn samples, so no snap moves a stroke's ends.
 - `// point and the whole trace, at most 140 pt across, on the canvas.`: 100% is the printed size, 96/72 px to the point. A view of 200% puts a few screen pixels on each
 - `zoom`: point and the whole trace, at most 140 pt across, on the canvas.
-- `await chooseTool(frame, input, "Lasso");`: A tap on empty canvas clears the selection, so each trace starts with none.
+- `await chooseTool(frame, input, "Lasso");`: A tap on empty canvas clears the selection, so the trace starts with none.
 - `// and each trace is written as the pen recorded it (#27).`: This story measures the fitter on every recorded sample, so the draw-time simplification is off
 - `await setPenSimplification(frame, input, "0");`: and each trace is written as the pen recorded it (#27).
 - `pixelsPerPoint`: Screen pixels per point of the figure, from the canvas's own drawing surface.
@@ -530,7 +530,7 @@ refer to `spec.md` and `tasks.md` of this feature; surface names refer to
 - `drawn`: A stroke stays as drawn (FR-025): its drawing is the recorded samples joined by straight segments.
 - `assert.deepEqual(`: Every pen event's channels, in order, are in the record.
 - `const [first] = stroke.samples;`: The recorded samples are the corpus trace, moved to where the pen drew it.
-- `// The command starts from the Simplification option, so restore its default after drawing`: Simplify refits the stroke (FR-027); the accepted curve stays within the trace's error of the samples.
+- `// The command starts from the Simplification option, so restore its default after drawing`: Simplify refits the stroke (FR-027); the fork's `freehand-tool.spec.ts` bounds the refit's error for every trace.
 - `await setPenSimplification(frame, input, "0.25");`: The command starts from the Simplification option, so restore its default after drawing the trace raw.
 - `await chooseTool(frame, input, "Lasso");`: Restore Original Stroke returns the source as drawn.
 - `whole`: A tap that lands on an anchor of a short stroke selects that point; Done returns to the stroke.
