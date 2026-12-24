@@ -107,8 +107,8 @@ vendor/quiver/
 └── src/                 # built assets, from just update-quiver-vendor
 src-tauri/               # the desktop shell
 test/
-├── workbench-browser.spec.ts
-├── workbench-files.spec.ts
+├── workbench-story.ts, editor-snapshot.ts, workbench-<surface>.spec.ts
+├── native-files-story.ts, workbench-files-<part>.spec.ts
 └── tablet.ts
 docs/                    # interaction model, prior-art specifications, user guide
 ```

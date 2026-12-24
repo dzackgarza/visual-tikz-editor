@@ -71,13 +71,14 @@ A task or a phase of `specs/001-product-design/tasks.md` is complete only after 
 
 ### Writing a browser story
 
+- `test/workbench-<surface>.spec.ts` holds the stories of one surface. Each file finishes in 60 s, the bound of `just test-file` and of the push check; divide a file that comes near it. `test/workbench-story.ts` owns the server, the browser context, the recorders, and the helpers. Import from the host source only to assert a host type: the push check runs each story file that imports a changed host file. `test/editor-snapshot.ts` holds the helpers that check a snapshot of the canvas against the host's schema.
 - A story drives the real page with pen, touch, and mouse events through the helpers in `test/tablet.ts`. Each story runs in portrait and in landscape.
 - A defect gets a failing story before its repair.
 - Seven combined-session stories carry one drawing through a whole session: drawing, history, view switches, saving, export, and reopening. A new feature adds its step to the session story it belongs to.
 - Tap a control with `stableCenter`, which scrolls the control into view after its box settles. In the frame after a tool or colour choice, read a position with `settledCenter`.
 - Read a layout box inside `expect(...).toPass()` with `layoutBox`. An element that re-renders has no box for a moment; `expect.poll` stops at that error, and `toPass` retries.
 - The place of a floating control depends on font metrics, and the CI runner has other fonts than a desktop. Run a story about a floating control under a fontconfig file that holds only Liberation, and again only DejaVu: `FONTCONFIG_FILE=<conf> bun run test:browser --grep '<story>'`.
-- The native file stories (`test/workbench-files.spec.ts`) drive a real GTK file dialog, which queries every mount. A FUSE mount that does not answer `stat -f` stalls the dialog, and these stories then fail at the window search or at the save. Check the mounts before you read such a failure as a defect.
+- The native file stories (`test/workbench-files-*.spec.ts`, with the setup in `test/native-files-story.ts`) drive a real GTK file dialog, which queries every mount. A FUSE mount that does not answer `stat -f` stalls the dialog, and these stories then fail at the window search or at the save. Check the mounts before you read such a failure as a defect.
 
 ## The vendored editors
 

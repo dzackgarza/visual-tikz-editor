@@ -92,7 +92,7 @@ Notes on the assignment:
 - T066 is met by the present code: `standalone/server.ts` answers 412, keeps the draft in
   `$XDG_STATE_HOME/visual-tikz-editor/recovery.json`, and the story "keeps both sources intact
   when an existing file changes on disk before the source editor Save shortcut"
-  (`test/workbench-files.spec.ts`) covers it. What remains is the wording of T062 and T065.
+  (`test/workbench-files-*.spec.ts`) covers it. What remains is the wording of T062 and T065.
 - Present stories, by their titles, cover the data of T061, T104, and T108: "saves through the
   native chooser and reopens exact authored bytes after restarting", "carries one two-figure
   document through edits in each figure, the whole history, and a TeX compile", and "recovers an
@@ -221,9 +221,9 @@ checks the emitted TikZ; at no stage does a sentence appear.
 ### Stories (red first)
 
 - [X] T042 [P] [US4] Story "each construction on lattice points emits its TikZ and shows no sentence at any stage" (independent test, FR-030, FR-031, SC-003) in `test/workbench-browser.spec.ts`; it also checks that the Shapes menu groups its illustrated choices by family (Lines and arrows, Curves, Circles and arcs, Shapes, Diagrams) with every choice drawn, that each construction finishes from its points (and Finish for an open path) and one Undo removes it, and that the Text menu offers Text and Equation, where Equation opens the equation editor (checks of the T032-deleted story "finishes every geometry construction by reading only the picker and the stage instruction") **[Core]** Done (`633cc88`, `f343c40`): stories "each construction on lattice points emits its TikZ and shows no sentence at any stage" (the families and their drawn choices; Point, Line, Arrow, Circle, Rectangle, Ellipse, and Grid by one pen gesture, each with its exact statement and one Undo; the Text menu and the equation editor) and "an open path ends with Finish, Cancel drops a construction, and neither shows before a point is placed". The second was red: the Shapes menu showed Cancel with no point placed, and Finish and Cancel left the menu open over the canvas. The constructions of several stages keep their own stories (the curve, the circles on a diameter and through three points, the arcs). Node shape, Matrix, and Image open a further choice and are not in the story.
-- [ ] T043 [P] [US4] Story "after two points of the arc through three points the canvas shows the points, the provisional arc through the pen, and the snap marker" (scenario 1, FR-024) in `test/workbench-browser.spec.ts` **[Tail: QC]**
-- [ ] T044 [P] [US4] Story "choosing another tool discards only the provisional construction; Cancel and Finish are in the Active Tool Menu" (scenario 2, FR-032, FR-033) in `test/workbench-browser.spec.ts`; it also checks that Cancel removes only the provisional arc through three points, leaves the source, and keeps Shapes chosen (checks of the T032-deleted story "names the chosen construction and its next step until it finishes or is cancelled") **[Tail: QC]**
-- [ ] T045 [P] [US4] Story "a stroke held still at its end becomes a line, rectangle, circle, or ellipse, and Undo returns the stroke" (FR-026) in `test/workbench-browser.spec.ts`; commit T042–T045 red **[Tail: feature]**
+- [ ] T043 [P] [US4] Story "after two points of the arc through three points the canvas shows the points, the provisional arc through the pen, and the snap marker" (scenario 1, FR-024) in `test/workbench-*.spec.ts` **[Tail: QC]**
+- [ ] T044 [P] [US4] Story "choosing another tool discards only the provisional construction; Cancel and Finish are in the Active Tool Menu" (scenario 2, FR-032, FR-033) in `test/workbench-*.spec.ts`; it also checks that Cancel removes only the provisional arc through three points, leaves the source, and keeps Shapes chosen (checks of the T032-deleted story "names the chosen construction and its next step until it finishes or is cancelled") **[Tail: QC]**
+- [ ] T045 [P] [US4] Story "a stroke held still at its end becomes a line, rectangle, circle, or ellipse, and Undo returns the stroke" (FR-026) in `test/workbench-*.spec.ts`; commit T042–T045 red **[Tail: feature]**
 
 ### Implementation
 
@@ -272,16 +272,16 @@ compares the file byte for byte outside the edited statement.
 
 ### Stories (red first)
 
-- [ ] T061 [P] [US2] Story "an edit is written and the title shows Saved; the file is unchanged outside the edited statement" (scenario 1, independent test, FR-006) in `test/workbench-files.spec.ts` **[Tail: surface]**
-- [ ] T062 [P] [US2] Story "a file changed on disk stops the save, keeps a recovery draft in `$XDG_STATE_HOME/visual-tikz-editor/`, and shows Changed on disk" (scenario 2, FR-063) in `test/workbench-files.spec.ts` **[Tail: surface]**
-- [ ] T063 [P] [US2] Story "the title opens New tikzpicture, New tikzcd, Open…, Save, Save As…, anchored to the title" (FR-001, FR-002) in `test/workbench-browser.spec.ts`; commit T061–T063 red **[Tail: surface]**
+- [ ] T061 [P] [US2] Story "an edit is written and the title shows Saved; the file is unchanged outside the edited statement" (scenario 1, independent test, FR-006) in `test/workbench-files-*.spec.ts` **[Tail: surface]**
+- [ ] T062 [P] [US2] Story "a file changed on disk stops the save, keeps a recovery draft in `$XDG_STATE_HOME/visual-tikz-editor/`, and shows Changed on disk" (scenario 2, FR-063) in `test/workbench-files-*.spec.ts` **[Tail: surface]**
+- [ ] T063 [P] [US2] Story "the title opens New tikzpicture, New tikzcd, Open…, Save, Save As…, anchored to the title" (FR-001, FR-002) in `test/workbench-*.spec.ts`; commit T061–T063 red **[Tail: surface]**
 
 ### Implementation
 
 - [X] T064 [US2] Replace the File `<details>` menu of `standalone/StandaloneApp.vue:3-29,699-711` with the title menu anchored to the title in the document bar of `standalone/StandaloneApp.vue`, closing on a second tap, an outside tap, and Escape **[Tail: surface]** Done with T143 (`f343c40`): the title is the button of the title menu (New tikzpicture, New tikzcd, Open…, Save, Save As…); a second tap, a choice, a press elsewhere, and Escape close it, also with the focus in the canvas or in Quiver. Exit left the menu, which the contract does not list; the window's close control asks about unsaved changes as before.
 - [ ] T065 [US2] Show the save state beside the title from data-model Document `saveState` (`saved` | `unsaved` | `saving` | `conflict`) with its transitions, in the document bar of `standalone/StandaloneApp.vue` **[Tail: surface]**
 - [ ] T066 [US2] Detect a changed file at save in `standalone/server.ts`, write the recovery draft under `$XDG_STATE_HOME/visual-tikz-editor/`, and report the conflict to the shell **[Tail: surface]**
-- [ ] T067 [US2] Rewrite the replaced story at line 207 of `test/workbench-files.spec.ts`; run the US2 stories green **[Tail: surface]**
+- [ ] T067 [US2] Rewrite the replaced story at line 207 of `test/workbench-files-*.spec.ts`; run the US2 stories green **[Tail: surface]**
 
 ---
 
@@ -294,9 +294,9 @@ source is highlighted without taking focus.
 
 ### Stories (red first)
 
-- [ ] T068 [P] [US5] Story "View offers Canvas and Render for a `tikzpicture` and Quiver and Render for a `tikzcd`, with no explanation of the other kind; a `.tikz` file opens in the canvas and a `.tikzcd` file in Quiver" (scenarios 1–2, FR-013, FR-014, FR-016) in `test/workbench-browser.spec.ts` **[Tail: surface]**
-- [ ] T069 [P] [US5] Story "Code opens the panel beside the canvas and Quiver; edits show at once in the other; a selection highlights its source without focus; a second tap closes it; Layers closes it" (scenario 3, independent test, FR-015, FR-060) in `test/workbench-browser.spec.ts` **[Tail: surface]**
-- [ ] T070 [P] [US5] Story "switching between the editor and Render keeps selection, viewport, and tool" (FR-015) in `test/workbench-browser.spec.ts`; commit T068–T070 red **[Tail: surface]**
+- [ ] T068 [P] [US5] Story "View offers Canvas and Render for a `tikzpicture` and Quiver and Render for a `tikzcd`, with no explanation of the other kind; a `.tikz` file opens in the canvas and a `.tikzcd` file in Quiver" (scenarios 1–2, FR-013, FR-014, FR-016) in `test/workbench-*.spec.ts` **[Tail: surface]**
+- [ ] T069 [P] [US5] Story "Code opens the panel beside the canvas and Quiver; edits show at once in the other; a selection highlights its source without focus; a second tap closes it; Layers closes it" (scenario 3, independent test, FR-015, FR-060) in `test/workbench-*.spec.ts` **[Tail: surface]**
+- [ ] T070 [P] [US5] Story "switching between the editor and Render keeps selection, viewport, and tool" (FR-015) in `test/workbench-*.spec.ts`; commit T068–T070 red **[Tail: surface]**
 
 ### Implementation
 
@@ -304,7 +304,7 @@ source is highlighted without taking focus.
 - [X] T072 [US5] Offer Quiver only for a `tikzcd` from the kind of `src/source-block.ts:74-80` and `standalone/StandaloneApp.vue:289`; delete the unavailable-Quiver text of `src/ui/TikzWorkbench.vue:71-76` and `src/quiver-bridge.ts:89-94`, and the mode labels of `src/preview-modes.ts:46-79` that name the other kind. The shell has one editor view (`ViewId` `editor` of `standalone/StandaloneApp.vue`), and `tikzEditorMode` of `src/preview-modes.ts` gives its editor. A mode keeps its own failure on a source of its kind (`sourceError`): the canvas shows it for a source that is not empty and has no `tikzpicture` environment. Stories on the view rails: "a tikzpicture offers the canvas and no Quiver, and a tikzcd offers Quiver and no canvas" and "a source that becomes a tikzcd opens in Quiver and one that becomes a tikzpicture opens in the canvas, and no view tells why another is not there"; T068 and T075 move them to View
 - [ ] T073 [US5] Add Code (`RiCodeLine`) to the document bar and show `standalone/SourceEditor.vue` as the Code panel beside the canvas or Quiver, a side pane in landscape and a sheet in portrait; send `panel: null` to the canvas when Code opens (FR-061, research R12) **[Tail: surface]**
 - [ ] T074 [US5] Highlight the `source-selection` range in the Code panel without moving focus from the canvas in `standalone/SourceEditor.vue` **[Tail: surface]**
-- [ ] T075 [US5] Rewrite the Quiver right-sidebar stories near lines 8557 and 10290 and the story near line 10262 of `test/workbench-browser.spec.ts` to View and the Code panel; run the US5 stories green **[Tail: surface]**
+- [ ] T075 [US5] Rewrite the Quiver right-sidebar stories near lines 8557 and 10290 and the story near line 10262 of `test/workbench-*.spec.ts` to View and the Code panel; run the US5 stories green **[Tail: surface]**
 
 ---
 
@@ -339,8 +339,8 @@ without a selection.
 
 ### Stories (red first)
 
-- [ ] T084 [P] [US7] Story "Share and Export › PDF writes a compiled PDF and leaves the source unchanged" (scenario 1) in `test/workbench-files.spec.ts` **[Tail: surface]**
-- [ ] T085 [P] [US7] Story "Share and Export › Copy TikZ puts the authored source on the clipboard" (scenario 2) in `test/workbench-browser.spec.ts`; commit T084–T085 red **[Tail: surface]**
+- [ ] T084 [P] [US7] Story "Share and Export › PDF writes a compiled PDF and leaves the source unchanged" (scenario 1) in `test/workbench-files-*.spec.ts` **[Tail: surface]**
+- [ ] T085 [P] [US7] Story "Share and Export › Copy TikZ puts the authored source on the clipboard" (scenario 2) in `test/workbench-*.spec.ts`; commit T084–T085 red **[Tail: surface]**
 
 ### Implementation
 
@@ -353,9 +353,9 @@ without a selection.
 
 - [X] T088 Story "Settings › Appearance: Match System Appearance on follows the system; off with Light shows a light surface under a dark system; the choice is kept in `$XDG_CONFIG_HOME/visual-tikz-editor/` and nothing is written beside the figure; Settings opens over Quiver for a tikzcd document" (FR-005, FR-062, FR-063), replacing the theme story "follows the system appearance in every view" of `test/workbench-browser.spec.ts`; commit it red
 - [X] T089 Add More (`RiMoreLine`) with Settings… to the document bar of `standalone/StandaloneApp.vue`; build Settings with Appearance, Canvas, Colours, and Keyboard shortcuts, each changed setting with its own reset; delete the `prefers-color-scheme` theme of `standalone/StandaloneApp.vue:253-258` and the theme control; send `zettlr-quiver:theme` to Quiver; extend `vendor/tikz-editor/fork/packages/app/src/ui/SettingsModal.tsx:11-14` with Appearance, which edits `general.colorScheme`; show that Settings window over the whole window, over Quiver for a tikzcd document (FR-062, user decision 2026-11-14, research R15, R17)
-- [ ] T090 Story "Code, Layers, and Properties open as a side pane in landscape and as a sheet in portrait, and the selected object stays visible" (FR-061, Principle IV) in `test/workbench-browser.spec.ts` **[Tail: surface]**
-- [ ] T091 Story "every surface holds exactly the controls of contracts/surfaces.md, found by accessible name, in portrait and landscape, each with a hit region of at least 44 × 44 CSS px" (SC-002, Principle II) in `test/workbench-browser.spec.ts` **[Tail: surface]**
-- [ ] T092 Story "no reached state shows an instruction sentence, and every command is reached by pen taps alone" (SC-003, SC-004) in `test/workbench-browser.spec.ts` **[Tail: QC]**
+- [ ] T090 Story "Code, Layers, and Properties open as a side pane in landscape and as a sheet in portrait, and the selected object stays visible" (FR-061, Principle IV) in `test/workbench-*.spec.ts` **[Tail: surface]**
+- [ ] T091 Story "every surface holds exactly the controls of contracts/surfaces.md, found by accessible name, in portrait and landscape, each with a hit region of at least 44 × 44 CSS px" (SC-002, Principle II) in `test/workbench-*.spec.ts` **[Tail: surface]**
+- [ ] T092 Story "no reached state shows an instruction sentence, and every command is reached by pen taps alone" (SC-003, SC-004) in `test/workbench-*.spec.ts` **[Tail: QC]**
 - [ ] T093 [P] Correct `docs/interaction-model.md` and `docs/user-guide.md` where they disagree with the spec **[Tail: QC]**
 - [ ] T094 [P] Correct `docs/prior-art/drawing-dock.md`, `shell.md`, `zoom-and-view.md` (item 4 puts the zoom readout in the status line), `panels.md`, `instructional-text.md`, and `selection-and-settings.md` where they disagree with the spec **[Tail: QC]**
 - [ ] T095 Run each row of [quickstart.md](quickstart.md) "What the stories assert" by its story and record failures as tasks here (`/speckit-converge`) **[Tail: QC]**
@@ -411,17 +411,17 @@ The order weighs each user report by how much of the work it stops, then by depe
 
 ## Phase 12: Convergence
 
-- [ ] T098 [US1] Repair #68 through its red story "preserves representative trace geometry through fitting and original restoration" in `test/workbench-browser.spec.ts`: a pen-drawn `sparse-corner` (three distinct samples) keeps its sample polyline; first confirm the probable cause, the fit gate of `interpretFreehandToolSource` (`vendor/tikz-editor/ZETTLR.patch`, `vendor/tikz-editor/fork`), which counts the duplicate release sample; run the story green per US1/AC1 and `docs/research/freehand-interpretation.md` (partial) **[Tail: QC]**
+- [ ] T098 [US1] Repair #68 through its red story "preserves representative trace geometry through fitting and original restoration" in `test/workbench-*.spec.ts`: a pen-drawn `sparse-corner` (three distinct samples) keeps its sample polyline; first confirm the probable cause, the fit gate of `interpretFreehandToolSource` (`vendor/tikz-editor/ZETTLR.patch`, `vendor/tikz-editor/fork`), which counts the duplicate release sample; run the story green per US1/AC1 and `docs/research/freehand-interpretation.md` (partial) **[Tail: QC]**
 - [ ] T099 [US1] Delete Undo and Redo from the canvas context menu (`vendor/tikz-editor/fork/packages/app/src/context-menu/canvas-context-menu.ts:287,505`) and rewrite the stories that open them, so Undo and Redo appear only in the document bar and as keyboard shortcuts, per FR-012 (contradicts) **[Tail: surface]**
 - [X] T100 [US4] Story "with two points of the arc through three points placed, the document bar's Undo removes only the second point and leaves the source; a second Undo ends the construction; the next Undo acts on the document history" in `test/workbench-browser.spec.ts`; commit it red, per FR-034, US4/AC3 (partial) **[Core]** Done: story "Undo during a construction takes back its last point and leaves the document" (`633cc88`), red on `e88486c` and green with T101.
 - [X] T101 [US4] Route the document bar's Undo to a construction in progress: the canvas posts `construction` (`active`) when a construction starts or ends (`vendor/tikz-editor/fork/apps/zettlr-embed/src/main.tsx`), and while it is active the shell sends a command that runs `undoTransientCanvasStep` (`vendor/tikz-editor/fork/packages/app/src/ui/canvas-panel/CanvasPanel.tsx:2480`) instead of stepping `src/document-history.ts`; add both messages to `contracts/frame-protocol.md` and raise the protocol version; run T100 green, per FR-034 (partial) **[Core]** Done (`f343c40`): the canvas posts `construction`, the shell's Undo sends `undo-construction` and is enabled while a construction has a point; both are in the contract, and the protocol version is 10. The taps of a circle or an arc and the stages of an arc by its centre give up their last point as the open path did.
 - [X] T102 [US3] Story "after Undo or Redo the selection is the objects the step changed; Undo of a drawn stroke leaves nothing selected; a Code edit that removes the selected object leaves nothing selected and Properties shows the figure" in `test/workbench-browser.spec.ts`; commit it red, per FR-054, FR-060a (missing)
 - [X] T103 [US3] On `replace-source`, select the objects whose statements the new source changed and that the figure still holds, else nothing, and clear the point selection (`selectedNodeIndices` of `vendor/tikz-editor/fork/packages/app/src/ui/canvas-panel/CanvasPanel.tsx`) with it, in the `replace-source` handler of `vendor/tikz-editor/fork/apps/zettlr-embed/src/main.tsx` and the fork reducer; post `selection`; run T102 and the story "edits a locked curve point and subset, misses, undoes, and keeps editing" green, per FR-054 (missing)
-- [ ] T104 [US8] Story "a file with two figures opens one figure; View offers Figures; the Figures panel shows a thumbnail of each and opens the tapped one; an edit changes only the open figure's source and the other figure stays byte for byte" in `test/workbench-browser.spec.ts`; commit it red, per FR-017 (missing) **[Tail: feature]**
+- [ ] T104 [US8] Story "a file with two figures opens one figure; View offers Figures; the Figures panel shows a thumbnail of each and opens the tapped one; an edit changes only the open figure's source and the other figure stays byte for byte" in `test/workbench-*.spec.ts`; commit it red, per FR-017 (missing) **[Tail: feature]**
 - [ ] T105 [US8] Build the Figures panel from the canvas's figure selection (`activeFigureId` of the fork store): Figures in View (with T071), a panel of figure thumbnails, and a command to open a figure; add it to `contracts/surfaces.md` and `contracts/frame-protocol.md`; run T104 green, per FR-017 (missing) **[Tail: feature]**
 - [ ] T106 [US5] Make Quiver take its macros from the template graph of `~/.pandoc/templates/standalone-tikz.tex` only: check that each macro of the MathJax file that Quiver uses is defined in that graph, then delete the MathJax input of `projectQuiverMacros` (`src/quiver-macros.ts`) and `--macros` of `standalone/server.ts:332`, and update `test/quiver-macros.spec.ts`, per FR-065 (contradicts) **[Tail: feature]**
-- [ ] T107 [US5] Story "with `~/.pandoc/templates/standalone-tikz.tex` missing, Render shows an error that names that path" in `test/workbench-browser.spec.ts`, with a temporary `HOME`, per FR-065 (partial) **[Tail: feature]**
-- [ ] T108 [US2] Story "an Untitled document's edit is kept as a draft in `$XDG_STATE_HOME/visual-tikz-editor/` and reopens after a restart; Save As writes it to the chosen path" in `test/workbench-files.spec.ts`, per FR-006a, FR-063 (partial) **[Tail: QC]**
+- [ ] T107 [US5] Story "with `~/.pandoc/templates/standalone-tikz.tex` missing, Render shows an error that names that path" in `test/workbench-*.spec.ts`, with a temporary `HOME`, per FR-065 (partial) **[Tail: feature]**
+- [ ] T108 [US2] Story "an Untitled document's edit is kept as a draft in `$XDG_STATE_HOME/visual-tikz-editor/` and reopens after a restart; Save As writes it to the chosen path" in `test/workbench-files-*.spec.ts`, per FR-006a, FR-063 (partial) **[Tail: QC]**
 - [X] T109 Make `bun run test:logic` run each fork spec whose surface the patch keeps, with `test/editor-reducer.spec.ts` and `test/web/editor-command-runtime.spec.ts` (which fails typecheck on `snapping`, `latticeLock`, `constrainGeometry`, `TOGGLE_INFINITE_CANVAS`) among them, in `vendor/tikz-editor/fork/vitest.config.ts`; delete the specs of surfaces the patch removed, per plan: Testing (partial)
 - [ ] T110 Review each rule of `spec.md`, `contracts/`, and `data-model.md` and add the source of each rule that cites none, per SC-006 (missing) **[Tail: QC]**
 - [X] T112 Send the app's stdout and stderr to the launch log (`src-tauri/src/main.rs`), log WebKit's `web-process-terminated` reason, and add a page reporter that the file host serves in every HTML page and that posts errors to `/api/log` (`standalone/server.ts`), per FR-066 (#71) (missing)
@@ -497,4 +497,4 @@ It reads the surfaces of User Stories 1 to 8, so it starts after the core and af
 tasks of the tail. The story is written and run red at the start of the task, not before, and
 its red commit names the issue of its gap, which the maintainer files with the label `scope:tail`.
 
-- [ ] T163 Story "interface text has 4.5:1, and symbols, state marks, the selection highlight, and the snap marker have 3:1, light and dark" in `test/workbench-browser.spec.ts`, which reads the computed colours of each text and the pixels beside each mark on the document bar with each menu open, the drawing toolbar with each Active Tool Menu, the colour options, the object menu, the canvas controls, each panel, each Settings page, and each dialog; then set the colour tokens of `standalone/StandaloneApp.vue`, `src/ui/TikzWorkbench.vue`, and the fork's theme to pass it (FR-082) **[Tail: feature]**
+- [ ] T163 Story "interface text has 4.5:1, and symbols, state marks, the selection highlight, and the snap marker have 3:1, light and dark" in `test/workbench-*.spec.ts`, which reads the computed colours of each text and the pixels beside each mark on the document bar with each menu open, the drawing toolbar with each Active Tool Menu, the colour options, the object menu, the canvas controls, each panel, each Settings page, and each dialog; then set the colour tokens of `standalone/StandaloneApp.vue`, `src/ui/TikzWorkbench.vue`, and the fork's theme to pass it (FR-082) **[Tail: feature]**
