@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -7,7 +8,6 @@ import {
   layoutBox,
   pasteCode,
   stableCenter,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { chooseTool, documentHistory, page, story, useWorkbench } from "./workbench-story";
@@ -15,7 +15,7 @@ import { chooseTool, documentHistory, page, story, useWorkbench } from "./workbe
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `shears a square from its right edge after a second tap with the pen in ${tablet.name}`,

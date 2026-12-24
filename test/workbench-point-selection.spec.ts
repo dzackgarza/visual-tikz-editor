@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -11,7 +12,6 @@ import {
   selectedPoints,
   stableCenter,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { chooseTool, documentHistory, page, story, useWorkbench } from "./workbench-story";
@@ -19,7 +19,7 @@ import { chooseTool, documentHistory, page, story, useWorkbench } from "./workbe
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `edits a locked curve point and subset, misses, undoes, and keeps editing in ${tablet.name}`,
@@ -80,7 +80,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `a double tap on a curve enters point editing, a double tap on the curve there adds a point, and a double tap off the curve leaves, in ${tablet.name}`,

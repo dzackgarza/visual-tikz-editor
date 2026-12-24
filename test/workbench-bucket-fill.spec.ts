@@ -1,13 +1,13 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
   fitDiagram,
   pasteCode,
   stableCenter,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { chooseTool, documentHistory, page, story, toolbarItem, useWorkbench } from "./workbench-story";
@@ -15,7 +15,7 @@ import { chooseTool, documentHistory, page, story, toolbarItem, useWorkbench } f
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `fills a closed shape with one pen tap of the bucket, as one undo step, in ${tablet.name}`,

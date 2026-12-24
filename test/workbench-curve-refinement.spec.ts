@@ -1,13 +1,13 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
   stableCenter,
   storyScreenshot,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
   waveAcross,
 } from "./tablet";
@@ -24,7 +24,7 @@ import {
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `shows every recorded sample and every fitted anchor of the curve refinement on the canvas in ${tablet.name}`,
@@ -65,7 +65,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `refines a selected curve with Simplify, Simplify again, Cancel, Accept, and Restore original in ${tablet.name}`,

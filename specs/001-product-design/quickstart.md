@@ -15,7 +15,7 @@ just run diagram.tikzcd    # a tikzcd file opens in Quiver
 ## Prove
 
 ```bash
-bun run test:browser --grep '<story>'   # matching stories, in portrait and landscape
+bun run test:browser --grep '<story>'   # matching stories in portrait, those about layout in landscape too; GITHUB_EVENT_NAME=schedule runs all in both
 bun run test:logic                      # the fork's specs, in vendor/tikz-editor/fork
 ```
 

@@ -1,11 +1,11 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorFrame,
   editorReady,
   layoutBox,
   pasteCode,
-  TABLET_VIEWPORTS,
   TabletInput,
   waveAcross,
 } from "./tablet";
@@ -186,7 +186,7 @@ describe("standalone workbench host boundary", function () {
     },
   );
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `retains authored source and its drawing tool through rendered-view switches by pen in ${tablet.name}`,

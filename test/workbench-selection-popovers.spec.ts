@@ -1,5 +1,6 @@
 import { expect, type Locator } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   fitDiagram,
@@ -7,7 +8,6 @@ import {
   type Point,
   stableCenter,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import {
@@ -28,7 +28,7 @@ import {
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `the press that closes a Properties dropdown or the colour picker keeps the selection, by pen, finger, and mouse, in ${tablet.name}`,
@@ -69,8 +69,8 @@ describe("standalone workbench host boundary", function () {
           ],
           [
             "the colour picker",
-            properties.locator('[aria-haspopup="dialog"][aria-label="Color"]'),
-            frame.getByRole("group", { name: "Color", exact: true }),
+            properties.locator('[aria-haspopup="dialog"][aria-label="Stroke color"]'),
+            frame.getByRole("group", { name: "Stroke color", exact: true }),
           ],
         ];
         for (const [name, trigger, popup] of popups) {

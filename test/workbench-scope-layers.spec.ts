@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -10,7 +11,6 @@ import {
   stableCenter,
   storyScreenshot,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import {
@@ -27,7 +27,7 @@ describe("standalone workbench host boundary", function () {
   this.timeout(240_000);
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `creates, renames, fills, hides, locks, orders and deletes TikZ scope layers by touch in ${tablet.name}`,

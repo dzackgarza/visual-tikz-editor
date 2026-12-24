@@ -1,6 +1,10 @@
 name: Development diagnostics
 on:
   push: {}
+  # A push runs a story in both orientations only where its claim is about layout; this run repeats
+  # every tablet story in both.
+  schedule:
+    - cron: '37 18 * * 6'
   workflow_dispatch: {}
 jobs:
   qc-ci:
@@ -21,9 +25,7 @@ jobs:
       setup_cache_key_files: |
         scripts/build-tikz-editor.mjs
         .git/modules/vendor/tikz-editor/fork/HEAD
-      # test-ci gives each part its share; the stories take most of the time, so they have twelve jobs.
+      # test-ci gives each part its share; the stories take most of the time, so they have five jobs.
       parts: >-
         ["checks", "logic",
-        "tests-1-of-12", "tests-2-of-12", "tests-3-of-12", "tests-4-of-12", "tests-5-of-12",
-        "tests-6-of-12", "tests-7-of-12", "tests-8-of-12", "tests-9-of-12", "tests-10-of-12",
-        "tests-11-of-12", "tests-12-of-12"]
+        "tests-1-of-5", "tests-2-of-5", "tests-3-of-5", "tests-4-of-5", "tests-5-of-5"]

@@ -1,12 +1,12 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
   pasteCode,
   stableCenter,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { chooseTool, page, story, useWorkbench } from "./workbench-story";
@@ -14,7 +14,7 @@ import { chooseTool, page, story, useWorkbench } from "./workbench-story";
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `groups two selected strokes from the object menu into one scope in ${tablet.name}`,
@@ -90,7 +90,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `selects every element from the empty-canvas long press in ${tablet.name}`,

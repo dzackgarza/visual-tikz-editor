@@ -1,13 +1,13 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
   fitDiagram,
   pasteCode,
   stableCenter,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import {
@@ -25,7 +25,7 @@ describe("standalone workbench host boundary", function () {
   this.timeout(240_000);
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `each construction on lattice points emits its TikZ and shows no sentence at any stage, in ${tablet.name}`,

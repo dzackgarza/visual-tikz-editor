@@ -1,11 +1,11 @@
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorFrame,
   editorReady,
   fitDiagram,
   pasteCode,
   stableCenter,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { page, story, useWorkbench, zoomControl } from "./workbench-story";
@@ -13,7 +13,7 @@ import { page, story, useWorkbench, zoomControl } from "./workbench-story";
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `labels both rulers in whole centimetres at Inkscape's step and subdivision for every zoom, under the tooltip "cm", in ${tablet.name}`,
@@ -122,7 +122,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `labels the rulers in centimetres when the figure scales its lattice in ${tablet.name}`,
@@ -170,7 +170,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `creates, hides, and deletes a ruler guide by finger from one Ruler guides control in ${tablet.name}`,

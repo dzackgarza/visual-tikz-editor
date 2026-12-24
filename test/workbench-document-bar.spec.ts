@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -229,7 +230,7 @@ describe("standalone workbench host boundary", function () {
     },
   );
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `a tap on another control of the shell closes the title menu, and the control still acts, in ${tablet.name}`,

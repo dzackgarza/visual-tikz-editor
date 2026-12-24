@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -10,7 +11,6 @@ import {
   stableCenter,
   storyScreenshot,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { chooseShape, chooseTool, page, snapToggle, story, useWorkbench } from "./workbench-story";
@@ -18,7 +18,7 @@ import { chooseShape, chooseTool, page, snapToggle, story, useWorkbench } from "
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `lands a placed line's ends and a dragged Bézier control point on whole lattice points in ${tablet.name}`,

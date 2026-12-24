@@ -1,12 +1,12 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   emptyCanvasGesture,
   fitDiagram,
   stableCenter,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import {
@@ -27,7 +27,7 @@ describe("standalone workbench host boundary", function () {
   this.timeout(240_000);
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `a colour preset colours the tool and the selection, and no word names the target; each tool shows its own presets, in ${tablet.name}`,

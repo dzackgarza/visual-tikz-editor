@@ -1,12 +1,12 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   fitDiagram,
   pasteCode,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { drawCoordinates, lastPath, page, simplifyStroke, story, useWorkbench } from "./workbench-story";
@@ -14,7 +14,7 @@ import { drawCoordinates, lastPath, page, simplifyStroke, story, useWorkbench } 
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `simplifies a stroke to anchors a pen can pick apart, also at its slow and hooked ends, in ${tablet.name}`,
@@ -56,7 +56,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `keeps a simplified stroke's ends where the pen drew them when no point is within reach, in ${tablet.name}`,

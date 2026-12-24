@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -8,7 +9,6 @@ import {
   pasteCode,
   stableCenter,
   storyScreenshot,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { chooseTool, documentHistory, page, setSnapRule, story, useWorkbench } from "./workbench-story";
@@ -16,7 +16,7 @@ import { chooseTool, documentHistory, page, setSnapRule, story, useWorkbench } f
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `shows an alignment guide when a dragged square meets a circle's top, locked and free, in ${tablet.name}`,

@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
-import { editorReady, pasteCode, stableCenter, TABLET_VIEWPORTS, TabletInput } from "./tablet";
+import { BEHAVIOUR_VIEWPORTS, editorReady, pasteCode, stableCenter, TabletInput } from "./tablet";
 import { context, copyTikz, page, story, useWorkbench } from "./workbench-story";
 
 describe("standalone workbench host boundary", function () {
@@ -70,7 +70,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `carries one Quiver diagram through two relabelled vertices, a TeX compile, view switches, and the whole history in ${tablet.name}`,

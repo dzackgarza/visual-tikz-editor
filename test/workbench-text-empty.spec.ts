@@ -1,5 +1,12 @@
 import { expect } from "@playwright/test";
-import { editorDebug, editorFrame, fitDiagram, stableCenter, TABLET_VIEWPORTS, TabletInput } from "./tablet";
+import {
+  BEHAVIOUR_VIEWPORTS,
+  editorDebug,
+  editorFrame,
+  fitDiagram,
+  stableCenter,
+  TabletInput,
+} from "./tablet";
 import {
   author,
   axesFigure,
@@ -14,7 +21,7 @@ import {
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `a text that gets no key leaves nothing in the diagram or in its history, in ${tablet.name}`,

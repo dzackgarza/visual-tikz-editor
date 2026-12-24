@@ -20,6 +20,14 @@ export const TABLET_VIEWPORTS = [
   { name: "landscape", width: 1024, height: 768 },
 ] as const;
 
+/**
+ * The viewports of a story whose claim does not depend on the window's layout. Such a story proves
+ * the same thing in both orientations, so a push runs it in one, and the weekly run in both. A story
+ * about where something is placed, or about a panel that changes its form, uses TABLET_VIEWPORTS.
+ */
+export const BEHAVIOUR_VIEWPORTS =
+  process.env.GITHUB_EVENT_NAME === "schedule" ? TABLET_VIEWPORTS : TABLET_VIEWPORTS.slice(0, 1);
+
 export type Point = { x: number; y: number };
 
 /** Build the standalone page once per spec; every server in the spec serves this build. */

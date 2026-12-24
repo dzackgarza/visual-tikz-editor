@@ -1,6 +1,13 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
-import { editorDebug, editorFrame, editorReady, stableCenter, TABLET_VIEWPORTS, TabletInput } from "./tablet";
+import {
+  BEHAVIOUR_VIEWPORTS,
+  editorDebug,
+  editorFrame,
+  editorReady,
+  stableCenter,
+  TabletInput,
+} from "./tablet";
 import {
   canvasFreeArea,
   drawingToolbar,
@@ -15,7 +22,7 @@ import {
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `creates, renames, switches and deletes colour collections in Settings in ${tablet.name}`,
@@ -121,7 +128,7 @@ describe("standalone workbench host boundary", function () {
       .toEqual({ active: "default", items: false });
   });
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `a Pen stroke writes its preset's xcolor expression, as a shape does, in ${tablet.name}`,
@@ -160,7 +167,7 @@ describe("standalone workbench host boundary", function () {
         const popup = frame.getByRole("dialog", { name: "Colour options" });
         await expect(popup).toBeVisible();
         await popup.getByLabel("Exact xcolor", { exact: true }).fill("red!50!blue");
-        await popup.getByRole("button", { name: "Apply exact color", exact: true }).click();
+        await popup.getByRole("button", { name: "Apply", exact: true }).click();
         await tap(blue);
         await expect(popup).toHaveCount(0);
         const mixed = await stroke(0.7);

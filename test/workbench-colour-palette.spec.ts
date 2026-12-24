@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -80,7 +81,7 @@ describe("standalone workbench host boundary", function () {
     },
   );
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `a second tap on the active preset opens the palette, wheel, opacity, hex, and the exact xcolor field, and red!50!blue stays as authored, in ${tablet.name}`,

@@ -25,7 +25,7 @@ import {
   stopPageCoverage,
   storyScreenshot,
   strokePoint,
-  TABLET_VIEWPORTS,
+  BEHAVIOUR_VIEWPORTS,
   TabletInput,
   type Workbench,
 } from "./tablet";
@@ -433,7 +433,7 @@ export async function presetValues(frame: FrameLocator): Promise<string[]> {
 
 export function toolPressStories(tools: readonly DrawingTool[]): void {
   for (const name of tools) {
-    for (const tablet of TABLET_VIEWPORTS) {
+    for (const tablet of BEHAVIOUR_VIEWPORTS) {
       story(
         { viewport: tablet },
         `the first press of ${name} activates it with no popover, the second opens its options, and the third closes them, in ${tablet.name}`,

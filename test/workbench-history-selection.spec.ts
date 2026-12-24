@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
@@ -8,7 +9,6 @@ import {
   stableCenter,
   storyScreenshot,
   strokePoint,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import {
@@ -25,7 +25,7 @@ import {
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `selects what Undo and Redo changed, and nothing when a step or a Code edit removes the selection, in ${tablet.name}`,
@@ -87,7 +87,7 @@ describe("standalone workbench host boundary", function () {
         await expect.poll(selection).toEqual(["path:1"]);
         const properties = sidePanel(frame, "Properties");
         if (!(await properties.isVisible())) await input.touch([await stableCenter(documentPanelButton("Properties"))]);
-        await expect(properties.getByText(/^Selected /u)).toBeVisible();
+        await expect(properties.getByText("Stroke", { exact: true }).first()).toBeVisible();
         await author(stroked.replace("\\draw (4,0) -- (6,2);\n", ""));
         await expect.poll(selection).toEqual([]);
         await storyScreenshot(page, `selection-after-code-edit-${tablet.name}`);

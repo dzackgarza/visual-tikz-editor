@@ -1,13 +1,13 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
+  BEHAVIOUR_VIEWPORTS,
   editorDebug,
   editorFrame,
   editorReady,
   fitDiagram,
   pasteCode,
   stableCenter,
-  TABLET_VIEWPORTS,
   TabletInput,
 } from "./tablet";
 import { activeToolMenu, documentHistory, page, story, toolbarItem, useWorkbench } from "./workbench-story";
@@ -15,7 +15,7 @@ import { activeToolMenu, documentHistory, page, story, toolbarItem, useWorkbench
 describe("standalone workbench host boundary", function () {
   useWorkbench();
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `with Whole stroke the eraser removes the entire stroke it touches, and with Partial it keeps the parts outside the sweep, in ${tablet.name}`,
@@ -88,7 +88,7 @@ describe("standalone workbench host boundary", function () {
     );
   }
 
-  for (const tablet of TABLET_VIEWPORTS) {
+  for (const tablet of BEHAVIOUR_VIEWPORTS) {
     story(
       { viewport: tablet },
       `erases only the swept part of each stroke a pen sweep crosses, as one undo step, in ${tablet.name}`,
