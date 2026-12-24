@@ -3,6 +3,7 @@ import { expect } from "@playwright/test";
 import { canvasSnapshot } from "./canvas-snapshot";
 import { geometryTraces } from "../vendor/tikz-editor/fork/test/web/geometry-traces";
 import {
+  chooseZoom,
   editorDebug,
   editorFrame,
   emptyCanvasGesture,
@@ -23,7 +24,6 @@ import {
   story,
   toolbarItem,
   useWorkbench,
-  zoomControl,
 } from "./workbench-story";
 
 describe("standalone workbench host boundary", function () {
@@ -71,13 +71,7 @@ describe("standalone workbench host boundary", function () {
       await author(String.raw`\begin{tikzpicture}
 % corpus authored comment
 \end{tikzpicture}`);
-      const zoom = zoomControl(frame);
-      await input.touch([await stableCenter(zoom)]);
-      await input.touch([
-        await stableCenter(frame.getByRole("button", { name: "200%", exact: true })),
-      ]);
-      await input.touch([await stableCenter(zoom)]);
-      await expect(frame.getByRole("dialog", { name: "Tool options" })).toHaveCount(0);
+      await chooseZoom(frame, input, "200 %");
       await chooseTool(frame, input, "Lasso");
       await input.touch(await emptyCanvasGesture(frame, [{ x: 0, y: 0 }]));
       await expect.poll(async () => (await editorDebug(page)).selection).toEqual([]);

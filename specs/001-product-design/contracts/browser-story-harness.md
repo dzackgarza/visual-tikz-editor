@@ -28,7 +28,8 @@ refer to `spec.md` and `tasks.md` of this feature; surface names refer to
 - `documentPanelButton`: A panel control of the document bar (contracts/surfaces.md, FR-060).
 - `sidePanel`: The Layers or the Properties panel of the canvas frame.
 - `snapToggle`: The Snap toggle at the canvas's lower leading corner (contracts/surfaces.md, Canvas controls).
-- `zoomControl`: The zoom control at the canvas's lower trailing corner; T057 turns it into the readout "Zoom: n %".
+- `zoomReadout`: The readout "Zoom: *n* %" at the canvas's lower trailing corner. `chooseZoom` takes one item of its menu, which closes at the choice.
+- `toggleCanvasAid`: Grid, Rulers, Ruler Guides and Output Bounds are items of the empty canvas's menu, which the Lasso's long press opens, until T071 puts them in View.
 - `chooseTool`: Makes a tool the active tool by a tap, or by a click for "mouse". It taps only an inactive tool: a tap on the active tool opens its Active Tool Menu instead (FR-009).
 - `chooseShape`: Chooses one construction in the Shapes Active Tool Menu, which closes on the choice.
 - `expectToolOptions`: The options that the dock specification names for each drawing tool (#27); Fill's are its colour options (FR-022).
@@ -92,7 +93,6 @@ refer to `spec.md` and `tasks.md` of this feature; surface names refer to
 - `await setSnapRule(frame, input, "Objects", false);`: Angle starts off and Objects is turned off, so the restore below is of the rules, not of the defaults.
 - `assert.deepEqual((await ruleStates()).states, [`: With snapping off the rules keep their states and cannot be changed, as Inkscape disables them.
 - `await expect(snapToggle(frame)).toHaveAttribute("aria-pressed", "true");`: At rest snapping is on, and the rail holds no separate lattice or angle toggles.
-- `zoom`: The zoom popup keeps the view settings only.
 - `await tap(snap);`: The rules button shows every rule with its state.
 - `await tap(rule("Lattice"));`: Each rule turns on and off by itself, and the settings follow.
 - `drawFromNodeEdge`: Object snapping: a line started at the node's edge is attached to the node in the source.
@@ -132,13 +132,12 @@ refer to `spec.md` and `tasks.md` of this feature; surface names refer to
 - `inkscapeStep`: src/ui/widget/ink-ruler.cpp:217-247, both at Inkscape 70feba2.
 - `ruleBroken`: The rule for one ruler, or the reason it is broken.
 - `unlabelled`: A tick is on the step when it is nearer to a multiple of the step than to the next tick.
-- `await fitDiagram(frame, await TabletInput.attach(page));`: The startup view depends on the canvas size at mount; the user fits the figure through the zoom popup.
+- `await fitDiagram(frame, await TabletInput.attach(page));`: The startup view depends on the canvas size at mount; the user fits the figure through the readout's menu.
 - `centimetre`: Screen x of x = 0 and the screen width of one centimetre, from the segment (0,0) -- (10,0) of 20 cm.
 - `labels`: Each label with its tick's screen x: the label's group is translated to the tick.
 - `await expect`: Every ruler label sits at its own centimetre once the fitted view has rendered its labels.
 - `// origin is centred in the canvas that the rulers and the dock leave free (research R8).`: Measure the view the author sees once startup layout has settled (FR-041): the
 - `await settledCenter(frame.locator("text", { hasText: "(0,0)" }).first());`: origin is centred in the canvas that the rulers and the dock leave free (research R8).
-- `await input.touch([await stableCenter(zoom)]);`: The popup lists the current zoom beside its presets, so move away first: the startup zoom must still be offered.
 - `// of the pinch as a 'touchpad-pinch' event of the window (src-tauri/src/main.rs; issue #1`: WebKitGTK gives a page no event of a pinch on a touchpad, so the desktop shell reports each step
 - `await editorReady(page);`: of the pinch as a `touchpad-pinch` event of the window (src-tauri/src/main.rs; issue #18).
 - `circle`: The centre and the width of the first circle, in the window.
@@ -425,7 +424,7 @@ refer to `spec.md` and `tasks.md` of this feature; surface names refer to
 - `strokes`: such as \begin{scope} repeat between strokes, so only the \draw lines identify it.
 - `await chooseTool(frame, input, "Eraser");`: A sweep across the first stroke only.
 - `await chooseTool(frame, input, "Lasso");`: A Freehand lasso round the other two, then a drag on one of them moves both.
-- `await fitDiagram(frame, input);`: The startup view depends on the canvas size at mount; the user fits the figure through the zoom popup.
+- `await fitDiagram(frame, input);`: The startup view depends on the canvas size at mount; the user fits the figure through the readout's menu.
 - `// nodes of each element joined, since React writes one label as several nodes.`: The text an author reads on a surface, outside `outside`, in document order: the text
 - `texts`: nodes of each element joined, since React writes one label as several nodes.
 - `snap`: Inkscape's snapping popover lists the rules by name only (docs/prior-art/instructional-text.md, item 1).

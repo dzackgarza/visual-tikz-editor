@@ -22,7 +22,6 @@ import {
   snapToggle,
   story,
   useWorkbench,
-  zoomControl,
 } from "./workbench-story";
 
 describe("standalone workbench host boundary", function () {
@@ -57,14 +56,6 @@ describe("standalone workbench host boundary", function () {
         await expect(
           rail.getByRole("button", { name: "Constrain geometry", exact: true }),
         ).toHaveCount(0);
-        const zoom = zoomControl(frame);
-        await tap(zoom);
-        await expect(popup.getByRole("button", { name: "Grid", exact: true })).toBeVisible();
-        for (const name of ["Lattice", "Objects", "Alignment", "Angle"]) {
-          await expect(popup.getByRole("button", { name, exact: true })).toHaveCount(0);
-        }
-        await tap(zoom);
-        await expect(popup).toHaveCount(0);
         await tap(snap);
         const rule = (name: SnapRule) => popup.getByRole("button", { name, exact: true });
         for (const [name, pressed] of [

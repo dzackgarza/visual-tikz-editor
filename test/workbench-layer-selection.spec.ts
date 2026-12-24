@@ -1,6 +1,14 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
-import { editorFrame, fitDiagram, pasteCode, stableCenter, TABLET_VIEWPORTS, TabletInput } from "./tablet";
+import {
+  chooseZoom,
+  editorFrame,
+  fitDiagram,
+  pasteCode,
+  stableCenter,
+  TABLET_VIEWPORTS,
+  TabletInput,
+} from "./tablet";
 import {
   chooseTool,
   documentPanelButton,
@@ -8,7 +16,6 @@ import {
   sidePanel,
   story,
   useWorkbench,
-  zoomControl,
 } from "./workbench-story";
 
 describe("standalone workbench host boundary", function () {
@@ -50,12 +57,7 @@ describe("standalone workbench host boundary", function () {
           "The Layer badge is clipped by the title",
         );
         await chooseTool(frame, input, "Lasso");
-        const zoom = zoomControl(frame);
-        await input.touch([await stableCenter(zoom)]);
-        await input.touch([
-          await stableCenter(frame.getByRole("button", { name: "200%", exact: true })),
-        ]);
-        await input.touch([await stableCenter(zoom)]);
+        await chooseZoom(frame, input, "200 %");
         await input.touch([
           await stableCenter(panel.getByRole("button", { name: "Rectangle", exact: true })),
         ]);

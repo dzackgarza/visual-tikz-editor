@@ -173,13 +173,17 @@ export async function strokePoint(page: Page, element: Locator, fraction: number
  * The startup zoom depends on the canvas size at mount; a story acting on drawn items sets its view here.
  */
 export async function fitDiagram(frame: FrameLocator, input: TabletInput): Promise<void> {
-  const zoom = frame.getByRole("button", { name: "Zoom and display", exact: true });
-  await input.touch([await stableCenter(zoom)]);
-  await input.touch([
-    await stableCenter(frame.getByRole("button", { name: "Fit diagram", exact: true })),
-  ]);
-  await input.touch([await stableCenter(zoom)]);
-  await expect(frame.getByRole("dialog", { name: "Tool options" })).toHaveCount(0);
+  await chooseZoom(frame, input, "Zoom to Fit");
+}
+
+/** The readout "Zoom: n %" at the canvas's lower trailing corner. */
+export const zoomReadout = (frame: FrameLocator) => frame.getByRole("button", { name: /^Zoom: \d+ %$/ });
+
+export async function chooseZoom(frame: FrameLocator, input: TabletInput, item: string): Promise<void> {
+  const menu = frame.getByRole("menu", { name: "Zoom", exact: true });
+  await input.touch([await stableCenter(zoomReadout(frame))]);
+  await input.touch([await stableCenter(menu.getByRole("menuitem", { name: item, exact: true }))]);
+  await expect(menu).toHaveCount(0);
 }
 
 /** A gesture, by default a short finger swipe, whose every point hits empty canvas, not diagram content or floating controls. */
@@ -237,7 +241,7 @@ export type EditorDebug = {
   viewport: { translateX: number; translateY: number; scale: number };
   pendingRequestId: string | null;
   snapshotSource: string;
-  canvasAids: { grid: boolean; rulers: boolean; documentBounds: boolean };
+  canvasAids: { grid: boolean; rulers: boolean; guides: boolean; documentBounds: boolean };
   settings: {
     canvas: {
       latticeLock: boolean;

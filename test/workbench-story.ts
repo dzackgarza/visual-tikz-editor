@@ -16,6 +16,7 @@ import {
   editorDebug,
   editorFrame,
   editorReady,
+  emptyCanvasGesture,
   layoutBox,
   pasteCode,
   type Point,
@@ -135,7 +136,18 @@ export const snapToggle = (frame: FrameLocator) =>
 export const snappingRules = (frame: FrameLocator) =>
   canvasControls(frame).getByRole("button", { name: "Snapping rules", exact: true });
 
-export const zoomControl = (frame: FrameLocator) => frame.getByRole("button", { name: "Zoom and display", exact: true });
+/** Turn a canvas aid on or off in the menu of the empty canvas, which the Lasso's long press opens. */
+export async function toggleCanvasAid(
+  frame: FrameLocator,
+  input: TabletInput,
+  aid: "Grid" | "Rulers" | "Ruler Guides" | "Output Bounds",
+): Promise<void> {
+  await chooseTool(frame, input, "Lasso");
+  const menu = frame.getByTestId("canvas-context-menu");
+  await input.longPress((await emptyCanvasGesture(frame, [{ x: 0, y: 0 }]))[0]);
+  await input.touch([await stableCenter(menu.getByRole("menuitemcheckbox", { name: aid }))]);
+  await expect(menu).toHaveCount(0);
+}
 
 export type DrawingTool = "Lasso" | "Pen" | "Eraser" | "Shapes" | "Text" | "Fill";
 

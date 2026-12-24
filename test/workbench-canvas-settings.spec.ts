@@ -1,6 +1,13 @@
 import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
-import { BEHAVIOUR_VIEWPORTS, editorFrame, editorReady, stableCenter, TabletInput } from "./tablet";
+import {
+  BEHAVIOUR_VIEWPORTS,
+  editorDebug,
+  editorFrame,
+  editorReady,
+  stableCenter,
+  TabletInput,
+} from "./tablet";
 import {
   openSettings,
   page,
@@ -8,7 +15,7 @@ import {
   snappingRules,
   story,
   useWorkbench,
-  zoomControl,
+  toggleCanvasAid,
 } from "./workbench-story";
 
 describe("standalone workbench host boundary", function () {
@@ -61,14 +68,11 @@ describe("standalone workbench host boundary", function () {
         const frame = editorFrame(page);
         const input = await TabletInput.attach(page);
         const tap = async (locator: Locator) => input.touch([await stableCenter(locator)]);
-        await tap(zoomControl(frame));
-        const popup = frame.getByRole("dialog", { name: "Tool options" });
-        for (const aid of ["Grid", "Rulers", "Ruler guides"]) {
-          const control = popup.getByRole("button", { name: aid, exact: true });
-          await tap(control);
-          await expect(control).toHaveAttribute("aria-pressed", "false");
+        const aids = async () => (await editorDebug(page)).canvasAids;
+        for (const aid of ["Grid", "Rulers", "Ruler Guides"] as const) {
+          await toggleCanvasAid(frame, input, aid);
         }
-        await tap(zoomControl(frame));
+        await expect.poll(aids).toMatchObject({ grid: false, rulers: false, guides: false });
         const settings = await openSettings();
         await tap(settings.getByRole("button", { name: "Canvas", exact: true }));
         await settings.getByLabel("Grid Size", { exact: true }).selectOption("coarse");
@@ -90,12 +94,7 @@ describe("standalone workbench host boundary", function () {
         }
         await expect(snapPopup.getByRole("button", { name: "Angle", exact: true })).toHaveAttribute("aria-pressed", "true");
         await tap(reopenedRules);
-        await tap(zoomControl(reopened));
-        const reopenedPopup = reopened.getByRole("dialog", { name: "Tool options" });
-        for (const aid of ["Grid", "Rulers", "Ruler guides"]) {
-          await expect(reopenedPopup.getByRole("button", { name: aid, exact: true })).toHaveAttribute("aria-pressed", "false");
-        }
-        await tap(zoomControl(reopened));
+        assert.partialDeepStrictEqual(await aids(), { grid: false, rulers: false, guides: false });
         const reopenedSettings = await openSettings();
         await tap(reopenedSettings.getByRole("button", { name: "Canvas", exact: true }));
         await expect(reopenedSettings.getByLabel("Grid Size", { exact: true })).toHaveValue("coarse");

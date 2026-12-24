@@ -1,14 +1,14 @@
 import { expect } from "@playwright/test";
 import {
   BEHAVIOUR_VIEWPORTS,
+  chooseZoom,
   editorFrame,
   editorReady,
   fitDiagram,
   pasteCode,
-  stableCenter,
   TabletInput,
 } from "./tablet";
-import { page, story, useWorkbench, zoomControl } from "./workbench-story";
+import { page, story, toggleCanvasAid, useWorkbench } from "./workbench-story";
 
 describe("standalone workbench host boundary", function () {
   useWorkbench();
@@ -93,12 +93,9 @@ describe("standalone workbench host boundary", function () {
           if (uneven !== undefined) return `ticks are not ${spacing.toFixed(2)} px apart, Inkscape's subdivision (${context}): ${positions}`;
           return null;
         };
-        const zoom = zoomControl(frame);
-        const levels =["10%", "20%", "100%", "1000%", "Fit diagram"];
+        const levels = ["10 %", "20 %", "100 %", "1000 %", "Zoom to Fit"];
         for (const level of levels) {
-          await input.touch([await stableCenter(zoom)]);
-          await input.touch([await stableCenter(frame.getByRole("button", { name: level, exact: true }))]);
-          await input.touch([await stableCenter(zoom)]);
+          await chooseZoom(frame, input, level);
           await expect
             .poll(async () => {
               const [[x, y], top, left] = await Promise.all([
@@ -222,15 +219,10 @@ describe("standalone workbench host boundary", function () {
         await expect
           .poll(guideAtThree, { message: "No guide at y = 3 after a finger drag from the ruler" })
           .toBe(true);
-        const zoom = frame.getByRole("button", { name: "Zoom and display", exact: true });
-        await input.touch([await stableCenter(zoom)]);
-        const control = frame.getByRole("button", { name: "Ruler guides", exact: true });
-        await expect(control).toHaveAttribute("aria-pressed", "true");
-        await input.touch([await stableCenter(control)]);
+        await toggleCanvasAid(frame, input, "Ruler Guides");
         await expect.poll(guideAtThree).toBe(false);
-        await input.touch([await stableCenter(control)]);
+        await toggleCanvasAid(frame, input, "Ruler Guides");
         await expect.poll(guideAtThree).toBe(true);
-        await input.touch([await stableCenter(zoom)]);
         await input.touch(
           Array.from({ length: 13 }, (_, i) => ({
             x: to.x + 40,

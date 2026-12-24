@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
   BEHAVIOUR_VIEWPORTS,
+  chooseZoom,
   editorDebug,
   editorFrame,
   editorReady,
@@ -9,6 +10,7 @@ import {
   pasteCode,
   stableCenter,
   TabletInput,
+  zoomReadout,
 } from "./tablet";
 import {
   chooseShape,
@@ -18,7 +20,6 @@ import {
   snapToggle,
   story,
   useWorkbench,
-  zoomControl,
 } from "./workbench-story";
 
 describe("standalone workbench host boundary", function () {
@@ -91,13 +92,8 @@ describe("standalone workbench host boundary", function () {
           `A line drawn with default settings leaves the lattice: ${locked}`,
         );
         await setSnapRule(frame, input, "Lattice", false);
-        const zoom = zoomControl(frame);
-        await input.touch([await stableCenter(zoom)]);
-        await input.touch([
-          await stableCenter(frame.getByRole("button", { name: "10%", exact: true })),
-        ]);
-        await input.touch([await stableCenter(zoom)]);
-        await expect(zoom).toHaveText("10%");
+        await chooseZoom(frame, input, "10 %");
+        await expect(zoomReadout(frame)).toHaveText("10 %");
         const free = await drawLine();
         assert.ok(
           free.some((value) => !Number.isInteger(value)),

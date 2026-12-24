@@ -2,15 +2,16 @@ import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import {
   BEHAVIOUR_VIEWPORTS,
+  chooseZoom,
   editorDebug,
   editorFrame,
   editorReady,
   type Point,
   settledCenter,
-  stableCenter,
   strokePoint,
   TABLET_VIEWPORTS,
   TabletInput,
+  zoomReadout,
 } from "./tablet";
 import {
   canvasFreeArea,
@@ -20,6 +21,7 @@ import {
   page,
   shownTransform,
   story,
+  toggleCanvasAid,
   useWorkbench,
 } from "./workbench-story";
 
@@ -35,22 +37,13 @@ describe("standalone workbench host boundary", function () {
         const frame = editorFrame(page);
         await expect(frame.locator('[data-canvas-viewport="true"]')).toBeVisible();
         const input = await TabletInput.attach(page);
-        const tap = async (locator: ReturnType<typeof frame.getByRole>) => {
-          await expect(locator).toBeInViewport({ ratio: 1 });
-          const box = (await locator.boundingBox())!;
-          await input.touch([{ x: box.x + box.width / 2, y: box.y + box.height / 2 }]);
-        };
         const before = await editorDebug(page);
-        await tap(frame.getByRole("button", { name: "Zoom and display", exact: true }));
-        await tap(frame.getByRole("button", { name: "Rulers", exact: true }));
-        await tap(frame.getByRole("button", { name: "200%", exact: true }));
+        await toggleCanvasAid(frame, input, "Rulers");
+        await chooseZoom(frame, input, "200 %");
+        await expect(zoomReadout(frame)).toHaveAccessibleName("Zoom: 200 %");
         const after = await editorDebug(page);
         assert.equal(after.canvasAids.rulers, !before.canvasAids.rulers);
         assert.notEqual(after.viewport.scale, before.viewport.scale);
-        await expect(frame.getByRole("button", { name: "200%", exact: true })).toHaveAttribute(
-          "aria-pressed",
-          "true",
-        );
       },
     );
   }
@@ -62,9 +55,8 @@ describe("standalone workbench host boundary", function () {
       async function () {
         await editorReady(page);
         const frame = editorFrame(page);
-        const zoom = frame.getByRole("button", { name: "Zoom and display", exact: true });
-        await expect(zoom).toHaveText("100%");
-        const readout = (await zoom.innerText()).trim();
+        const zoom = zoomReadout(frame);
+        await expect(zoom).toHaveText("100 %");
         await settledCenter(frame.locator("text", { hasText: "(0,0)" }).first());
         const area = await canvasFreeArea(frame);
         const origin = await figurePoint(frame, 0, 0);
@@ -74,21 +66,10 @@ describe("standalone workbench host boundary", function () {
           `The origin ${JSON.stringify(origin)} is not centred in ${JSON.stringify(area)}`,
         );
         const input = await TabletInput.attach(page);
-        await input.touch([await stableCenter(zoom)]);
-        await input.touch([
-          await stableCenter(frame.getByRole("button", { name: "50%", exact: true })),
-        ]);
-        await expect(zoom).toHaveText("50%");
-        const presets = await frame.getByRole("button", { name: /^\d+%$/ }).allInnerTexts();
-        assert.ok(
-          presets.includes(readout),
-          `startup zoom ${readout} is not among the presets ${presets}`,
-        );
-        await input.touch([
-          await stableCenter(frame.getByRole("button", { name: readout, exact: true })),
-        ]);
-        await expect(zoom).toHaveText(readout);
-        await input.touch([await stableCenter(zoom)]);
+        await chooseZoom(frame, input, "50 %");
+        await expect(zoom).toHaveText("50 %");
+        await chooseZoom(frame, input, "100 %");
+        await expect(zoom).toHaveText("100 %");
       },
     );
   }

@@ -18,7 +18,7 @@ import {
   useNativeFiles,
   workbench,
 } from "./native-files-story";
-import { editorReady, pasteCode } from "./tablet";
+import { editorDebug, editorReady, emptyCanvasGesture, pasteCode } from "./tablet";
 
 describe("standalone native file workflow", function () {
   useNativeFiles("files-session");
@@ -40,15 +40,17 @@ describe("standalone native file workflow", function () {
     };
     const onDisk = () => readFile(filePath, "utf8");
     const strokes = (source: string) => (source.match(/^[ \t]*% workbench-ink:/gm) ?? []).length;
-    const draw = async (across: number, down: number) => {
+    /** One stroke on canvas that no tool rail, control or drawing covers; the canvas itself then holds `count` strokes. */
+    const draw = async (count: number) => {
       await editorReady(page);
-      const bounds = (await frame.locator('[data-canvas-viewport="true"]').boundingBox())!;
-      await page.mouse.move(bounds.x + bounds.width * across, bounds.y + bounds.height * down);
+      const path = await emptyCanvasGesture(frame, [{ x: 0, y: 0 }, { x: 50, y: 15 }, { x: 100, y: 30 }]);
+      await page.mouse.move(path[0].x, path[0].y);
       await page.mouse.down();
-      await page.mouse.move(bounds.x + bounds.width * across + 100, bounds.y + bounds.height * down + 30, {
-        steps: 12,
-      });
+      await page.mouse.move(path[2].x, path[2].y, { steps: 12 });
       await page.mouse.up();
+      await expect
+        .poll(async () => strokes((await editorDebug(page)).source), { message: `the canvas holds ${count} strokes` })
+        .toBe(count);
     };
     const undo = () => page.locator(".document-bar").getByRole("button", { name: "Undo", exact: true }).click();
     const redo = () => page.locator(".document-bar").getByRole("button", { name: "Redo", exact: true }).click();
@@ -77,7 +79,7 @@ describe("standalone native file workflow", function () {
     await editorReady(page);
     const authoredElements = await frame.locator("[data-source-id]").count();
 
-    await draw(0.3, 0.7);
+    await draw(1);
     await expect.poll(async () => strokes(await onDisk()), { message: "the stroke is autosaved" }).toBe(1);
     const drawn = await onDisk();
     assert.equal(strokes(drawn), 1);
@@ -113,7 +115,7 @@ describe("standalone native file workflow", function () {
     await expect.poll(copiedSource, { message: "the reopened session has the file's source" }).toBe(drawn);
     await editorReady(page);
     await expect(frame.locator("[data-source-id]")).toHaveCount(drawnElements);
-    await draw(0.3, 0.45);
+    await draw(2);
     await expect.poll(async () => strokes(await onDisk()), { message: "the second stroke is autosaved" }).toBe(2);
     const continued = await onDisk();
     assert.ok(continued.includes(drawn.slice(0, drawn.lastIndexOf("\\end{tikzpicture}"))), `The first stroke changed:\n${continued}`);

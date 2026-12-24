@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { expect, type Locator } from "@playwright/test";
 import {
   BEHAVIOUR_VIEWPORTS,
+  chooseZoom,
   editorDebug,
   editorFrame,
   editorReady,
@@ -10,8 +11,9 @@ import {
   stableCenter,
   storyScreenshot,
   TabletInput,
+  zoomReadout,
 } from "./tablet";
-import { chooseShape, documentHistory, page, story, useWorkbench, zoomControl } from "./workbench-story";
+import { chooseShape, documentHistory, page, story, useWorkbench } from "./workbench-story";
 
 describe("standalone workbench host boundary", function () {
   this.timeout(240_000);
@@ -130,13 +132,11 @@ describe("standalone workbench host boundary", function () {
         );
         await load(figure("[x=2cm,y=2cm]"));
         await fitDiagram(frame, input);
-        const zoom = zoomControl(frame);
+        const zoom = zoomReadout(frame);
         const fitZoom = await zoom.innerText();
-        await tap(zoom);
-        await tap(frame.getByRole("button", { name: "50%", exact: true }));
-        await tap(zoom);
-        await expect(zoom).toHaveText("50%");
-        assert.notEqual(fitZoom, "50%", "The preset zoom is the fit zoom");
+        await chooseZoom(frame, input, "50 %");
+        await expect(zoom).toHaveText("50 %");
+        assert.notEqual(fitZoom, "50 %", "The preset zoom is the fit zoom");
         at = await lattice();
         assert.deepEqual(
           await draw(at(2.3, 1.4), "Endpoint", at(6, 1), "Lattice"),

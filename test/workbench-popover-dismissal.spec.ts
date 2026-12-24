@@ -8,6 +8,7 @@ import {
   fitDiagram,
   stableCenter,
   TabletInput,
+  zoomReadout,
 } from "./tablet";
 import {
   activeToolMenu,
@@ -23,7 +24,6 @@ import {
   story,
   toolbarItem,
   useWorkbench,
-  zoomControl,
 } from "./workbench-story";
 
 describe("standalone workbench host boundary", function () {
@@ -107,12 +107,12 @@ describe("standalone workbench host boundary", function () {
         const tap = async (locator: Locator) => input.touch([await stableCenter(locator)]);
         const options = frame.getByRole("dialog", {
           name: /^(Tool options|Active Tool Menu|Colour options)$/,
-        });
+        }).or(frame.getByRole("menu", { name: "Zoom", exact: true }));
         const snap = snappingRules(frame);
         const color = drawingToolbar(frame).getByRole("button", { name: /^Colour 1: / });
         for (const trigger of [
           snap,
-          zoomControl(frame),
+          zoomReadout(frame),
           toolbarItem(frame, "Shapes"),
           toolbarItem(frame, "Text"),
           color,

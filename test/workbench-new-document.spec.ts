@@ -13,6 +13,7 @@ import {
   stableCenter,
   storyScreenshot,
   TabletInput,
+  zoomReadout,
 } from "./tablet";
 import {
   barMenu,
@@ -26,7 +27,6 @@ import {
   url,
   useWorkbench,
   workbench,
-  zoomControl,
 } from "./workbench-story";
 
 describe("standalone workbench host boundary", function () {
@@ -41,8 +41,8 @@ describe("standalone workbench host boundary", function () {
       const viewport = frame.locator('[data-canvas-viewport="true"]');
       await expect(viewport, "The canvas did not open on the empty file").toBeVisible({ timeout: 30_000 });
       await editorReady(page);
-      const zoom = zoomControl(frame);
-      await expect(zoom, "The empty file does not open at printed size").toHaveText("100%");
+      const zoom = zoomReadout(frame);
+      await expect(zoom, "The empty file does not open at printed size").toHaveText("100 %");
       await chooseTool(frame, "mouse", "Pen");
       const box = await layoutBox(viewport);
       const from = { x: box.x + box.width * 0.55, y: box.y + box.height * 0.3 };
@@ -55,7 +55,7 @@ describe("standalone workbench host boundary", function () {
         .poll(() => readFile(documentPath!, "utf8"), { message: "The stroke did not reach the file" })
         .toContain(String.raw`\begin{tikzpicture}`);
       await editorReady(page);
-      await expect(zoom, "The first stroke changed the zoom").toHaveText("100%");
+      await expect(zoom, "The first stroke changed the zoom").toHaveText("100 %");
       const drawn = await layoutBox(lastPath(frame));
       expect(Math.abs(drawn.x - from.x), "The stroke moved away from the pen across the screen").toBeLessThan(6);
       expect(Math.abs(drawn.y - from.y), "The stroke moved away from the pen down the screen").toBeLessThan(6);
@@ -64,13 +64,13 @@ describe("standalone workbench host boundary", function () {
       await bar.getByRole("button", { name: "Undo", exact: true }).click();
       await expect.poll(() => readFile(documentPath!, "utf8"), { message: "Undo did not empty the file" }).toBe("");
       await editorReady(page);
-      await expect(zoom, "Undo of the first stroke changed the zoom").toHaveText("100%");
+      await expect(zoom, "Undo of the first stroke changed the zoom").toHaveText("100 %");
       await bar.getByRole("button", { name: "Redo", exact: true }).click();
       await expect
         .poll(() => readFile(documentPath!, "utf8"), { message: "Redo did not bring the stroke back" })
         .toContain(String.raw`\begin{tikzpicture}`);
       await editorReady(page);
-      await expect(zoom, "Redo of the first stroke changed the zoom").toHaveText("100%");
+      await expect(zoom, "Redo of the first stroke changed the zoom").toHaveText("100 %");
       const redone = await layoutBox(lastPath(frame));
       expect(Math.abs(redone.x - drawn.x), "Redo put the stroke at another place across the screen").toBeLessThan(2);
       expect(Math.abs(redone.y - drawn.y), "Redo put the stroke at another place down the screen").toBeLessThan(2);

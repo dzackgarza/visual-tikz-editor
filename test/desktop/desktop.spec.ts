@@ -37,7 +37,7 @@ describe("desktop package", function () {
   const rendersCanvas = () =>
     app.script(z.boolean(), "return !document.body.innerText.includes('Error rendering component');");
   const zoomReadout = () =>
-    app.script(z.string(), "return document.querySelector('button[aria-label=\"Zoom and display\"]').textContent.trim();");
+    app.script(z.string(), "return document.querySelector('button[aria-label^=\"Zoom: \"]').textContent.trim();");
   const toolOptions = () =>
     app.script(z.number(), "return document.querySelectorAll('[role=\"dialog\"][aria-label=\"Active Tool Menu\"]').length;");
   const wave = (x: number, y: number): Offset[] =>
@@ -136,12 +136,8 @@ describe("desktop package", function () {
     const drawn = await source();
 
     const zoomTo = async (level: string): Promise<void> => {
-      await app.press("Zoom and display");
+      await app.press(`Zoom: ${await zoomReadout()}`);
       await app.press(level);
-      await app.script(
-        z.null(),
-        "const zoom = document.querySelector('button[aria-label=\"Zoom and display\"]'); if (zoom.getAttribute('aria-expanded') === 'true') zoom.click(); return null;",
-      );
     };
     const wheel = (deltaY: number, count: number) =>
       app.script(
@@ -157,19 +153,19 @@ describe("desktop package", function () {
          return null;`,
         [deltaY, count],
       );
-    assert.equal(await zoomReadout(), "100%");
-    await zoomTo("500%");
-    await expect.poll(zoomReadout).toBe("500%");
-    await zoomTo("20%");
-    await expect.poll(zoomReadout).toBe("20%");
+    assert.equal(await zoomReadout(), "100 %");
+    await zoomTo("500 %");
+    await expect.poll(zoomReadout).toBe("500 %");
+    await zoomTo("20 %");
+    await expect.poll(zoomReadout).toBe("20 %");
     await wheel(-120, 60);
     await expect.poll(async () => Number.parseInt(await zoomReadout(), 10), { message: "the wheel did not zoom in" }).toBeGreaterThan(1000);
     assert.ok(await rendersCanvas(), "the canvas failed at the largest zoom");
     await wheel(120, 120);
     await expect.poll(async () => Number.parseInt(await zoomReadout(), 10), { message: "the wheel did not zoom out" }).toBeLessThan(10);
     assert.ok(await rendersCanvas(), "the canvas failed at the smallest zoom");
-    await zoomTo("100%");
-    await expect.poll(zoomReadout).toBe("100%");
+    await zoomTo("100 %");
+    await expect.poll(zoomReadout).toBe("100 %");
     assert.equal(await source(), drawn, "the zoom changed the diagram");
     await expect.poll(async () => (await pathBoxes()).filter((path) => path.width > 150).length).toBe(3);
 
@@ -223,7 +219,7 @@ describe("desktop package", function () {
       ),
       { rectangles: 0, paths: 2 },
     );
-    assert.equal(await zoomReadout(), "100%");
+    assert.equal(await zoomReadout(), "100 %");
     assert.deepEqual(await sentences(), [], "the canvas shows a sentence");
     await app.press("Eraser");
     await app.press("Eraser");
@@ -232,11 +228,11 @@ describe("desktop package", function () {
     await app.press("Eraser");
     await expect.poll(toolOptions, { message: "a second press on the Eraser did not close its menu" }).toBe(0);
     const zoomOpen = () =>
-      app.script(z.string().nullable(), "return document.querySelector('button[aria-label=\"Zoom and display\"]').getAttribute('aria-expanded');");
-    await app.press("Zoom and display");
-    await expect.poll(zoomOpen, { message: "the zoom readout did not open its popover" }).toBe("true");
-    await app.press("Zoom and display");
-    await expect.poll(zoomOpen, { message: "a second press on the zoom readout did not close its popover" }).toBe("false");
+      app.script(z.string().nullable(), "return document.querySelector('button[aria-label^=\"Zoom: \"]').getAttribute('aria-expanded');");
+    await app.press("Zoom: 100 %");
+    await expect.poll(zoomOpen, { message: "the zoom readout did not open its menu" }).toBe("true");
+    await app.press("Zoom: 100 %");
+    await expect.poll(zoomOpen, { message: "a second press on the zoom readout did not close its menu" }).toBe("false");
 
     const panels = async () => {
       await app.enterEditor();
@@ -287,7 +283,7 @@ describe("desktop package", function () {
     for (const key of ["=", "=", "=", "-", "-", "-", "-", "-"]) {
       await app.keys([key], KEY.control);
     }
-    await expect.poll(zoomReadout, { message: "the zoom keys did not zoom" }).not.toBe("100%");
+    await expect.poll(zoomReadout, { message: "the zoom keys did not zoom" }).not.toBe("100 %");
     assert.ok(await rendersCanvas(), "the canvas failed after the zoom keys");
   });
 
