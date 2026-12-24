@@ -92,7 +92,11 @@ _ci-environment:
         exit 1
     fi
     bun install --frozen-lockfile
-    if [[ "${QC_PART:-all}" == logic || "${QC_PART:-all}" == checks ]]; then
+    if [[ "${QC_PART:-all}" == logic ]]; then
+        cd vendor/tikz-editor/fork
+        exec bun install --frozen-lockfile
+    fi
+    if [[ "${QC_PART:-all}" == checks ]]; then
         exit 0
     fi
     bunx playwright install --with-deps chromium
